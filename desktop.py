@@ -942,18 +942,14 @@ class Desktop(WorkspaceUI):
 
     def updates(self):
         body = self.dialog(tr('ui_cfeb11c07f77'))
-        self.label(body, tr('ui_c11c693672e8'), color=MUTED).pack(anchor='w')
-        repo = self.entry(body)
-        repo.insert(0, self.state.get('repo', ''))
-        repo.pack(fill='x', ipady=5, pady=8)
+        repo = self.state.get('repo', '').strip()
         status = self.label(body, '', color=MUTED, wrap=520)
-        status.pack(anchor='w')
+        status.pack(anchor='w', pady=(0, 8))
         install = self.button(body, tr('ui_b7cdda093dd6'), lambda: None, True)
         install.config(state='disabled')
         install._sk_reason = tr('ref_update_disabled')
 
         def check():
-            source = repo.get().strip()
             install.config(state='disabled')
 
             def checked(value):
@@ -963,10 +959,10 @@ class Desktop(WorkspaceUI):
                     return
                 status.config(text=tr('ui_422bd9c33cfc', p0=value['available']) if value['newer'] else tr('ui_e7d7503dbf9d'))
                 if value['newer'] and value['installable']:
-                    install.config(state='normal', command=lambda: self.run('/install', {'repo': source}, lambda _: self.root.destroy()))
+                    install.config(state='normal', command=lambda: self.run('/install', {'repo': repo}, lambda _: self.root.destroy()))
                 elif value['newer']:
                     status.config(text=tr('ui_e9addffe52e7'))
-            self.run('/check', {'repo': source}, checked)
+            self.run('/check', {'repo': repo}, checked)
         self.button(body, tr('ui_c876601f11fe'), check).pack(anchor='w', pady=8)
         install.pack(anchor='w')
 
