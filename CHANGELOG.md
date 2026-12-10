@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.12.4 — segurança de atualização e heartbeat
+
+- Manifestos de atualização passam a exigir assinatura Ed25519; o release workflow assina com o segredo `REJOIN_RELEASE_SIGNING_KEY` e publica a assinatura junto do manifesto e do EXE.
+- O atualizador usa arquivos temporários únicos, remove o `.pending` legado, registra falhas em `RejoinDesk.exe.update.log` e restaura a versão anterior se a nova não confirmar a inicialização.
+- O servidor aceita os códigos de erro `277`, `279`, `273`, `769`, `770`, `771` e `773`; `277` e os códigos já recuperáveis continuam com recuperação direcionada. Conflitos de sessão e falhas de teleporte são reportados sem loop automático.
+- A aba Atualizações usa o repositório fixo do app. O workflow compila o heartbeat com o compilador oficial Luau e inclui testes do verificador e do fluxo de recuperação do updater.
+- Migração de confiança: versões anteriores não verificam a nova assinatura durante a primeira atualização para 0.12.4. Depois de instalada, 0.12.4 exige a assinatura nos próximos manifestos.
+
 ## 0.12.2 — 2026-11-10
 
 - Menu Contas e clique direito: copiar cookie ou nick:senha:cookie de uma conta selecionada.
@@ -179,6 +187,7 @@ Abra o SK Rejoin antes do Roblox para reservar o modo multi-instância. Configur
 Em Heartbeat, copie o coletor para cada cliente com HTTP local. Após uma nova abertura, o coletor precisa executar novamente para confirmar a conta. O limite de FPS usa ClientAppSettings e aplica na próxima abertura do Roblox. A compatibilidade depende do cliente instalado.
 
 O GitHub Actions compila e publica a versão declarada em update.py. Testes de reconexão e API usam processos simulados. Valide abertura, permissões e multi-instância nos seus PCs Windows.
+
 
 
 

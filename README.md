@@ -38,6 +38,8 @@ Instale o cliente Roblox e um dos navegadores. Abra o SK Rejoin, adicione suas c
 2. Use Adicionar conta para login manual oficial; a seta mantém User:Pass e Cookies. Conclua pessoalmente verificações solicitadas no navegador.
 3. Selecione uma conta, informe Place ID e use Entrar. Em Heartbeat, copie o script fornecido pelo serviço e configure seu ambiente local. O sinal confirma a conexão observada pelo APP.
 
+Desde a versão 0.12.4, o atualizador verifica a assinatura Ed25519 do manifesto e o SHA-256 do executável antes da troca. A atualização inicial de uma versão anterior a 0.12.4 ainda usa a validação disponível naquela versão; as atualizações seguintes exigem a assinatura.
+
 Exibir permite trocar tema e organizar colunas. Configurações mantém os controles de inicialização, desempenho, BLOCK ACC e WebLauncher em seções próprias. Perfil / reconexão abre uma janela separada.
 
 Atalhos: Ctrl+N adicionar; Ctrl+F buscar; Ctrl+A selecionar contas com foco na tabela; Del remover; F5 atualizar; Ctrl+Enter abrir; Ctrl+R reconectar; Ctrl+, configurações; Ctrl+K buscar ação. Duplo clique abre detalhes e clique direito oferece ações da conta. A remoção aguarda seis segundos e pode ser desfeita antes do envio ao serviço.
@@ -84,3 +86,4 @@ diálogo. Cada exportação é de uma única conta, e a área de transferência 
 após 30 segundos se você ainda não tiver copiado outro texto. Isso não apaga
 históricos ou cópias já mantidas por outros aplicativos. Fechar o Rejoin antes do
 prazo interrompe o timer; limpe a área de transferência manualmente nesse caso.
+

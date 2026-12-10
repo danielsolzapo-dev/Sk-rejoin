@@ -1,4 +1,6 @@
 pystray
 Pillow
+cryptography>=45,<51
 
 playwright
+

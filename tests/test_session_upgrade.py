@@ -33,7 +33,12 @@ with tempfile.TemporaryDirectory() as temp:
         app.save_profiles()
         saved = app.accounts.read(app.PROFILES, {})['1']
         assert saved['width'] == 400 and saved['fps'] == 12
-        reply = request('/heartbeat', {'userId': 1, 'placeId': 10, 'session': 's1', 'readyForBlock': True, 'errorCode': 773})
+        request('/heartbeat', {'userId': 1, 'placeId': 10, 'session': 's1', 'readyForBlock': True, 'errorCode': 775})
+        assert app.LIVE[1]['errorCode'] is None
+        reply = None
+        for code in (277, 279, 273, 769, 770, 771, 773):
+            reply = request('/heartbeat', {'userId': 1, 'placeId': 10, 'session': 's1', 'readyForBlock': True, 'errorCode': code})
+            assert app.LIVE[1]['errorCode'] == code
         assert reply['fps'] == 12
         calls = []
         app.BINDINGS[1] = (101, 99)
@@ -43,6 +48,17 @@ with tempfile.TemporaryDirectory() as temp:
         assert app.REJOIN[1]['attempts'] == 1
         with patch.object(app.windows, 'same_process', lambda *a: True):
             assert app.public_state()['accounts'][0]['connection'] == 'Erro 773'
+        app.REJOIN[1]['next'] = 0
+        request('/heartbeat', {'userId': 1, 'placeId': 10, 'session': 's1', 'readyForBlock': True, 'errorCode': 277})
+        with patch.object(app, 'start_job', lambda value, **kw: calls.append(value)):
+            app.watch_once()
+        assert calls == [
+            {'ids': [1], 'place': 10, 'recover': True},
+            {'ids': [1], 'place': 10, 'recover': True},
+        ], 'A lost server connection (277) must trigger targeted recovery.'
+        app.REJOIN[1]['next'] = 0
+        request('/heartbeat', {'userId': 1, 'placeId': 10, 'session': 's1', 'readyForBlock': True, 'errorCode': 273})
+        assert 273 not in app.RECOVERY_ERROR_CODES, 'Session-conflict code must be reported without an automatic loop.'
         request('/tracker/state', {}, app.TRACKER_KEY)
         try:
             request('/profile', profile, app.TRACKER_KEY)
@@ -117,3 +133,4 @@ with tempfile.TemporaryDirectory() as temp:
     finally:
         server.shutdown()
         server.server_close()
+

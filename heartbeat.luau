@@ -127,10 +127,12 @@ local function readErrorCode()
             if item:IsA("TextLabel") then table.insert(parts, item.Text) end
         end
         local text = table.concat(parts, " "):lower()
-        for _, code in ipairs({277, 279, 273, 769, 770, 771, 773}) do
-            if text:find(tostring(code), 1, true) then return code end
-        end
-        return nil
+        local value = text:match("error%s*code%s*[:#]?%s*[%[%(%s]*(%d+)")
+            or text:match("código%s+de%s+erro%s*[:#]?%s*[%[%(%s]*(%d+)")
+            or text:match("código%s*[:#]?%s*[%[%(%s]*(%d+)")
+        local code = tonumber(value)
+        local knownCodes = {[277] = true, [279] = true, [273] = true, [769] = true, [770] = true, [771] = true, [773] = true}
+        return knownCodes[code] and code or nil
     end)
     return ok and result or nil
 end
@@ -377,3 +379,4 @@ task.spawn(function()
     end
     stop()
 end)
+

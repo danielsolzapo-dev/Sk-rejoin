@@ -28,6 +28,8 @@ STATUS = {}
 BUSY = False
 REJOIN = {}
 PORT = 49327
+HEARTBEAT_ERROR_CODES = frozenset({277, 279, 273, 769, 770, 771, 773})
+RECOVERY_ERROR_CODES = frozenset({277, 279, 773})
 MULTI = "Preparando modo de instâncias."
 MULTI_HANDLE = None
 MULTI_OBSERVED = False
@@ -610,7 +612,7 @@ class Handler(BaseHTTPRequestHandler):
                     since = previous["since"] if continuous else now
                     LIVE[identity] = {"received": now, "place": place, "session": session, "since": since, "jobId": job,
                                       "readyForBlock": value.get("readyForBlock") is True, "failedJobId": failed_job,
-                                      "errorCode": value.get("errorCode") if type(value.get("errorCode")) is int and value["errorCode"] in (279, 773) else None,
+                                      "errorCode": value.get("errorCode") if type(value.get("errorCode")) is int and value["errorCode"] in HEARTBEAT_ERROR_CODES else None,
                                       "fpsSupported": value.get("fpsSupported") is True,
                                       "retryIn": min(60, max(0, value.get("retryIn", 0))) if type(value.get("retryIn")) in (int, float) else 0,
                                       "joined": previous.get("joined", now) if previous and previous.get("jobId") == job and previous["session"] == session else now}
@@ -839,7 +841,7 @@ def watch_once():
         now = time.monotonic()
         for identity, policy in REJOIN.items():
             beat = LIVE.get(identity)
-            fault = bool(beat and beat.get("errorCode") in (279, 773) and now - beat["received"] < 20)
+            fault = bool(beat and beat.get("errorCode") in RECOVERY_ERROR_CODES and now - beat["received"] < 20)
             if not beat or (not fault and now - beat["received"] < policy["delay"]) or now < policy["next"]:
                 continue
             if policy["attempts"] >= policy["max_attempts"]:
@@ -906,6 +908,7 @@ def main():
         desktop = Desktop(root, PORT, ADMIN, ASSETS, settings)
         APP_EXIT = lambda: desktop.events.put((lambda value, error: root.destroy(), None, None))
         accounts.write(accounts.ROOT / "tracker-bridge.json", {"port": PORT, "key": TRACKER_KEY})
+        root.after(1500, update.confirm_startup)
         root.after(1500, lambda: threading.Thread(target=startup_sequence, daemon=True).start())
         try:
             desktop.add_tray(tray.attach(root, ASSETS, callbacks={
@@ -923,5 +926,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
