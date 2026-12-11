@@ -3,7 +3,7 @@
 ## 0.13.2 — interface aproximada ao mockup
 
 - Reorganiza cabeçalho, navegação lateral, estatísticas e painel de detalhes para acompanhar a referência visual enviada.
-- Mantém a largura em 784 px e reserva 400 px de altura para os cartões e textos sem cortes.
+- Mantém a largura em 784 px e reserva 420 px de altura para cartões, lista e painel de detalhes sem cortes.
 - Remove a barra de menus nativa da área principal; as ações frequentes permanecem na interface.
 
 ## 0.13.1 — proporção compacta restaurada

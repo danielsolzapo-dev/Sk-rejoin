@@ -33,7 +33,7 @@ class Desktop(WorkspaceUI):
         root.title(tr('ui_4176882510c1'))
         scale = theme.scale_for(root)
         area_x, area_y, area_width, area_height = theme.work_area(root)
-        requested_width, requested_height = (round(784 * scale), round(400 * scale))
+        requested_width, requested_height = (round(784 * scale), round(420 * scale))
         width, height = requested_width, requested_height
         width = min(width, area_width - 40)
         height = min(height, area_height - 80)
