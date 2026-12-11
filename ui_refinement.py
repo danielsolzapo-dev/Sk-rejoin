@@ -113,15 +113,16 @@ class RefinedUI:
         self.recent_panel = tk.Frame(self.compact_panel)
         self.recent_panel.grid(row=9, column=0, sticky='nsew', pady=(4, 0))
         self.compact_panel.rowconfigure(9, weight=1)
-        self.recent_title = tk.Label(self.recent_panel, text=tr('ref_recent'), font=(theme.FONT, 8), anchor='w')
-        self.recent_title.grid(row=0, column=0, columnspan=2, sticky='w')
-        for column in range(5):
+        self.recent_title = tk.Label(self.recent_panel, text='Recentes', font=(theme.FONT, 8), anchor='w')
+        self.recent_title.grid(row=0, column=0, sticky='w', padx=(0, 4))
+        for column in range(1, 6):
             self.recent_panel.columnconfigure(column, weight=1, uniform='recent')
         self.recent_links = []
         for index in range(5):
             chip = self.make_chip(self.recent_panel, '', lambda i=index: self.select_recent(i), dot=False)
-            chip.grid(row=1, column=index, sticky='ew', padx=(0, 5))
+            chip.grid(row=0, column=index + 1, sticky='ew', padx=(0, 4), pady=0)
             self.recent_links.append(chip)
+            self.install_tooltip(chip, lambda c=chip: c._sk_text)
         self.recent_empty = tk.Label(self.recent_panel, text=tr('ref_no_recent'), font=(theme.FONT, 8), anchor='w')
         self._recent_cache = None
         self.compact_status.grid_remove()  # Detail is in the stage panel; no duplicate row.
@@ -281,7 +282,7 @@ class RefinedUI:
                 if index<len(recent):chip.config(text=str(recent[index]));chip.grid()
                 else:chip.grid_remove()
             if recent:self.recent_empty.grid_remove()
-            else:self.recent_empty.grid(row=1,column=0,columnspan=5,sticky='w')
+            else:self.recent_empty.grid(row=0,column=1,columnspan=5,sticky='w')
         self.schedule_fit()
 
     def install_selection_detail(self,row):
