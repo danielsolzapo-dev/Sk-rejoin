@@ -84,14 +84,25 @@ class RefinedUI:
         self.header.pack(before=self.tabs, fill='x')
         self.brand_art = tk.Label(self.header)
         self.brand_art.pack(side='left', padx=(0, 5))
-        self.version_chip = tk.Label(self.header, text=tr('ref_brand'), font=(theme.FONT, 8), anchor='w')
+        self.header_title = tk.Label(self.header, text='SK Rejoin', font=(theme.FONT, 12, 'bold'), anchor='w')
+        self.header_title.pack(side='left', padx=(0, 8))
+        self.version_chip = tk.Label(self.header, text=tr('ref_brand'), font=(theme.FONT, 8, 'bold'), anchor='w', padx=7, pady=3)
         self.version_chip.pack(side='left')
+        self.header_tools = tk.Frame(self.header)
+        self.header_tools.pack(side='right')
+        self.header_theme = tk.Button(self.header_tools, text='☾', command=self.toggle_theme_mode, relief='flat', bd=0, padx=5, pady=2, cursor='hand2', font=(theme.FONT, 11))
+        self.header_theme.pack(side='right', padx=(3, 0))
+        self.header_config = tk.Button(self.header_tools, text='⚙', command=self.show_config, relief='flat', bd=0, padx=5, pady=2, cursor='hand2', font=(theme.FONT, 11))
+        self.header_config.pack(side='right')
+        self.root.configure(menu='')
         # Utility/config actions live in their menus. Frequent actions remain here.
         self.tools_button.master.destroy()
         utilities=self.root.nametowidget(self.menubar.entrycget(1,'menu'))
         utilities.add_separator()
         utilities.add_command(label=tr('ui_ac1bfe35e71d'),command=self.show_search,accelerator='Ctrl+F')
         utilities.add_command(label=tr('ui_6fc2e4220f00'),command=lambda:self.run('/cancel',{}))
+        self.header_more = tk.Menubutton(self.header_tools, text='⋮', menu=utilities, relief='flat', bd=0, padx=5, pady=2, cursor='hand2', font=(theme.FONT, 11))
+        self.header_more.pack(side='right', padx=(3, 0))
         self.profile_button.grid_remove()
         self.frequent_actions=tk.Frame(self.compact_panel)
         self.frequent_actions.grid(row=7,column=0,sticky='ew',pady=(3,0))
@@ -133,6 +144,10 @@ class RefinedUI:
         self.render_refinement()
         self.validate_destination()
 
+    def toggle_theme_mode(self):
+        current = self.theme_choice.get()
+        self.choose_theme('dark_premium' if current == 'midnight_aurora' else 'midnight_aurora')
+
     def make_chip(self, parent, text, action, dot=True):
         label = tk.Label(parent, text=('●  ' if dot else '')+text, font=(theme.FONT, 8), cursor='hand2', takefocus=True, padx=3, pady=2, highlightthickness=1)
         label._sk_chip = True
@@ -155,7 +170,11 @@ class RefinedUI:
         self.footer_summary.config(bg=p['alternate'], fg=p['muted'])
         self.header.config(bg=p['bg'])
         self.brand_art.config(bg=p['bg'])
-        self.version_chip.config(bg=p['bg'], fg=p['muted'])
+        self.header_title.config(bg=p['bg'], fg=p['text'])
+        self.version_chip.config(bg=p['selection'], fg=p['accent'])
+        self.header_tools.config(bg=p['bg'])
+        for button in (self.header_theme, self.header_config, self.header_more):
+            button.config(bg=p['bg'], fg=p['muted'], activebackground=p['hover'], activeforeground=p['text'], highlightthickness=0)
         self.compact_panel.config(bg=p['surface'], bd=0, highlightthickness=1, highlightbackground=p['border'])
         for container in (self.progress_panel, self.recent_panel,self.frequent_actions): container.config(bg=p['alternate'])
         for label in (self.progress_title, self.recent_title, self.recent_empty): label.config(bg=p['alternate'], fg=p['muted'])

@@ -67,7 +67,7 @@ def apply(root, palette, scale=1.0, effects_enabled=True, animation_intensity='s
     style.layout('Treeview',[('Treeview.treearea',{'sticky':'nswe'})])
     row_height = palette.get('row_height', ROW_HEIGHT)
     if compact_layout:
-        row_height = min(row_height, 28)
+        row_height = min(row_height, 38)
     style.configure('Treeview', background=palette['surface'], fieldbackground=palette['surface'],
                     foreground=palette['text'], rowheight=round(row_height*scale), indent=0, borderwidth=0,
                     bordercolor=palette['border'], lightcolor=palette['border'], darkcolor=palette['border'], relief='flat', font=(FONT, 9))

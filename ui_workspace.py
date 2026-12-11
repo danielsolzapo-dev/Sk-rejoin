@@ -174,8 +174,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
                     bool(self.ui_prefs.get('effectsEnabled', True)), self.ui_prefs.get('animationIntensity', 'suave'),
                     getattr(self, 'compact_layout', False))
         if hasattr(self, 'sidebar'):
-            if mode == 'classic': self.sidebar.grid_remove()
-            else: self.sidebar.grid()
+            self.sidebar.grid()
             self.sidebar.config(bg=self.palette['surface'])
             self.sidebar_brand.config(bg=self.palette['surface'], fg=self.palette['text'])
             self.sidebar_promo.config(bg=self.palette['elevated'], fg=self.palette['text'])
@@ -188,21 +187,13 @@ class WorkspaceUI(RefinedUI, MuMuUI):
             for index, color_key in enumerate(('secondary','success','error')):
                 if index < len(getattr(self, 'metrics', [])):
                     self.metrics[index].config(fg=self.palette[color_key])
-            if mode == 'classic':
-                self.metrics[0].master.pack_forget()
-                self.accounts_heading.pack_forget()
-                self.filters_frame.pack_forget()
-            else:
-                self.metrics[0].master.pack(side='top', fill='x', pady=(0, 5 if getattr(self, 'compact_layout', False) else 10))
+            self.metrics[0].master.pack(side='top', fill='x', pady=(0, 5 if getattr(self, 'compact_layout', False) else 10))
+            self.accounts_heading.pack(anchor='w', pady=(0, 3) if getattr(self, 'compact_layout', False) else (2, 8))
+            if not self.filters_frame.winfo_manager():
                 if getattr(self, 'compact_layout', False):
-                    self.accounts_heading.pack_forget()
+                    self.filters_frame.pack(fill='x', pady=(0, 3), before=self.table.master)
                 else:
-                    self.accounts_heading.pack(anchor='w', pady=(2, 8))
-                if not self.filters_frame.winfo_manager():
-                    if getattr(self, 'compact_layout', False):
-                        self.filters_frame.pack(fill='x', pady=(0, 3), before=self.table.master)
-                    else:
-                        self.filters_frame.pack(fill='x', pady=(0, 5), after=self.accounts_heading)
+                    self.filters_frame.pack(fill='x', pady=(0, 5), after=self.accounts_heading)
         if hasattr(self, 'table'):
             for name, color in [('even', 'surface'), ('odd', 'alternate'), ('online', 'success'), ('offline', 'muted'), ('error', 'error'), ('block', 'warning')]:
                 self.table.tag_configure(name, **{'background' if name in ('even', 'odd') else 'foreground': self.palette[color]})
