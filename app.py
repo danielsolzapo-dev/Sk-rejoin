@@ -75,7 +75,7 @@ def public_state():
                        profile=profiles.get(str(identity), {}), rejoin=bool(policy),
                        attempts=policy["attempts"] if policy else 0,
                        maxAttempts=policy["max_attempts"] if policy else None, nextIn=next_in)
-        return {"bridgeProtocol": 2, "bridgeCommands": bridge_commands.snapshot(), "machine": machine_status(), "accounts": rows, "waiting": WAITING, "busy": BUSY, "version": update.VERSION,
+        return {"bridgeProtocol": 2, "bridgeCommands": bridge_commands.snapshot(), "machine": machine_status(), "accounts": rows, "vaultNotice": accounts.consume_vault_notice(), "waiting": WAITING, "busy": BUSY, "version": update.VERSION,
                 "startupStatus": STARTUP_STATUS, "rejoin": len(REJOIN), "blockACC": block_enabled(), "economy": bool(accounts.read(SETTINGS, {}).get("economy")), "multi": multi_status(), "repo": accounts.read(ASSETS / "distribution.json", {}).get("repo", "")}
 
 HISTORY = accounts.ROOT / "sk-history.json"

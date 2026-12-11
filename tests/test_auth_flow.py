@@ -58,6 +58,21 @@ with patch.object(a, 'build_opener') as opener, patch.object(a, 'ProxyHandler', 
     assert request.full_url == a.URLS['ticket'] and request.method == 'POST'
 print('Authentication flow checks passed (synthetic sessions only).')
 
+# Refreshing an existing authentication entry must make it the newest LRU item.
+saved_diagnostics = dict(a.AUTH_DIAGNOSTICS)
+try:
+    a.AUTH_DIAGNOSTICS.clear()
+    for index in range(100):
+        a._store_auth(f'fixture_{index:03}', {'stage': 'old'})
+    a._store_auth('fixture_000', {'stage': 'refreshed'})
+    a._store_auth('fixture_100', {'stage': 'new'})
+    assert len(a.AUTH_DIAGNOSTICS) == 100
+    assert 'fixture_000' in a.AUTH_DIAGNOSTICS and 'fixture_001' not in a.AUTH_DIAGNOSTICS
+finally:
+    a.AUTH_DIAGNOSTICS.clear()
+    a.AUTH_DIAGNOSTICS.update(saved_diagnostics)
+print('Authentication diagnostic LRU refresh passed.')
+
 with patch.object(a, 'getproxies', return_value={'https': 'http://fixture-user:fixture-password@proxy.invalid:3128'}):
     summary = a.network_diagnostic()
     assert 'detectado: sim' in summary

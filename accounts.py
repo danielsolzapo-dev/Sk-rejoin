@@ -1,5 +1,6 @@
 """BloxTracker's own local session vault, official-site login helper and game launcher."""
 import os,sys,json,time,re,uuid,base64,threading,subprocess,secrets
+import tempfile
 from pathlib import Path
 from urllib.request import Request,build_opener,HTTPRedirectHandler,ProxyHandler,getproxies
 from urllib.error import HTTPError
@@ -10,6 +11,10 @@ VAULT=ROOT/'native-sessions.json'
 LOCK=threading.RLock()
 SUPPORTED=os.name=='nt'
 USERNAME=re.compile(r'[A-Za-z0-9_]{3,20}\Z')
+_vault_notice = ""
+
+class VaultError(ValueError):
+    """A leitura ou gravação segura do cofre não pôde ser concluída."""
 
 def read(path,default):
     try:return json.loads(path.read_text(encoding='utf-8'))
@@ -17,6 +22,138 @@ def read(path,default):
 
 def write(path,value):
     temporary=path.with_suffix(path.suffix+'.tmp');temporary.write_text(json.dumps(value,ensure_ascii=False),encoding='utf-8');temporary.replace(path)
+
+def _vault_paths(path=None):
+    path = Path(path or VAULT)
+    return path, path.with_name(path.name + '.bak')
+
+def _decode_vault(raw):
+    value = json.loads(raw.decode('utf-8'))
+    if not isinstance(value, dict) or any(not isinstance(key, str) for key in value):
+        raise ValueError('Formato do cofre inválido.')
+    return value
+
+def _atomic_bytes(path, raw):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='wb', prefix=path.name + '.', suffix='.tmp',
+                                         dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+def _quarantine(path):
+    stamp = time.strftime('%Y%m%d-%H%M%S')
+    target = path.with_name(f'{path.stem}.corrupt-{stamp}-{uuid.uuid4().hex[:8]}{path.suffix}')
+    try:
+        os.replace(path, target)
+    except OSError:
+        raise VaultError('O cofre está danificado e não pôde ser preservado. Nenhum dado foi sobrescrito.') from None
+    return target
+
+def read_vault(path=None):
+    """Read the session vault without treating I/O or corruption as an empty vault."""
+    global _vault_notice
+    target, backup = _vault_paths(path)
+    with LOCK:
+        try:
+            raw = target.read_bytes()
+        except FileNotFoundError:
+            try:
+                backup_raw = backup.read_bytes()
+            except FileNotFoundError:
+                if next(target.parent.glob(f'{target.stem}.corrupt-*{target.suffix}'), None):
+                    raise VaultError('O cofre danificado foi preservado, mas não há cópia válida. Nenhum dado foi sobrescrito.') from None
+                return {}
+            except OSError:
+                raise VaultError('Não foi possível ler a cópia de segurança do cofre. Nenhum dado foi alterado.') from None
+            try:
+                value = _decode_vault(backup_raw)
+            except (ValueError, UnicodeError):
+                raise VaultError('A cópia de segurança do cofre também está inválida. Nenhum dado foi alterado.') from None
+            try:
+                _atomic_bytes(target, backup_raw)
+            except OSError:
+                raise VaultError('A cópia é válida, mas não foi possível restaurar o cofre. Nenhum dado foi alterado.') from None
+            _vault_notice = 'O cofre principal estava ausente. A cópia de segurança foi restaurada; confira suas contas.'
+            return value
+        except OSError:
+            raise VaultError('Não foi possível ler o cofre de contas. Nenhum dado foi alterado.') from None
+
+        try:
+            return _decode_vault(raw)
+        except (ValueError, UnicodeError):
+            quarantined = _quarantine(target)
+            try:
+                backup_raw = backup.read_bytes()
+                value = _decode_vault(backup_raw)
+            except FileNotFoundError:
+                raise VaultError(f'O cofre danificado foi preservado em {quarantined.name}; não havia cópia válida. Nenhum dado foi sobrescrito.') from None
+            except (OSError, ValueError, UnicodeError):
+                raise VaultError(f'O cofre danificado foi preservado em {quarantined.name}; a cópia de segurança não pôde ser lida. Nenhum dado foi sobrescrito.') from None
+            try:
+                _atomic_bytes(target, backup_raw)
+            except OSError:
+                # The valid backup remains untouched and can be retried on the next read.
+                _vault_notice = 'O cofre foi recuperado da cópia de segurança, mas o arquivo principal não pôde ser regravado.'
+                return value
+            _vault_notice = 'O cofre estava danificado. Uma cópia de segurança foi restaurada; confira suas contas.'
+            return value
+
+def write_vault(value, path=None):
+    """Write a valid vault atomically, preserving the previous valid contents."""
+    if not isinstance(value, dict) or any(not isinstance(key, str) for key in value):
+        raise VaultError('Formato do cofre inválido. Nenhum dado foi gravado.')
+    target, backup = _vault_paths(path)
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')
+    except (TypeError, ValueError, UnicodeError):
+        raise VaultError('Os dados do cofre não puderam ser serializados. Nenhum arquivo foi alterado.') from None
+    with LOCK:
+        try:
+            previous = target.read_bytes()
+        except FileNotFoundError:
+            previous = None
+        except OSError:
+            raise VaultError('Não foi possível ler o cofre antes de gravar. Nenhum dado foi alterado.') from None
+        if previous is not None:
+            try:
+                _decode_vault(previous)
+            except (ValueError, UnicodeError):
+                raise VaultError('O cofre está inválido. Reabra o painel para recuperar uma cópia; nenhum dado foi sobrescrito.') from None
+            try:
+                _atomic_bytes(backup, previous)
+            except OSError:
+                raise VaultError('Não foi possível criar a cópia de segurança. O cofre anterior foi preservado.') from None
+        else:
+            try:
+                backup_raw = backup.read_bytes()
+            except FileNotFoundError:
+                if next(target.parent.glob(f'{target.stem}.corrupt-*{target.suffix}'), None):
+                    raise VaultError('O cofre danificado foi preservado, mas não há cópia válida. Nenhum dado foi sobrescrito.') from None
+            except OSError:
+                raise VaultError('Não foi possível verificar a cópia de segurança. Nenhum dado foi alterado.') from None
+            else:
+                try:
+                    _decode_vault(backup_raw)
+                except (ValueError, UnicodeError):
+                    raise VaultError('A cópia de segurança também está inválida. Nenhum dado foi sobrescrito.') from None
+        try:
+            _atomic_bytes(target, encoded)
+        except OSError:
+            raise VaultError('Não foi possível salvar o cofre. A versão anterior foi preservada.') from None
+
+def consume_vault_notice():
+    global _vault_notice
+    with LOCK:
+        notice, _vault_notice = _vault_notice, ''
+        return notice
 
 def protect(raw,decrypt=False):
     if not SUPPORTED:raise ValueError('O gerenciador próprio usa a proteção de sessões do Windows.')
@@ -82,20 +219,20 @@ def save_session(cookie,ua='',*,expected_username=None):
         raise ValueError('A sessão recebida pertence a outra conta.')
     encrypted=base64.b64encode(protect(json.dumps({'cookie':cookie,'ua':ua}).encode())).decode()
     with LOCK:
-        vault=read(VAULT,{})
+        vault=read_vault()
         if len(vault)>=100 and str(identity['userId']) not in vault:raise ValueError('Limite de 100 contas neste PC.')
-        vault[str(identity['userId'])]={**identity,'session':encrypted,'saved':time.time()};write(VAULT,vault)
+        vault[str(identity['userId'])]={**identity,'session':encrypted,'saved':time.time()};write_vault(vault)
     return identity
 
 def accounts():
     result=[]
-    for identity,value in read(VAULT,{}).items():
+    for identity,value in read_vault().items():
         if not isinstance(value,dict) or not isinstance(value.get('username'),str) or not USERNAME.fullmatch(value['username']):continue
         result.append({k:value.get(k) for k in ('userId','username','displayName','saved')})
     return result
 
 def load_session(username):
-    value=next((v for v in read(VAULT,{}).values() if isinstance(v,dict) and v.get('username','').casefold()==username.casefold()),None)
+    value=next((v for v in read_vault().values() if isinstance(v,dict) and v.get('username','').casefold()==username.casefold()),None)
     if not value:raise ValueError('Conta não cadastrada no gerenciador próprio deste PC.')
     try:
         secret=json.loads(protect(base64.b64decode(value['session']),True))
@@ -112,7 +249,9 @@ AUTH_DIAGNOSTICS = {}
 
 def _store_auth(username, report):
     with LOCK:
-        AUTH_DIAGNOSTICS[username.casefold()] = dict(report, account=username, time=time.time())
+        key = username.casefold()
+        AUTH_DIAGNOSTICS.pop(key, None)
+        AUTH_DIAGNOSTICS[key] = dict(report, account=username, time=time.time())
         if len(AUTH_DIAGNOSTICS) > 100:
             del AUTH_DIAGNOSTICS[next(iter(AUTH_DIAGNOSTICS))]
 
@@ -209,8 +348,8 @@ def reserve_multi_instance():
 
 def remove_accounts(identities):
     with LOCK:
-        vault = read(VAULT, {})
+        vault = read_vault()
         for identity in identities:
             vault.pop(str(identity), None)
-        write(VAULT, vault)
+        write_vault(vault)
 

@@ -589,6 +589,8 @@ class Desktop(WorkspaceUI):
             self.notice.config(text=error)
         else:
             self.state = state
+            if state.get('vaultNotice'):
+                self.notice.config(text=state['vaultNotice'])
             rows = {str(row['userId']): row for row in state['accounts']}
             cache = getattr(self, 'row_cache', {})
             next_cache = {}
