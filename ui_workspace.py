@@ -188,12 +188,11 @@ class WorkspaceUI(RefinedUI, MuMuUI):
                 if index < len(getattr(self, 'metrics', [])):
                     self.metrics[index].config(fg=self.palette[color_key])
             self.metrics[0].master.pack(side='top', fill='x', pady=(0, 5 if getattr(self, 'compact_layout', False) else 10))
-            self.accounts_heading.pack(anchor='w', pady=(0, 3) if getattr(self, 'compact_layout', False) else (2, 8))
             if not self.filters_frame.winfo_manager():
                 if getattr(self, 'compact_layout', False):
                     self.filters_frame.pack(fill='x', pady=(0, 3), before=self.table.master)
                 else:
-                    self.filters_frame.pack(fill='x', pady=(0, 5), after=self.accounts_heading)
+                    self.filters_frame.pack(fill='x', pady=(0, 5), before=self.table.master)
         if hasattr(self, 'table'):
             for name, color in [('even', 'surface'), ('odd', 'alternate'), ('online', 'success'), ('offline', 'muted'), ('error', 'error'), ('block', 'warning')]:
                 self.table.tag_configure(name, **{'background' if name in ('even', 'odd') else 'foreground': self.palette[color]})
