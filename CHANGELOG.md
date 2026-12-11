@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.14.6 — atualizações dentro da interface atual
+
+- Mantém Verificar versão e Instalar e reiniciar na aba Atualizações da interface nova, sem abrir uma segunda janela clássica.
+- Fecha a janela da interface e o processo do app depois de iniciar uma atualização para liberar o executável à substituição.
+
 ## 0.14.0 — nova interface com opção de voltar à clássica
 
 - Adiciona uma nova interface (cartões de métricas, lista de contas e painel de detalhes) aberta em janela própria do Edge ou Chrome, servida pela mesma API local.

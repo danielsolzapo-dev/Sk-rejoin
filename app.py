@@ -836,7 +836,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Aguarde a fila de abertura terminar.")
                 update.install(value.get("repo", ""))
                 self.reply(200, {"ok": True})
-                threading.Timer(.5, self.server.shutdown).start()
+                def close_for_update():
+                    web_ui.close_window()
+                    if APP_EXIT:
+                        APP_EXIT()
+                    self.server.shutdown()
+                threading.Timer(.8, close_for_update).start()
                 return
             if self.path == "/ui-mode":
                 if value.get("mode") not in ("new", "classic") or not UI_SWITCH:
