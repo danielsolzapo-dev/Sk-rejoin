@@ -171,7 +171,8 @@ class WorkspaceUI(RefinedUI, MuMuUI):
             self.theme_choice.set(mode)
         self.palette = dict(theme.PALETTES.get(mode, theme.DARK_PREMIUM))
         theme.apply(self.root, self.palette, getattr(self, 'ui_scale', 1.0),
-                    bool(self.ui_prefs.get('effectsEnabled', True)), self.ui_prefs.get('animationIntensity', 'suave'))
+                    bool(self.ui_prefs.get('effectsEnabled', True)), self.ui_prefs.get('animationIntensity', 'suave'),
+                    getattr(self, 'compact_layout', False))
         if hasattr(self, 'sidebar'):
             if mode == 'classic': self.sidebar.grid_remove()
             else: self.sidebar.grid()
@@ -192,10 +193,16 @@ class WorkspaceUI(RefinedUI, MuMuUI):
                 self.accounts_heading.pack_forget()
                 self.filters_frame.pack_forget()
             else:
-                self.metrics[0].master.pack(side='top', fill='x', pady=(0, 10))
-                self.accounts_heading.pack(anchor='w', pady=(2, 8))
+                self.metrics[0].master.pack(side='top', fill='x', pady=(0, 5 if getattr(self, 'compact_layout', False) else 10))
+                if getattr(self, 'compact_layout', False):
+                    self.accounts_heading.pack_forget()
+                else:
+                    self.accounts_heading.pack(anchor='w', pady=(2, 8))
                 if not self.filters_frame.winfo_manager():
-                    self.filters_frame.pack(fill='x', pady=(0, 5), after=self.accounts_heading)
+                    if getattr(self, 'compact_layout', False):
+                        self.filters_frame.pack(fill='x', pady=(0, 3), before=self.table.master)
+                    else:
+                        self.filters_frame.pack(fill='x', pady=(0, 5), after=self.accounts_heading)
         if hasattr(self, 'table'):
             for name, color in [('even', 'surface'), ('odd', 'alternate'), ('online', 'success'), ('offline', 'muted'), ('error', 'error'), ('block', 'warning')]:
                 self.table.tag_configure(name, **{'background' if name in ('even', 'odd') else 'foreground': self.palette[color]})

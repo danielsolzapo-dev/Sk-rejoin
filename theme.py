@@ -60,13 +60,16 @@ def resolve(color, palette):
     return color
 
 
-def apply(root, palette, scale=1.0, effects_enabled=True, animation_intensity='suave'):
+def apply(root, palette, scale=1.0, effects_enabled=True, animation_intensity='suave', compact_layout=False):
     from tkinter import ttk
     # Native themed controls keep keyboard/focus behavior and do not grow the EXE.
     style = ttk.Style(root)
     style.layout('Treeview',[('Treeview.treearea',{'sticky':'nswe'})])
+    row_height = palette.get('row_height', ROW_HEIGHT)
+    if compact_layout:
+        row_height = min(row_height, 28)
     style.configure('Treeview', background=palette['surface'], fieldbackground=palette['surface'],
-                    foreground=palette['text'], rowheight=round(palette.get('row_height', ROW_HEIGHT)*scale), indent=0, borderwidth=0,
+                    foreground=palette['text'], rowheight=round(row_height*scale), indent=0, borderwidth=0,
                     bordercolor=palette['border'], lightcolor=palette['border'], darkcolor=palette['border'], relief='flat', font=(FONT, 9))
     style.configure('Treeview.Heading', background=palette['button'], foreground=palette['text'],
                     relief='flat', padding=(6, 4), font=(FONT, 9, 'bold'))
