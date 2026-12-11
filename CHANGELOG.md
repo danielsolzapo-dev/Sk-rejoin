@@ -3,7 +3,7 @@
 ## 0.13.2 — interface aproximada ao mockup
 
 - Reorganiza cabeçalho, navegação lateral, estatísticas e painel de detalhes para acompanhar a referência visual enviada.
-- Mantém rótulos de navegação, busca e painel de conta legíveis na janela compacta.
+- Mantém a largura em 784 px e reserva 400 px de altura para os cartões e textos sem cortes.
 - Remove a barra de menus nativa da área principal; as ações frequentes permanecem na interface.
 
 ## 0.13.1 — proporção compacta restaurada
