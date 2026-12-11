@@ -844,7 +844,7 @@ class Handler(BaseHTTPRequestHandler):
                 UI_SWITCH(value["mode"])
                 return self.reply(200, {"ok": True})
             if self.path == "/ui-action":
-                if value.get("action") not in ("add-manual", "add-credentials", "settings", "quit") or not UI_ACTION:
+                if value.get("action") not in ("add-manual", "add-credentials", "settings", "updates", "quit") or not UI_ACTION:
                     raise ValueError("Ação indisponível.")
                 UI_ACTION(value["action"])
                 return self.reply(200, {"ok": True})
@@ -972,7 +972,8 @@ def main():
             if name == "quit":
                 return APP_EXIT()
             show_classic()
-            {"add-manual": desktop.manual_dialog, "add-credentials": desktop.password_dialog, "settings": desktop.show_config}[name]()
+            {"add-manual": desktop.manual_dialog, "add-credentials": desktop.password_dialog,
+             "settings": desktop.show_config, "updates": desktop.updates}[name]()
 
         def queued(function):
             return lambda value: desktop.events.put((lambda result, error: function(value), None, None))
