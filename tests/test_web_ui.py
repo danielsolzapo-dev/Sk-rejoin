@@ -14,7 +14,7 @@ assert web_ui.wanted({}) and web_ui.wanted({"interface": "new"}) and not web_ui.
 assert web_ui.token_ok(web_ui.TOKEN) and not web_ui.token_ok("") and not web_ui.token_ok(None)
 html = web_ui.page(ROOT, 49327, "chave-de-teste")
 assert "chave-de-teste" in html and "__KEY__" not in html
-for route in ("/state", "/launch", "/reconnect", "/remove", "/rejoin", "/import", "/diagnostic", "/check", "/script", "/ui-mode", "/ui-action"):
+for route in ("/state", "/launch", "/reconnect", "/remove", "/profile", "/import", "/diagnostic", "/check", "/script", "/ui-mode", "/ui-action"):
     assert f'"{route}"' in html, route
 with tempfile.TemporaryDirectory() as folder:
     exe = Path(folder) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
