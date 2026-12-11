@@ -4,7 +4,7 @@ from tkinter import font as tkfont
 
 
 class RoundedButton(tk.Canvas):
-    def __init__(self, parent, text, command, palette, scale=1.0, primary=False, nav=False, width=None):
+    def __init__(self, parent, text, command, palette, scale=1.0, primary=False, nav=False, width=None, height=None):
         self.text = text
         self.command = command
         self.palette = dict(palette)
@@ -15,7 +15,8 @@ class RoundedButton(tk.Canvas):
         self.scale = max(.75, float(scale))
         text_font = tkfont.Font(root=parent, family='Segoe UI', size=9)
         width = int(width) if width is not None else max(round(68*self.scale), text_font.measure(str(text)) + round(28*self.scale))
-        super().__init__(parent, height=round(34*self.scale), width=width,
+        height = int(height) if height is not None else round(34*self.scale)
+        super().__init__(parent, height=height, width=width,
                          bg=parent.cget('bg'), highlightthickness=0, borderwidth=0, takefocus=True,
                          cursor='hand2')
         self._rounded_button = True

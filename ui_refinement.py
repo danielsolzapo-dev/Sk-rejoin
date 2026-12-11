@@ -90,9 +90,11 @@ class RefinedUI:
         self.version_chip.pack(side='left')
         self.header_tools = tk.Frame(self.header)
         self.header_tools.pack(side='right')
-        self.header_theme = self.rounded_button(self.header_tools, '☾', self.toggle_theme_mode)
+        self.header_theme = self.rounded_button(self.header_tools, '☾', self.toggle_theme_mode,
+                                                width=round(30*self.ui_scale), height=round(26*self.ui_scale))
         self.header_theme.pack(side='right', padx=(3, 0))
-        self.header_config = self.rounded_button(self.header_tools, '⚙', self.show_config)
+        self.header_config = self.rounded_button(self.header_tools, '⚙', self.show_config,
+                                                 width=round(30*self.ui_scale), height=round(26*self.ui_scale))
         self.header_config.pack(side='right')
         self.root.configure(menu='')
         # Utility/config actions live in their menus. Frequent actions remain here.

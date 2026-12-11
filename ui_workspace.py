@@ -211,17 +211,17 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.style_refinement()
         self.refresh_appearance_cards()
 
-    def rounded_button(self, parent, text, action, primary=False, nav=False, width=None):
+    def rounded_button(self, parent, text, action, primary=False, nav=False, width=None, height=None):
         buttons = getattr(self, 'settings_buttons', None)
         if buttons is None:
             self.settings_buttons = buttons = []
         button = RoundedButton(parent, text, action, self.palette,
-                               getattr(self, 'ui_scale', 1.0), primary=primary, nav=nav, width=width)
+                               getattr(self, 'ui_scale', 1.0), primary=primary, nav=nav, width=width, height=height)
         buttons.append(button)
         return button
 
-    def settings_button(self, parent, text, action, primary=False, nav=False, width=None):
-        return self.rounded_button(parent, text, action, primary=primary, nav=nav, width=width)
+    def settings_button(self, parent, text, action, primary=False, nav=False, width=None, height=None):
+        return self.rounded_button(parent, text, action, primary=primary, nav=nav, width=width, height=height)
 
     def persist_columns(self):
         self.ui_prefs['columns'] = list(self.table['displaycolumns'])
