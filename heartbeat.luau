@@ -63,6 +63,7 @@ local state = {
     readySince = nil,
     networkFailures = 0,
     nextNetworkAt = 0,
+    nextHeartbeatAt = 0,
     lastLogAt = 0,
     lastNetworkError = nil,
     lastResponseAt = nil,
@@ -177,7 +178,8 @@ local function moveFailed(reason)
     if attempt >= CONFIG.maxAttemptsPerJob then
         state.blacklist[jobId] = os.clock() + CONFIG.jobBlacklistDuration
         state.attempts[jobId] = 0
-        state.nextMove = state.blacklist[jobId]
+        -- Bloqueia apenas este servidor; outros destinos podem ser tentados após a pausa base.
+        state.nextMove = os.clock() + CONFIG.retryBaseDelay
         state.statusText = "Destino temporariamente bloqueado"
     else
         state.nextMove = os.clock() + retryDelay(attempt)
@@ -270,6 +272,7 @@ local function startTeleport(move, ready)
     state.moving = true
     state.moveStarted = now
     state.nextMove = now + CONFIG.retryCooldown
+    state.failedJob = ""
     state.statusText = "Solicitando teleporte"
 
     local ok, err = pcall(function()
@@ -292,7 +295,7 @@ end
 
 local function sendHeartbeat(ready)
     local now = os.clock()
-    if now < state.nextNetworkAt then return end
+    if now < state.nextNetworkAt or now < state.nextHeartbeatAt then return end
 
     local payload = {
         userId = player.UserId,
@@ -310,6 +313,7 @@ local function sendHeartbeat(ready)
 
     local encoded, body = pcall(function() return HttpService:JSONEncode(payload) end)
     if not encoded then
+        state.nextHeartbeatAt = os.clock() + CONFIG.heartbeatInterval
         logLimited("não foi possível codificar o heartbeat")
         return
     end
@@ -327,11 +331,13 @@ local function sendHeartbeat(ready)
 
     if not currentSession() then return end
     local status = ok and type(response) == "table" and tonumber(response.StatusCode)
+    local completedAt = os.clock()
+    state.nextHeartbeatAt = completedAt + CONFIG.heartbeatInterval
     if not ok or status ~= 200 then
         state.networkFailures += 1
         local exponent = math.min(state.networkFailures - 1, 8)
         local delay = math.min(CONFIG.heartbeatInterval * (2 ^ exponent), CONFIG.maxNetworkBackoff)
-        state.nextNetworkAt = os.clock() + delay + delay * CONFIG.networkJitter * math.random()
+        state.nextNetworkAt = completedAt + delay + delay * CONFIG.networkJitter * math.random()
         state.statusText = "Servidor local indisponível"
         local reason = not ok and response or ("HTTP " .. tostring(status or "sem status"))
         if state.lastNetworkError ~= tostring(reason) then

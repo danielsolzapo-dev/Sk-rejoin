@@ -49,6 +49,8 @@ jobs:
       - run: python tests/test_mumu_installer.py
       - run: python tests/test_ui_tokens.py
       - run: python tests/test_auth_flow.py
+      - run: python tests/test_vault_reliability.py
+      - run: python tests/test_heartbeat_contract.py
       - run: python tests/test_reconnect.py
       - run: python tests/test_external_launcher.py
       - run: python tests/test_optimization_block.py
