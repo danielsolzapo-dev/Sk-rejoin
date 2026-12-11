@@ -33,12 +33,12 @@ class Desktop(WorkspaceUI):
         root.title(tr('ui_4176882510c1'))
         scale = theme.scale_for(root)
         area_x, area_y, area_width, area_height = theme.work_area(root)
-        width, height = (round(1420 * scale), round(850 * scale))
+        width, height = (round(784 * scale), round(380 * scale))
         width = min(width, area_width - 40)
         height = min(height, area_height - 80)
         self.initial_content_size = (width, height)
         root.geometry(f'{width}x{height}{area_x + 20:+d}{area_y + 20:+d}')
-        root.minsize(min(round(1040 * scale), area_width - 40), min(round(650 * scale), area_height - 80))
+        root.minsize(min(round(720 * scale), area_width - 40), min(round(350 * scale), area_height - 80))
         root.configure(bg=BG)
         root.option_add('*Font', ('Segoe UI', 9))
         style = ttk.Style(root)
@@ -59,20 +59,21 @@ class Desktop(WorkspaceUI):
         workspace.pack(fill='both', expand=True, padx=6, pady=4)
         workspace.grid_rowconfigure(0, weight=1)
         workspace.grid_columnconfigure(1, weight=1)
-        self.sidebar = tk.Frame(workspace, bg=PANEL, width=190, padx=10, pady=12)
+        self.sidebar = tk.Frame(workspace, bg=PANEL, width=round(58 * scale), padx=4, pady=8)
         self.sidebar.grid(row=0, column=0, sticky='nsw', padx=(0, 8))
         self.sidebar.grid_propagate(False)
         self.main_area = tk.Frame(workspace, bg=BG)
         self.main_area.grid(row=0, column=1, sticky='nsew')
-        self.sidebar_brand = tk.Label(self.sidebar, text='♛  SK Rejoin', bg=PANEL, fg=TEXT, font=('Segoe UI', 16, 'bold'), anchor='w')
-        self.sidebar_brand.pack(fill='x', padx=4, pady=(4, 18))
+        self.sidebar_brand = tk.Label(self.sidebar, text='♛', bg=PANEL, fg=TEXT, font=('Segoe UI', 16, 'bold'), anchor='center')
+        self.sidebar_brand.pack(fill='x', pady=(4, 14))
         self.sidebar_nav = {}
         for title, glyph, action in [('Contas', '⌂', lambda: self.navigate('Contas')), ('Diagnóstico', '▥', lambda: self.navigate_action('Diagnóstico', self.diagnostic)), ('Atualizações', '◴', lambda: self.navigate_action('Atualizações', self.updates)), ('Configurações', '⚙', lambda: self.navigate_action('Configurações', self.show_config)), ('Sobre', 'ⓘ', lambda: self.navigate_action('Sobre', self.show_about))]:
-            nav = tk.Button(self.sidebar, text=f'  {glyph}    {title}', command=action, anchor='w', padx=10, pady=9, relief='flat', bd=0, cursor='hand2', font=('Segoe UI', 10))
+            nav = tk.Button(self.sidebar, text=glyph, command=action, anchor='center', padx=4, pady=6, relief='flat', bd=0, cursor='hand2', font=('Segoe UI', 12))
+            nav._sk_nav_title = title
             nav.pack(fill='x', pady=2)
             self.sidebar_nav[title] = nav
-        self.sidebar_promo = tk.Label(self.sidebar, text='➤\nSK Rejoin\nSempre online!', bg='#30235B', fg='#E8EEF6', justify='center', font=('Segoe UI', 10, 'bold'), padx=8, pady=16)
-        self.sidebar_promo.pack(side='bottom', fill='x', pady=8)
+        self.sidebar_promo = tk.Label(self.sidebar, text='➤', bg='#30235B', fg='#E8EEF6', justify='center', font=('Segoe UI', 16, 'bold'), padx=5, pady=7)
+        self.sidebar_promo.pack(side='bottom', fill='x', pady=4)
         menubar = tk.Menu(root, tearoff=False, bg=PANEL, fg=TEXT, activebackground='#3b587b', activeforeground='white')
         accounts_menu = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
         for title, action in ((tr('ui_9e77511a41de'), self.password_dialog), (tr('ui_3b85b826d713'), self.import_dialog), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_b6ae7ef07df1'), self.remove)):
@@ -191,7 +192,7 @@ class Desktop(WorkspaceUI):
         self.table.bind('<Double-1>', lambda event: self.connection_details())
         self.table.bind('<Button-3>', self.account_context)
         self.table.bind('<Control-c>', lambda event: self.copy_account('username'))
-        compact_panel = tk.Frame(content, bg=PANEL, width=round(320 * scale), padx=14, pady=2, highlightthickness=1, highlightbackground=LINE)
+        compact_panel = tk.Frame(content, bg=PANEL, width=round(236 * scale), padx=8, pady=2, highlightthickness=1, highlightbackground=LINE)
         compact_panel.grid(row=0, column=1, sticky='nsew')
         self.compact_panel = compact_panel
         compact_panel.grid_propagate(False)
@@ -278,6 +279,8 @@ class Desktop(WorkspaceUI):
         self.rejoin_status.pack(anchor='w', pady=(12, 0))
         self.root.after(80, self.drain)
         self.init_workspace()
+        for title, nav in self.sidebar_nav.items():
+            self.install_tooltip(nav, title)
         self.startup_update_checked = False
         self.refresh()
 

@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.13.1 — proporção compacta restaurada
+
+- Ajusta a janela principal para a proporção compacta anterior de 784×380 na escala padrão.
+- Compacta a navegação lateral e o painel de detalhes para manter contas, estatísticas e controles visíveis nesse tamanho.
+
 ## 0.13.0 — SK Rejoin 2.0: temas e redesign
 
 - Nova navegação lateral, cartões de estatísticas, painel de conta ampliado e lista com linhas mais espaçosas.
