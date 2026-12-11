@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory() as folder:
             ui.user_widths={'account':130};ui.fit_columns();root.update()
             assert ui.table.column('account','width')>=round(130*scale)
             if scale==1.0:
-                assert root.winfo_width()==784
+                assert root.winfo_width()==ui.initial_content_size[0]
                 font=tkfont.Font(root=root,font=ttk.Style(root).lookup('Treeview','font'))
                 for col in ui.table['displaycolumns']:
                     assert font.measure(ui.table.set('1',col))+12<=ui.table.column(col,'width'),col

@@ -14,7 +14,7 @@ from urllib.request import urlopen
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-VERSION = "0.12.4"
+VERSION = "0.13.0"
 LIMIT = 100 * 1024 * 1024
 SIGNATURE_LIMIT = 4096
 PUBLIC_KEY_B64 = "t3Jz1SAOvG6Emy//BuUH4YRC/t1j2jNlQsJnqxgm0+o="
@@ -204,4 +204,3 @@ def confirm_startup():
         return True
     except OSError:
         return False
-

@@ -7,7 +7,8 @@ import threading
 
 LOCK = threading.Lock()
 _LAST_SAVED = 0
-DEFAULTS = {'theme':'dark','columns':['account','status','age'], 'widths':{},
+DEFAULTS = {'theme':'dark','effectsEnabled':True,'animationIntensity':'suave',
+            'columns':['account','status','age'], 'widths':{},
             'destinations':[], 'minimizeToTray':True, 'onboarded':False, 'compact':True}
 
 def location():

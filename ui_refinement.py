@@ -60,7 +60,6 @@ class RefinedUI:
         self.horizontal.pack_forget()
         # The old metrics and notice widgets remain available to legacy render calls,
         # but only the two new footer rows are mapped.
-        self.metrics[0].master.pack_forget()
         self.statusbar.pack_forget()
         self.notice.pack_forget()
         self.notice = NoticeSink(self)
@@ -81,7 +80,7 @@ class RefinedUI:
         self.chip_update.grid(row=0,column=2,padx=(6,0))
         self.chip_diagnostic = self.make_chip(self.footer_line, tr('ui_040835e837a6'), self.diagnostic)
         self.chip_diagnostic.grid(row=0,column=1,padx=(6,0))
-        self.header = tk.Frame(self.workspace, pady=2)
+        self.header = tk.Frame(self.main_area, pady=2)
         self.header.pack(before=self.tabs, fill='x')
         self.brand_art = tk.Label(self.header)
         self.brand_art.pack(side='left', padx=(0, 5))
@@ -154,7 +153,7 @@ class RefinedUI:
         self.header.config(bg=p['bg'])
         self.brand_art.config(bg=p['bg'])
         self.version_chip.config(bg=p['bg'], fg=p['muted'])
-        self.compact_panel.config(bg=p['alternate'], bd=0, highlightthickness=1, highlightbackground=p['border'])
+        self.compact_panel.config(bg=p['surface'], bd=0, highlightthickness=1, highlightbackground=p['border'])
         for container in (self.progress_panel, self.recent_panel,self.frequent_actions): container.config(bg=p['alternate'])
         for label in (self.progress_title, self.recent_title, self.recent_empty): label.config(bg=p['alternate'], fg=p['muted'])
         self.progress_text.config(bg=p['alternate'], fg=p['info'])

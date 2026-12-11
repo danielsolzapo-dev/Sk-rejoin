@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.13.0 — SK Rejoin 2.0: temas e redesign
+
+- Nova navegação lateral, cartões de estatísticas, painel de conta ampliado e lista com linhas mais espaçosas.
+- Adiciona os temas Classic, Dark Premium e Midnight Aurora, com troca instantânea e salvamento automático.
+- Inclui prévias de paleta, controles de efeitos visuais, intensidade do feedback e restauração da aparência padrão.
+- Mantém os fluxos existentes de contas, filtros, seleção múltipla, reconexão, Heartbeat e Place ID.
+- Amplia os critérios da interface para o novo tamanho da janela e adapta as cores dos botões ao contraste de cada tema.
+
 ## 0.12.4 — segurança de atualização e heartbeat
 
 - Manifestos de atualização passam a exigir assinatura Ed25519; o release workflow assina com o segredo `REJOIN_RELEASE_SIGNING_KEY` e publica a assinatura junto do manifesto e do EXE.
@@ -187,7 +195,6 @@ Abra o SK Rejoin antes do Roblox para reservar o modo multi-instância. Configur
 Em Heartbeat, copie o coletor para cada cliente com HTTP local. Após uma nova abertura, o coletor precisa executar novamente para confirmar a conta. O limite de FPS usa ClientAppSettings e aplica na próxima abertura do Roblox. A compatibilidade depende do cliente instalado.
 
 O GitHub Actions compila e publica a versão declarada em update.py. Testes de reconexão e API usam processos simulados. Valide abertura, permissões e multi-instância nos seus PCs Windows.
-
 
 
 

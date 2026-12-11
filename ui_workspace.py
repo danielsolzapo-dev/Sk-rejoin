@@ -13,7 +13,7 @@ from mumu_ui import MuMuUI
 class WorkspaceUI(RefinedUI, MuMuUI):
 
     def init_workspace(self):
-        self.palette = dict(theme.DARK)
+        self.palette = dict(theme.DARK_PREMIUM)
         self.ui_prefs = dict(ui_preferences.DEFAULTS)
         self.ui_scale = theme.scale_for(self.root)
         self.sort_column = 'account'
@@ -25,7 +25,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.profile_dirty = False
         self.current_profile_id = None
         if not hasattr(self, 'theme_choice'):
-            self.theme_choice = tk.StringVar(value='dark')
+            self.theme_choice = tk.StringVar(value='dark_premium')
         self.profile_window.protocol('WM_DELETE_WINDOW', self.close_profile)
         self.profile_window.bind('<KeyRelease>', lambda event: setattr(self, 'profile_dirty', True), add='+')
         self.root.configure(menu=self.menubar)
@@ -48,7 +48,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
                 if shortcut:
                     menu.entryconfigure(index, accelerator=shortcut)
         view = self.root.nametowidget(self.menubar.entrycget(2, 'menu'))
-        for label, mode in [(tr('ui_0d7f97c38367'), 'dark'), (tr('ui_21f72c3cc4b9'), 'light'), (tr('ui_cdb5c53c91f0'), 'system')]:
+        for label, mode in [('Classic', 'classic'), ('Dark Premium', 'dark_premium'), ('Midnight Aurora', 'midnight_aurora')]:
             view.add_radiobutton(label=label, variable=self.theme_choice, value=mode, command=lambda m=mode: self.choose_theme(m))
         view.add_command(label=tr('ui_b489c2383f34'), command=self.column_dialog)
         view.add_command(label=tr('ui_318f59b9332a'), command=self.first_run)
@@ -61,7 +61,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         for key, action in [('<Control-n>', self.manual_dialog), ('<Control-f>', self.show_search), ('<Control-Return>', self.launch), ('<Control-r>', lambda: self.action('/reconnect')), ('<Control-comma>', self.show_config), ('<Control-k>', self.command_palette), ('<F5>', self.refresh)]:
             self.root.bind(key, lambda event, a=action: (a(), 'break')[-1])
         self.table.bind('<Delete>', lambda event: self.remove())
-        self.banner = tk.Frame(self.workspace)
+        self.banner = tk.Frame(self.main_area)
         self.banner_text = tk.Label(self.banner, anchor='w', justify='left')
         self.banner_text.pack(side='left', fill='x', expand=True, padx=8, pady=4)
         self.banner_action = tk.Button(self.banner, text=tr('ui_95d2c5ee416c'), command=self.undo_remove)
@@ -86,7 +86,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.install_tooltip(self.place, tr('ui_c7d0f2b4503e'))
         for variable in (self.start_windows, self.companion_enabled, self.start_weblauncher, self.start_accounts):
             variable.trace_add('write', lambda *args: setattr(self, 'ui_config_dirty', True))
-        self.statusbar = tk.Frame(self.workspace)
+        self.statusbar = tk.Frame(self.main_area)
         self.statusbar.pack(before=self.tabs, side='bottom', fill='x', pady=(2, 0))
         self.version_chip = self.label(self.statusbar, tr('ui_4176882510c1'), size=8, color=self.palette['muted'])
         self.version_chip.pack(side='left', padx=(0, 8))
@@ -98,7 +98,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.table.configure(show=tr('ui_018d185002bd'))
         self.table.column('#0', width=round(36 * self.ui_scale), stretch=False, minwidth=32)
         self.load_ui_icons()
-        self.apply_theme('dark')
+        self.apply_theme('dark_premium')
         self.init_refinement()
         utilities=self.root.nametowidget(self.menubar.entrycget(1,'menu'))
         utilities.add_command(label=tr('mumu_title'),command=self.mumu_dialog)
@@ -113,10 +113,17 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         prefs, system = value
         self.ui_prefs = prefs
         self.system_theme = system
+        if hasattr(self, 'effects_option'):
+            self.effects_option.set(bool(prefs.get('effectsEnabled', True)))
+        if hasattr(self, 'animation_choice'):
+            self.animation_choice.set('Reduzida' if prefs.get('animationIntensity') == 'reduzida' else 'Suave')
         self.minimize_option.set(bool(prefs.get('minimizeToTray', True)))
         self.notify_option.set(bool(prefs.get('notifications', False)))
-        self.theme_choice.set(prefs.get('theme', 'dark'))
-        self.apply_theme(system if self.theme_choice.get() == 'system' else self.theme_choice.get())
+        stored_theme = {'dark':'dark_premium','light':'classic'}.get(prefs.get('theme'), prefs.get('theme', 'dark_premium'))
+        if stored_theme == 'system': stored_theme = 'classic' if system == 'light' else 'dark_premium'
+        if stored_theme not in ('classic','dark_premium','midnight_aurora'): stored_theme='dark_premium'
+        self.theme_choice.set(stored_theme)
+        self.apply_theme(stored_theme)
         columns = [c for c in prefs.get('columns', []) if c in self.table['columns']]
         if columns:
             self.table.configure(displaycolumns=columns)
@@ -151,14 +158,44 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         Thread(target=worker, daemon=True).start()
 
     def choose_theme(self, mode):
+        if mode not in ('classic', 'dark_premium', 'midnight_aurora'):
+            mode = 'dark_premium'
         self.ui_prefs['theme'] = mode
         self.theme_choice.set(mode)
-        self.apply_theme(getattr(self, 'system_theme', 'dark') if mode == 'system' else mode)
+        self.apply_theme(mode)
         self.persist_ui()
 
     def apply_theme(self, mode):
-        self.palette = dict(theme.PALETTES.get(mode, theme.DARK))
-        theme.apply(self.root, self.palette, getattr(self, 'ui_scale', 1.0))
+        mode = {'dark':'dark_premium','light':'classic'}.get(mode, mode)
+        if mode in ('classic','dark_premium','midnight_aurora') and hasattr(self, 'theme_choice'):
+            self.theme_choice.set(mode)
+        self.palette = dict(theme.PALETTES.get(mode, theme.DARK_PREMIUM))
+        theme.apply(self.root, self.palette, getattr(self, 'ui_scale', 1.0),
+                    bool(self.ui_prefs.get('effectsEnabled', True)), self.ui_prefs.get('animationIntensity', 'suave'))
+        if hasattr(self, 'sidebar'):
+            if mode == 'classic': self.sidebar.grid_remove()
+            else: self.sidebar.grid()
+            self.sidebar.config(bg=self.palette['surface'])
+            self.sidebar_brand.config(bg=self.palette['surface'], fg=self.palette['text'])
+            self.sidebar_promo.config(bg=self.palette['elevated'], fg=self.palette['text'])
+            for title, button in self.sidebar_nav.items():
+                active = title == getattr(self, 'current_page', 'Contas')
+                button.config(bg=self.palette['primary'] if active else self.palette['surface'], fg='#ffffff' if active else self.palette['muted'], activebackground=self.palette['hover'], activeforeground=self.palette['text'])
+            for card in getattr(self, 'metric_cards', []):
+                card.config(bg=self.palette['surface'], highlightbackground=self.palette['border'])
+                for child in card.winfo_children(): child.config(bg=self.palette['surface'])
+            for index, color_key in enumerate(('secondary','success','error')):
+                if index < len(getattr(self, 'metrics', [])):
+                    self.metrics[index].config(fg=self.palette[color_key])
+            if mode == 'classic':
+                self.metrics[0].master.pack_forget()
+                self.accounts_heading.pack_forget()
+                self.filters_frame.pack_forget()
+            else:
+                self.metrics[0].master.pack(side='top', fill='x', pady=(0, 10))
+                self.accounts_heading.pack(anchor='w', pady=(2, 8))
+                if not self.filters_frame.winfo_manager():
+                    self.filters_frame.pack(fill='x', pady=(0, 5), after=self.accounts_heading)
         if hasattr(self, 'table'):
             for name, color in [('even', 'surface'), ('odd', 'alternate'), ('online', 'success'), ('offline', 'muted'), ('error', 'error'), ('block', 'warning')]:
                 self.table.tag_configure(name, **{'background' if name in ('even', 'odd') else 'foreground': self.palette[color]})
@@ -167,6 +204,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         if hasattr(self, 'destination_error'):
             self.destination_error.config(fg=self.palette['error'])
         self.style_refinement()
+        self.refresh_appearance_cards()
 
     def persist_columns(self):
         self.ui_prefs['columns'] = list(self.table['displaycolumns'])
@@ -260,7 +298,21 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.banner_text.config(text=text, bg=self.palette['surface'], fg=self.palette['text'])
         self.banner_action.config(text=label, command=action or (lambda: self.banner.pack_forget()))
         self.banner.pack(before=self.tabs, fill='x', pady=(0, 4))
-        self.apply_theme('light' if self.palette == theme.LIGHT else 'dark')
+        self.apply_theme(self.theme_choice.get())
+
+    def navigate(self, page):
+        self.current_page = page
+        for title, button in getattr(self, 'sidebar_nav', {}).items():
+            active = title == page
+            button.config(bg=self.palette['primary'] if active else self.palette['surface'],
+                          fg='#ffffff' if active else self.palette['muted'])
+
+    def navigate_action(self, page, action):
+        self.navigate(page)
+        action()
+
+    def show_about(self):
+        messagebox.showinfo('Sobre o SK Rejoin', 'SK Rejoin\nGerenciamento de contas e monitoramento local.\n\nA lógica de contas, reconexão e heartbeat permanece integrada ao serviço local.', parent=self.root)
 
     def schedule_remove(self, ids):
         if self.removal_timer:
@@ -358,7 +410,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.tip_after = self.root.after(650, show)
 
     def build_ui_sections(self, general, reconnection, appearance, advanced):
-        self.theme_choice = tk.StringVar(value='dark')
+        self.theme_choice = tk.StringVar(value='dark_premium')
         self.label(general, tr('ui_915433de0f6c'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         self.label(general, tr('ui_b5522d69bdcb'), wrap=630).pack(anchor='w', padx=16, pady=4)
         self.minimize_option = tk.BooleanVar(value=True)
@@ -377,15 +429,76 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.label(reconnection, tr('ui_c0e8b360a6b3'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         self.label(reconnection, tr('ui_8cc542df4c1a'), wrap=630).pack(anchor='w', padx=16, pady=8)
         self.button(reconnection, tr('ui_ffb6856e5ba3'), self.toggle_controls, True).pack(anchor='w', padx=16, pady=8)
-        self.label(appearance, tr('ui_8ecb9f1828bd'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
-        for title, mode in [(tr('ui_0d7f97c38367'), 'dark'), (tr('ui_21f72c3cc4b9'), 'light'), (tr('ui_cdb5c53c91f0'), 'system')]:
-            tk.Radiobutton(appearance, text=title, variable=self.theme_choice, value=mode, command=lambda m=mode: self.choose_theme(m)).pack(anchor='w', padx=16, pady=6)
-        self.button(appearance, tr('ui_e6ead528437c'), lambda: self.choose_theme('dark')).pack(anchor='w', padx=16, pady=12)
+        self.label(appearance, 'Aparência', size=14, bold=True).pack(anchor='w', padx=16, pady=(12, 4))
+        self.label(appearance, 'Escolha uma identidade visual. A mudança é aplicada e salva imediatamente.', color=self.palette['muted'], wrap=630).pack(anchor='w', padx=16, pady=(0, 8))
+        self.theme_cards = {}
+        for mode, title, description in (
+            ('classic', 'Classic', 'Visual original do SK Rejoin, com cores e organização clássicas.'),
+            ('dark_premium', 'Dark Premium', 'Superfícies azul-noite com acentos violeta e azul.'),
+            ('midnight_aurora', 'Midnight Aurora', 'Tema futurista com acentos turquesa e violeta.'),
+        ):
+            card = tk.Frame(appearance, padx=12, pady=9, highlightthickness=1)
+            card.pack(fill='x', padx=16, pady=5)
+            swatches = tk.Frame(card)
+            swatches.pack(side='left', padx=(0, 12))
+            preview = []
+            for token in ('bg', 'surface', 'primary', 'secondary', 'success'):
+                swatch = tk.Frame(swatches, width=22, height=36)
+                swatch.pack(side='left', padx=1)
+                swatch.pack_propagate(False)
+                preview.append((swatch, token))
+            copy = tk.Frame(card)
+            copy.pack(side='left', fill='x', expand=True)
+            title_label = tk.Label(copy, text=title, anchor='w', font=('Segoe UI', 10, 'bold'))
+            title_label.pack(anchor='w')
+            desc_label = tk.Label(copy, text=description, anchor='w', justify='left', wraplength=430, font=('Segoe UI', 9))
+            desc_label.pack(anchor='w', pady=(2, 0))
+            select = self.button(card, 'Aplicar', lambda m=mode: self.choose_theme(m), True)
+            select.pack(side='right', padx=(8, 0))
+            self.theme_cards[mode] = (card, preview, title_label, desc_label, select)
+        self.effects_option = tk.BooleanVar(value=self.ui_prefs.get('effectsEnabled', True))
+        tk.Checkbutton(appearance, text='Ativar efeitos visuais e feedback hover', variable=self.effects_option,
+                       command=self.save_visual_options).pack(anchor='w', padx=16, pady=(10, 2))
+        self.label(appearance, 'Intensidade do feedback', color=self.palette['muted']).pack(anchor='w', padx=16, pady=(5, 0))
+        self.animation_choice = tk.StringVar(value=self.ui_prefs.get('animationIntensity', 'suave'))
+        intensity = ttk.Combobox(appearance, textvariable=self.animation_choice, state='readonly', width=18, values=('Reduzida', 'Suave'))
+        if self.animation_choice.get() not in ('Reduzida', 'Suave'):
+            self.animation_choice.set('Suave')
+        intensity.pack(anchor='w', padx=16, pady=4)
+        intensity.bind('<<ComboboxSelected>>', lambda event: self.save_visual_options())
+        self.label(appearance, 'Transparência por painel não é suportada de forma consistente pelo Tk no Windows.', size=8, color=self.palette['muted'], wrap=620).pack(anchor='w', padx=16, pady=5)
+        self.button(appearance, 'Restaurar aparência padrão', self.reset_visual_options).pack(anchor='w', padx=16, pady=8)
         self.button(appearance, tr('ui_faa03560c030'), self.column_dialog).pack(anchor='w', padx=16, pady=8)
+        self.refresh_appearance_cards()
         self.button(advanced,tr('mumu_title'),self.mumu_dialog).pack(anchor='w',padx=16,pady=5)
         self.label(advanced, tr('ui_d73dd1539db1'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         for title, action in [(tr('ui_41c95b03ecdf'), self.diagnostic), (tr('ui_7e96f97a3fbf'), self.auth_check), (tr('ui_fef9495ee515'), self.history), (tr('ui_cfeb11c07f77'), self.updates), (tr('ui_eb4d4196e7cc'), self.heartbeat)]:
             self.button(advanced, title, action).pack(anchor='w', padx=16, pady=5)
+
+    def refresh_appearance_cards(self):
+        for mode, card_data in getattr(self, 'theme_cards', {}).items():
+            card, preview, title, description, button = card_data
+            palette = theme.PALETTES[mode]
+            selected = self.theme_choice.get() == mode
+            card.config(bg=self.palette['elevated'], highlightbackground=self.palette['primary'] if selected else self.palette['border'])
+            for swatch, token in preview:
+                swatch.config(bg=palette[token])
+            title.config(bg=self.palette['elevated'], fg=self.palette['text'])
+            description.config(bg=self.palette['elevated'], fg=self.palette['muted'])
+            button.config(text='Selecionado' if selected else 'Aplicar')
+
+    def save_visual_options(self):
+        self.ui_prefs['effectsEnabled'] = bool(self.effects_option.get())
+        self.ui_prefs['animationIntensity'] = 'reduzida' if self.animation_choice.get() == 'Reduzida' else 'suave'
+        self.persist_ui()
+        self.apply_theme(self.theme_choice.get())
+
+    def reset_visual_options(self):
+        self.effects_option.set(True)
+        self.animation_choice.set('Suave')
+        self.ui_prefs.update(effectsEnabled=True, animationIntensity='suave')
+        self.choose_theme('dark_premium')
+        self.persist_ui()
 
     def find_setting(self, query):
         query = query.strip().casefold()
@@ -439,7 +552,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         def load():
             from ui_icons import render_icon
             values = {}
-            for mode in ('dark','light'):
+            for mode in ('classic','dark_premium','midnight_aurora'):
                 for state in ('online','offline','busy','error','warning'):
                     values[mode,state]=render_icon(state,target_size,theme.PALETTES[mode])
             try:
@@ -457,7 +570,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.refinement_icons_ready()
 
     def refresh_icon_rows(self):
-        mode = 'light' if self.palette == theme.LIGHT else 'dark'
+        mode = self.theme_choice.get() if self.theme_choice.get() in ('classic','dark_premium','midnight_aurora') else 'dark_premium'
         for identity, row in self.rows.items():
             image = self.icons.get((mode, self.icon_key(row)))
             if image:

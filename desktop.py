@@ -20,6 +20,9 @@ BG, PANEL, LINE, TEXT, MUTED, MINT = ('#242424', '#2d2d2d', '#505050', '#eeeeee'
 class Desktop(WorkspaceUI):
 
     def __init__(self, root, port, key, assets, settings):
+        import ui_preferences
+        self.ui_prefs = dict(ui_preferences.DEFAULTS)
+        self.palette = dict(theme.DARK_PREMIUM)
         self.root, self.port, self.key = (root, port, key)
         self.events = Queue()
         self.refreshing = False
@@ -30,12 +33,12 @@ class Desktop(WorkspaceUI):
         root.title(tr('ui_4176882510c1'))
         scale = theme.scale_for(root)
         area_x, area_y, area_width, area_height = theme.work_area(root)
-        width, height = (round(784 * scale), round(380 * scale))
+        width, height = (round(1420 * scale), round(850 * scale))
         width = min(width, area_width - 40)
         height = min(height, area_height - 80)
         self.initial_content_size = (width, height)
         root.geometry(f'{width}x{height}{area_x + 20:+d}{area_y + 20:+d}')
-        root.minsize(min(round(720 * scale), area_width - 40), min(round(350 * scale), area_height - 80))
+        root.minsize(min(round(1040 * scale), area_width - 40), min(round(650 * scale), area_height - 80))
         root.configure(bg=BG)
         root.option_add('*Font', ('Segoe UI', 9))
         style = ttk.Style(root)
@@ -54,6 +57,22 @@ class Desktop(WorkspaceUI):
         self.compact = True
         self.workspace = workspace = tk.Frame(root, bg=BG)
         workspace.pack(fill='both', expand=True, padx=6, pady=4)
+        workspace.grid_rowconfigure(0, weight=1)
+        workspace.grid_columnconfigure(1, weight=1)
+        self.sidebar = tk.Frame(workspace, bg=PANEL, width=190, padx=10, pady=12)
+        self.sidebar.grid(row=0, column=0, sticky='nsw', padx=(0, 8))
+        self.sidebar.grid_propagate(False)
+        self.main_area = tk.Frame(workspace, bg=BG)
+        self.main_area.grid(row=0, column=1, sticky='nsew')
+        self.sidebar_brand = tk.Label(self.sidebar, text='♛  SK Rejoin', bg=PANEL, fg=TEXT, font=('Segoe UI', 16, 'bold'), anchor='w')
+        self.sidebar_brand.pack(fill='x', padx=4, pady=(4, 18))
+        self.sidebar_nav = {}
+        for title, glyph, action in [('Contas', '⌂', lambda: self.navigate('Contas')), ('Diagnóstico', '▥', lambda: self.navigate_action('Diagnóstico', self.diagnostic)), ('Atualizações', '◴', lambda: self.navigate_action('Atualizações', self.updates)), ('Configurações', '⚙', lambda: self.navigate_action('Configurações', self.show_config)), ('Sobre', 'ⓘ', lambda: self.navigate_action('Sobre', self.show_about))]:
+            nav = tk.Button(self.sidebar, text=f'  {glyph}    {title}', command=action, anchor='w', padx=10, pady=9, relief='flat', bd=0, cursor='hand2', font=('Segoe UI', 10))
+            nav.pack(fill='x', pady=2)
+            self.sidebar_nav[title] = nav
+        self.sidebar_promo = tk.Label(self.sidebar, text='➤\nSK Rejoin\nSempre online!', bg='#30235B', fg='#E8EEF6', justify='center', font=('Segoe UI', 10, 'bold'), padx=8, pady=16)
+        self.sidebar_promo.pack(side='bottom', fill='x', pady=8)
         menubar = tk.Menu(root, tearoff=False, bg=PANEL, fg=TEXT, activebackground='#3b587b', activeforeground='white')
         accounts_menu = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
         for title, action in ((tr('ui_9e77511a41de'), self.password_dialog), (tr('ui_3b85b826d713'), self.import_dialog), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_b6ae7ef07df1'), self.remove)):
@@ -77,7 +96,7 @@ class Desktop(WorkspaceUI):
         menubar.add_command(label=tr('ui_871f24c4cdaf'), command=self.show_config)
         self.menubar = menubar
         style.layout('Workspace.TNotebook.Tab', [])
-        self.tabs = ttk.Notebook(workspace, style='Workspace.TNotebook')
+        self.tabs = ttk.Notebook(self.main_area, style='Workspace.TNotebook')
         self.tabs.pack(fill='both', expand=True)
         sessions = tk.Frame(self.tabs, bg=BG)
         self.settings_window = tk.Toplevel(root, bg=BG)
@@ -91,7 +110,7 @@ class Desktop(WorkspaceUI):
         self.tabs.add(sessions, text=tr('ui_88235861896f'))
         self.build_config(config, settings)
         self.settings_window.bind('<KeyRelease>', lambda event: setattr(self, 'ui_config_dirty', True), add='+')
-        self.notice = self.label(workspace, tr('ui_5de7f226e47e'), size=8, color=MUTED, wrap=0)
+        self.notice = self.label(self.main_area, tr('ui_5de7f226e47e'), size=8, color=MUTED, wrap=0)
         self.notice.pack(before=self.tabs, side='bottom', fill='x', pady=(2, 0))
         self.toolbar = toolbar = tk.Frame(sessions, bg=BG)
         toolbar.pack(side='bottom', fill='x', pady=(3, 0))
@@ -110,19 +129,25 @@ class Desktop(WorkspaceUI):
             self.button(toolbar, title, action).pack(side='left', padx=(0, 5))
         self.button(toolbar, tr('ui_871f24c4cdaf'), self.show_config).pack(side='right')
         metrics = tk.Frame(sessions, bg=BG)
-        metrics.pack(side='bottom', fill='x', pady=(2, 0))
+        metrics.pack(side='top', fill='x', pady=(0, 10))
         self.metrics = []
-        for title in (tr('ui_1c15737c2a66'), tr('ui_fa449d714a0b'), tr('ui_b288a0724ec3')):
-            self.label(metrics, title, size=8, color=MUTED).pack(side='left', padx=(0, 4))
-            value = self.label(metrics, '—', size=8, bold=True)
-            value.pack(side='left', padx=(0, 20))
+        self.metric_cards = []
+        for title, color in (('Contas', '#548CFF'), ('Ativas', '#35D69A'), ('Erros', '#F16B78')):
+            card = tk.Frame(metrics, bg=PANEL, padx=14, pady=9, highlightthickness=1, highlightbackground=LINE)
+            card.pack(side='left', fill='both', expand=True, padx=(0, 8))
+            self.label(card, title, size=10, color=MUTED).pack(anchor='w')
+            value = self.label(card, '—', size=19, color=color, bold=True)
+            value.pack(anchor='w')
             self.metrics.append(value)
+            self.metric_cards.append(card)
         content = tk.Frame(sessions, bg=BG)
         content.pack(fill='both', expand=True)
-        content.columnconfigure(0, weight=1, minsize=350)
+        content.columnconfigure(0, weight=1, minsize=460)
         content.rowconfigure(0, weight=1)
         accounts_panel = tk.Frame(content, bg=BG)
         accounts_panel.grid(row=0, column=0, sticky='nsew', padx=(0, 8))
+        self.accounts_heading = self.label(accounts_panel, 'Gerenciamento de contas', size=13, bold=True)
+        self.accounts_heading.pack(anchor='w', pady=(2, 8))
         filters = tk.Frame(accounts_panel, bg=BG)
         self.filters_frame = filters
         self.label(filters, tr('ui_a62405e2cefb'), size=9).pack(side='left', padx=(0, 6))
@@ -133,11 +158,13 @@ class Desktop(WorkspaceUI):
         self.state_filter = tk.StringVar(value=tr('ui_8a3c3440366a'))
         chooser = ttk.Combobox(filters, textvariable=self.state_filter, state='readonly', width=13, values=(tr('ui_8a3c3440366a'), tr('ui_0c661608c587'), tr('ui_b419880b4c70'), tr('ui_09763d9fa8a7'), tr('ui_0748e2f5bdcf'), tr('ui_ead8eeb4740e')))
         chooser.pack(side='right')
+        filters.pack(fill='x', pady=(0, 5))
         info = tk.Frame(accounts_panel, bg=BG)
         self.search_hint = self.label(info, tr('ui_9f7234ef3411'), size=8, color=MUTED)
         self.search_hint.pack(side='left')
         self.selection_info = self.label(info, tr('ui_2e5298fd2ee8'), size=8, color=MUTED)
         self.selection_info.pack(side='right')
+        info.pack(fill='x', pady=(0, 5))
         self.search.trace_add('write', lambda *args: self.filter_accounts())
         chooser.bind('<<ComboboxSelected>>', lambda event: self.filter_accounts())
         table_shell = tk.Frame(accounts_panel, bg=BG)
@@ -159,11 +186,12 @@ class Desktop(WorkspaceUI):
         for tag, color in (('online', '#b4dbb6'), ('offline', '#bbbbbb'), ('error', '#ffa0a0'), ('block', '#e9ce8d')):
             self.table.tag_configure(tag, foreground=color)
         self.selected_summary = self.label(accounts_panel, tr('ui_d3963af30024'), size=8, color=MUTED, wrap=650)
+        self.selected_summary.pack(fill='x', pady=(5, 0))
         self.table.bind('<<TreeviewSelect>>', self.account_selected)
         self.table.bind('<Double-1>', lambda event: self.connection_details())
         self.table.bind('<Button-3>', self.account_context)
         self.table.bind('<Control-c>', lambda event: self.copy_account('username'))
-        compact_panel = tk.Frame(content, bg=PANEL, width=round(236 * scale), padx=8, pady=6)
+        compact_panel = tk.Frame(content, bg=PANEL, width=round(320 * scale), padx=14, pady=12, highlightthickness=1, highlightbackground=LINE)
         compact_panel.grid(row=0, column=1, sticky='nsew')
         self.compact_panel = compact_panel
         compact_panel.grid_propagate(False)
@@ -505,7 +533,7 @@ class Desktop(WorkspaceUI):
                     self.table.insert('', 'end', iid=identity, values=values, tags=tags)
             self.row_cache = next_cache
             if getattr(self, 'icons', None):
-                mode = 'light' if self.palette == theme.LIGHT else 'dark'
+                mode = self.theme_choice.get() if self.theme_choice.get() in ('classic','dark_premium','midnight_aurora') else 'dark_premium'
                 for identity, row in rows.items():
                     if cache.get(identity) != next_cache.get(identity):
                         icon = self.icons.get((mode, self.icon_key(row)))
@@ -514,7 +542,7 @@ class Desktop(WorkspaceUI):
             self.rows = rows
             if hasattr(self, 'search'):
                 self.filter_accounts()
-            for label, value in zip(self.metrics, (len(rows), sum((r['age'] is not None and r['age'] < 20 for r in rows.values())), tr('ui_0a45660c135f', p0=state['waiting']) if state['busy'] else tr('ui_5c0c4cd5668c'))):
+            for label, value in zip(self.metrics, (len(rows), sum((r['age'] is not None and r['age'] < 20 for r in rows.values())), sum(self.row_has_error(row) for row in rows.values()))):
                 label.config(text=value)
             if hasattr(self, 'empty'):
                 if rows:
@@ -542,7 +570,10 @@ class Desktop(WorkspaceUI):
 
     def show_search(self):
         if not self.filters_frame.winfo_manager():
-            self.filters_frame.pack(before=self.table.master, fill='x', pady=(0, 3))
+            if self.theme_choice.get() == 'classic':
+                self.filters_frame.pack(fill='x', pady=(0, 3), after=self.accounts_heading)
+            else:
+                self.filters_frame.pack(before=self.table.master, fill='x', pady=(0, 3))
         self.search_field.focus_set()
 
     def toggle_controls(self):
@@ -942,18 +973,14 @@ class Desktop(WorkspaceUI):
 
     def updates(self):
         body = self.dialog(tr('ui_cfeb11c07f77'))
-        self.label(body, tr('ui_c11c693672e8'), color=MUTED).pack(anchor='w')
-        repo = self.entry(body)
-        repo.insert(0, self.state.get('repo', ''))
-        repo.pack(fill='x', ipady=5, pady=8)
+        repo = self.state.get('repo', '').strip()
         status = self.label(body, '', color=MUTED, wrap=520)
-        status.pack(anchor='w')
+        status.pack(anchor='w', pady=(0, 8))
         install = self.button(body, tr('ui_b7cdda093dd6'), lambda: None, True)
         install.config(state='disabled')
         install._sk_reason = tr('ref_update_disabled')
 
         def check():
-            source = repo.get().strip()
             install.config(state='disabled')
 
             def checked(value):
@@ -963,10 +990,10 @@ class Desktop(WorkspaceUI):
                     return
                 status.config(text=tr('ui_422bd9c33cfc', p0=value['available']) if value['newer'] else tr('ui_e7d7503dbf9d'))
                 if value['newer'] and value['installable']:
-                    install.config(state='normal', command=lambda: self.run('/install', {'repo': source}, lambda _: self.root.destroy()))
+                    install.config(state='normal', command=lambda: self.run('/install', {'repo': repo}, lambda _: self.root.destroy()))
                 elif value['newer']:
                     status.config(text=tr('ui_e9addffe52e7'))
-            self.run('/check', {'repo': source}, checked)
+            self.run('/check', {'repo': repo}, checked)
         self.button(body, tr('ui_c876601f11fe'), check).pack(anchor='w', pady=8)
         install.pack(anchor='w')
 

@@ -6,15 +6,26 @@ RADII = {'small': 4, 'panel': 8}  # ttk native rectangles stay square for dense 
 FONT = 'Segoe UI'
 FONT_SIZES = {'caption': 8, 'body': 9, 'heading': 12, 'title': 16}
 ROW_HEIGHT = 20
-DARK = dict(bg='#0d131d', surface='#161f2c', border='#3a485b', text='#edf3fc',
-            muted='#b0c0d5', accent='#a6caff', success='#91ddb2', warning='#f2d294',
-            error='#ffacb5', info='#b9d7ff', field='#0c1420', button='#25354b',
-            primary='#295788', selection='#254d77', alternate='#121b28', hover='#354b67')
-LIGHT = dict(bg='#eef2f8', surface='#ffffff', border='#c7d0dd', text='#142237',
-             muted='#4c5d75', accent='#1f4f8a', success='#17633e', warning='#795000',
-             error='#9e2634', info='#244f87', field='#f8faff', button='#e2e9f3',
-             primary='#244f80', selection='#d7e7fb', alternate='#f4f7fc', hover='#cad9ec')
-PALETTES = {'dark': DARK, 'light': LIGHT}
+CLASSIC = dict(bg='#242424', surface='#2d2d2d', border='#505050', text='#eeeeee',
+               muted='#bcbcbc', accent='#82b5f2', success='#b4dbb6', warning='#e9ce8d',
+               error='#ffa0a0', info='#82b5f2', field='#202020', button='#383838',
+               primary='#47698f', selection='#3b587b', alternate='#292929', hover='#464646',
+               elevated='#303030', secondary='#739fce', primary_text='#ffffff', row_height=24)
+DARK_PREMIUM = dict(bg='#090D14', surface='#111827', border='#263449', text='#E8EEF6',
+                    muted='#9CA3AF', accent='#548CFF', secondary='#548CFF', success='#35D69A',
+                    warning='#F4BD50', error='#F16B78', info='#548CFF', field='#0D1420',
+                    button='#192334', primary='#7955FF', selection='#241A46', alternate='#111827',
+                    hover='#263449', elevated='#192334', primary_text='#ffffff', row_height=46)
+MIDNIGHT_AURORA = dict(bg='#101018', surface='#191927', border='#34344A', text='#F4F3FF',
+                       muted='#A6A5BC', accent='#8B7CFF', secondary='#8B7CFF', success='#45D6A5',
+                       warning='#FFC66D', error='#FF7185', info='#00D4C7', field='#141421',
+                       button='#24243A', primary='#00D4C7', selection='#10282F', alternate='#191927',
+                       hover='#30304A', elevated='#24243A', primary_text='#101018', row_height=46)
+# Compatibility aliases for existing call sites and saved preferences.
+DARK = DARK_PREMIUM
+LIGHT = CLASSIC
+PALETTES = {'classic': CLASSIC, 'dark_premium': DARK_PREMIUM, 'midnight_aurora': MIDNIGHT_AURORA,
+            'dark': DARK_PREMIUM, 'light': CLASSIC, 'system': DARK_PREMIUM}
 # Original colors are aliases so existing dialogs can migrate incrementally.
 ALIASES = {'#242424':'bg', '#2d2d2d':'surface', '#505050':'border', '#eeeeee':'text',
            '#bcbcbc':'muted', '#82b5f2':'accent', '#383838':'button', '#3b587b':'selection',
@@ -43,19 +54,19 @@ def enable_dpi():
 def resolve(color, palette):
     key = ALIASES.get(str(color).lower())
     if key: return palette[key]
-    for source in PALETTES.values():
+    for source in (CLASSIC, DARK_PREMIUM, MIDNIGHT_AURORA):
         for name, value in source.items():
             if str(color).lower() == value: return palette[name]
     return color
 
 
-def apply(root, palette, scale=1.0):
+def apply(root, palette, scale=1.0, effects_enabled=True, animation_intensity='suave'):
     from tkinter import ttk
     # Native themed controls keep keyboard/focus behavior and do not grow the EXE.
     style = ttk.Style(root)
     style.layout('Treeview',[('Treeview.treearea',{'sticky':'nswe'})])
     style.configure('Treeview', background=palette['surface'], fieldbackground=palette['surface'],
-                    foreground=palette['text'], rowheight=round(ROW_HEIGHT*scale), indent=0, borderwidth=0,
+                    foreground=palette['text'], rowheight=round(palette.get('row_height', ROW_HEIGHT)*scale), indent=0, borderwidth=0,
                     bordercolor=palette['border'], lightcolor=palette['border'], darkcolor=palette['border'], relief='flat', font=(FONT, 9))
     style.configure('Treeview.Heading', background=palette['button'], foreground=palette['text'],
                     relief='flat', padding=(6, 4), font=(FONT, 9, 'bold'))
@@ -83,7 +94,7 @@ def apply(root, palette, scale=1.0):
                 if mapped != current: widget.configure(**{option:mapped})
             except Exception: pass  # ttk options differ by widget; no I/O or business exceptions here.
         if widget.winfo_class() == 'Button':
-            style_button(widget, palette)
+            style_button(widget, palette, effects_enabled, animation_intensity)
         if widget.winfo_class() == 'Menu':
             widget.configure(bg=palette['surface'],fg=palette['text'],activebackground=palette['selection'],activeforeground=palette['text'])
             try:
@@ -128,23 +139,25 @@ def work_area(root):
     return 0,0,root.winfo_screenwidth(),root.winfo_screenheight()
 
 
-def style_button(widget, palette):
+def style_button(widget, palette, effects_enabled=True, animation_intensity='suave'):
     role=getattr(widget,'_sk_role','primary' if getattr(widget,'_sk_primary',False) else 'secondary')
     widget._sk_role=role
     primary=role=='primary'
     bg=palette['primary'] if primary else widget.master.cget('bg') if role=='discreet' else palette['button']
-    fg='#ffffff' if primary else palette['text']
+    fg=palette.get('primary_text','#ffffff') if primary else palette['text']
     widget.configure(bg=bg, fg=fg, activebackground=palette['selection'] if primary else palette['hover'],
         activeforeground=fg, disabledforeground=palette['muted'], relief='flat', overrelief='flat', bd=0,
         highlightthickness=1, highlightbackground=bg, highlightcolor=palette['accent'],
         padx=8, pady=3, font=(FONT,9), takefocus=True)
     widget._sk_palette=palette
     widget._sk_background=bg
+    widget._sk_effects_enabled=effects_enabled
+    widget._sk_animation_intensity=animation_intensity
     if not getattr(widget,'_sk_bound',False):
         widget._sk_bound=True
         def enter(event):
             p=widget._sk_palette
-            if str(widget.cget('state'))!='disabled':widget.config(bg=p['hover'] if widget._sk_role!='primary' else p['primary'])
+            if str(widget.cget('state'))!='disabled' and widget._sk_effects_enabled and widget._sk_animation_intensity!='reduzida':widget.config(bg=p['hover'] if widget._sk_role!='primary' else p['primary'])
         def leave(event):widget.config(bg=widget._sk_background)
         widget.bind('<Enter>',enter,add='+')
         widget.bind('<Leave>',leave,add='+')
