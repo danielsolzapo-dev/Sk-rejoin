@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.14.10 — painel Discord
+
+- Adiciona painel Discord por bot com comandos restritos a um servidor e usuário configurados; ações remotas usam a API local existente.
+- Solicitações `/adicionar` exigem confirmação no PC e validam o nome solicitado durante login no navegador local; credenciais não trafegam pelo Discord.
+- Protege token do bot e URL de webhook com DPAPI do Windows; o webhook opcional recebe somente avisos de ações.
+- Remove a integração MuMu / Delta de APK, seus módulos, textos, documentação e etapa de CI.
+
 ## 0.14.8 — interface compacta com conteúdo visível
 
 - Reorganiza a interface nova em duas colunas na janela compacta para manter métricas, contas e detalhes visíveis ao mesmo tempo.
@@ -92,16 +99,6 @@
 - Cookie não exibido; senha preenchida manualmente só para a cópia, sem armazenamento.
 - Área de transferência limpa após 30 s somente se ainda contiver o texto copiado pelo app.
 - Testes de formato, falhas, seleção, worker, clipboard e diálogo com contas sintéticas.
-
-
-## 0.12.1 — instalador de APK para MuMu
-
-- Utilitários → MuMu / Delta e atalho em Configurações → Avançado.
-- Procura do ADB em pastas conhecidas, seleção manual e conexão por porta local; destino explícito por instância.
-- Download da versão indicada pelo índice público encontrado no site informado pelo usuário; progresso, cancelamento e validação estrutural do APK antes do envio.
-- Instalação pelo ADB somente no destino selecionado, com alternativa para APK local. Não desinstala, não apaga dados, não concede permissões extras e não executa scripts.
-- Cancelar interrompe download/espera, mas não desfaz uma instalação já enviada ao Android. O SHA-256 identifica os bytes recebidos; não certifica o fabricante.
-- Testes com transporte/ADB simulados; a instalação real e compatibilidade com o MuMu atual exigem teste no PC. Não implementa rejoin Android nem resolve verificações do Delta.
 
 
 ## Refinamento da prévia 0.12.0 — composição compacta

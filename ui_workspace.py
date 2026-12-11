@@ -8,10 +8,9 @@ from tkinter import ttk, messagebox
 import theme
 import ui_preferences
 from ui_refinement import RefinedUI, semantic_state
-from mumu_ui import MuMuUI
 from ui_controls import RoundedButton
 
-class WorkspaceUI(RefinedUI, MuMuUI):
+class WorkspaceUI(RefinedUI):
 
     def init_workspace(self):
         self.palette = dict(theme.DARK_PREMIUM)
@@ -102,8 +101,6 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.apply_theme('dark_premium')
         self.init_refinement()
         utilities=self.root.nametowidget(self.menubar.entrycget(1,'menu'))
-        utilities.add_command(label=tr('mumu_title'),command=self.mumu_dialog)
-
         def load():
             value = ui_preferences.load()
             detected = theme.windows_theme()
@@ -501,7 +498,6 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.settings_button(appearance, 'Restaurar aparência padrão', self.reset_visual_options).pack(anchor='w', padx=16, pady=8)
         self.settings_button(appearance, tr('ui_faa03560c030'), self.column_dialog).pack(anchor='w', padx=16, pady=8)
         self.refresh_appearance_cards()
-        self.settings_button(advanced,tr('mumu_title'),self.mumu_dialog).pack(anchor='w',padx=16,pady=5)
         self.label(advanced, tr('ui_d73dd1539db1'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         for title, action in [(tr('ui_41c95b03ecdf'), self.diagnostic), (tr('ui_7e96f97a3fbf'), self.auth_check), (tr('ui_fef9495ee515'), self.history), (tr('ui_cfeb11c07f77'), self.updates), (tr('ui_eb4d4196e7cc'), self.heartbeat)]:
             self.settings_button(advanced, title, action).pack(anchor='w', padx=16, pady=5)

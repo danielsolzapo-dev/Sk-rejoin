@@ -3,4 +3,5 @@ Pillow
 cryptography>=45,<51
 
 playwright
+discord.py>=2.4,<3
 

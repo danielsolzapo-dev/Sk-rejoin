@@ -64,14 +64,21 @@ async def import_batch(credentials, cancel, report):
                 if nick is not None:
                     try:
                         await page.locator("#login-username").fill(nick, timeout=5000)
-                        await page.locator("#login-password").fill(password, timeout=5000)
-                        if cancel.is_set():
-                            return
-                        await page.locator("#login-button").click(timeout=5000)
                     except Exception:
                         report(label, "Conclua o login na janela do navegador.")
                     else:
-                        report(label, "Aguardando login. Conclua a verificação no navegador se solicitada.")
+                        if password is None:
+                            report(label, "Confira o usuário solicitado, informe sua senha e conclua o login na janela local.")
+                        else:
+                            try:
+                                await page.locator("#login-password").fill(password, timeout=5000)
+                                if cancel.is_set():
+                                    return
+                                await page.locator("#login-button").click(timeout=5000)
+                            except Exception:
+                                report(label, "Conclua o login na janela do navegador.")
+                            else:
+                                report(label, "Aguardando login. Conclua a verificação no navegador se solicitada.")
     
                 else:
                     report(label, "Entre na sua conta e conclua a verificação na janela do navegador.")

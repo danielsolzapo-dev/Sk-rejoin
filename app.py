@@ -18,6 +18,7 @@ import optimization
 import server_picker
 import startup
 import bridge_commands
+import discord_control
 
 ASSETS = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 KEY = accounts.read(accounts.ROOT / "heartbeat-key.json", None) or secrets.token_urlsafe(32)
@@ -44,7 +45,7 @@ def multi_status():
     return MULTI
 
 
-def public_state():
+def public_state(*, include_notices=True):
     now = time.monotonic()
     with LOCK:
         profiles = accounts.read(PROFILES, {})
@@ -79,7 +80,7 @@ def public_state():
                        profile=profiles.get(str(identity), {}), rejoin=bool(policy),
                        attempts=policy["attempts"] if policy else 0,
                        maxAttempts=policy["max_attempts"] if policy else None, nextIn=next_in)
-        return {"bridgeProtocol": 2, "bridgeCommands": bridge_commands.snapshot(), "machine": machine_status(), "accounts": rows, "vaultNotice": accounts.consume_vault_notice(), "dataNotice": accounts.consume_json_notice(), "appVisibility": APP_VISIBILITY, "waiting": WAITING, "busy": BUSY, "version": update.VERSION,
+        return {"bridgeProtocol": 2, "bridgeCommands": bridge_commands.snapshot(), "machine": machine_status(), "accounts": rows, "vaultNotice": accounts.consume_vault_notice() if include_notices else "", "dataNotice": accounts.consume_json_notice() if include_notices else "", "appVisibility": APP_VISIBILITY, "waiting": WAITING, "busy": BUSY, "version": update.VERSION,
                 "startupStatus": STARTUP_STATUS, "rejoin": len(REJOIN), "blockACC": block_enabled(), "economy": bool(accounts.read(SETTINGS, {}).get("economy")), "multi": multi_status(), "repo": accounts.read(ASSETS / "distribution.json", {}).get("repo", "")}
 
 HISTORY = accounts.ROOT / "sk-history.json"
@@ -95,6 +96,7 @@ STARTUP_STATUS = ""
 APP_EXIT = None
 UI_SWITCH = None
 UI_ACTION = None
+DISCORD_CONTROL = None
 MACHINE_CACHE = (0, {})
 APP_VISIBILITY = "Inicializando"
 
@@ -939,6 +941,14 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Ação indisponível.")
                 UI_ACTION(value["action"])
                 return self.reply(200, {"ok": True})
+            if self.path == "/discord/config":
+                if DISCORD_CONTROL is None:
+                    raise ValueError("A integração Discord não está disponível.")
+                return self.reply(200, DISCORD_CONTROL.configure(value))
+            if self.path == "/discord/status":
+                if DISCORD_CONTROL is None:
+                    raise ValueError("A integração Discord não está disponível.")
+                return self.reply(200, DISCORD_CONTROL.status())
             if self.path == "/exit":
                 self.reply(200, {"ok": True})
                 threading.Timer(.2, self.server.shutdown).start()
@@ -991,7 +1001,7 @@ def watch():
             record("Monitor", str(error))
 
 def main():
-    global MULTI_HANDLE, MULTI, APP_EXIT, UI_SWITCH, UI_ACTION, APP_VISIBILITY
+    global MULTI_HANDLE, MULTI, APP_EXIT, UI_SWITCH, UI_ACTION, APP_VISIBILITY, DISCORD_CONTROL
     import tkinter as tk
     from tkinter import messagebox
     from desktop import Desktop
@@ -1080,6 +1090,10 @@ def main():
             desktop.persist_ui()
 
         def return_to_new_after_dialog():
+            if getattr(desktop, "discord_request_active", False):
+                DISCORD_CONTROL.finish_add_account_request()
+                desktop.discord_request_active = False
+                desktop.discord_requested_username = None
             if not getattr(desktop, "return_to_new_ui", False):
                 return
             desktop.return_to_new_ui = False
@@ -1090,8 +1104,29 @@ def main():
         def ui_action(name):
             if name == "quit":
                 return APP_EXIT()
-            action = {"add-manual": desktop.manual_dialog, "add-credentials": desktop.password_dialog,
-                      "settings": desktop.show_config, "updates": desktop.updates}[name]
+            if name == "discord-add":
+                requested = getattr(desktop, "discord_requested_username", "")
+
+                def add_requested_account():
+                    confirmed = messagebox.askyesno(
+                        "Solicitação do Discord",
+                        f"Adicionar a conta Roblox {requested}?\n\nO login será feito somente na janela local do Roblox.",
+                        parent=root,
+                    )
+                    if confirmed and not desktop.pending:
+                        desktop.manual_dialog()
+                    else:
+                        desktop.discord_requested_username = None
+                        if getattr(desktop, "discord_request_active", False):
+                            DISCORD_CONTROL.finish_add_account_request()
+                            desktop.discord_request_active = False
+                        if confirmed:
+                            desktop.notice.config(text="Já existe uma operação em andamento.")
+                        return_to_new_after_dialog()
+                action = add_requested_account
+            else:
+                action = {"add-manual": desktop.manual_dialog, "add-credentials": desktop.password_dialog,
+                          "settings": desktop.show_config, "updates": desktop.updates}[name]
             desktop.return_to_new_ui = web_ui.wanted(desktop.ui_prefs)
 
             def open_action(attempt=0):
@@ -1104,6 +1139,13 @@ def main():
 
             open_action()
 
+        def receive_discord_add_request(username):
+            def show_request(_value, _error):
+                desktop.discord_requested_username = username
+                desktop.discord_request_active = True
+                ui_action("discord-add")
+            desktop.events.put((show_request, None, None))
+
         def queued(function):
             return lambda value: desktop.events.put((lambda result, error: function(value), None, None))
 
@@ -1112,6 +1154,9 @@ def main():
                 return APP_EXIT()
             root.after(1500, watch_window)
         UI_SWITCH, UI_ACTION = queued(switch), queued(ui_action)
+        DISCORD_CONTROL = discord_control.DiscordController(
+            PORT, ADMIN, lambda: public_state(include_notices=False), receive_discord_add_request)
+        DISCORD_CONTROL.start_saved()
         root.deiconify = lambda: show_new() if web_ui.wanted(desktop.ui_prefs) else classic_show()
         if web_ui.wanted(desktop.ui_prefs):
             root.after(300, show_new)
@@ -1120,6 +1165,8 @@ def main():
             root.mainloop()
         finally:
             STARTUP_CANCEL.set()
+            if DISCORD_CONTROL is not None:
+                DISCORD_CONTROL.stop()
             server.shutdown()
 
 if __name__ == "__main__":

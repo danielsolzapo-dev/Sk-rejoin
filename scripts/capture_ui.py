@@ -94,7 +94,7 @@ for scale in (1.0,1.5):
             ui.config_sections.select(index);root.update();capture(ui.settings_window,prefix+f'-config-{index}.png')
         ui.settings_window.withdraw();ui.toggle_controls();root.update();capture(ui.profile_window,prefix+'-profile.png');ui.profile_window.withdraw()
         methods=['connection_details','auth_check','diagnostic','heartbeat','fps_dialog','updates','history','import_dialog','password_dialog','manual_dialog']
-        if args.label!='before':methods+=['first_run','column_dialog','command_palette','mumu_dialog']
+        if args.label!='before':methods+=['first_run','column_dialog','command_palette']
         for method in methods:
             previous=set(root.winfo_children());getattr(ui,method)();root.update()
             dialogs=[w for w in root.winfo_children() if isinstance(w,tk.Toplevel) and w not in previous]

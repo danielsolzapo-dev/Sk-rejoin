@@ -379,6 +379,7 @@ class Desktop(WorkspaceUI):
         appearance = scroll_page(tr('ui_8ecb9f1828bd'))
         advanced = scroll_page(tr('ui_e0e8ba9a498d'))
         self.build_ui_sections(general, general, appearance, advanced)
+        self.build_discord_settings(advanced)
         title_row = tk.Frame(content, bg=self.palette['bg'])
         title_row.pack(fill='x', pady=(0, 8))
         heading = tk.Frame(title_row, bg=self.palette['bg'])
@@ -690,6 +691,72 @@ class Desktop(WorkspaceUI):
         self.settings_window.deiconify()
         self.settings_window.lift()
         self.root.after_idle(self.reset_config_scroll)
+        self.root.after(800, self.refresh_discord_status)
+
+    def build_discord_settings(self, parent):
+        import discord_control
+        panel = tk.Frame(parent, bg=PANEL, padx=16, pady=12)
+        children = parent.winfo_children()
+        panel.pack(fill='x', padx=14, pady=10, before=children[0] if children else None)
+        self.label(panel, 'Painel do Discord', size=14, bold=True).pack(anchor='w')
+        self.label(panel, 'Controle este PC por comandos privados. O app precisa estar aberto ou minimizado na bandeja.',
+                   color=MUTED, wrap=600).pack(anchor='w', pady=(3, 8))
+        try:
+            config = discord_control.load_config()
+        except (ValueError, OSError):
+            config = {'enabled': False, 'guild_id': '', 'user_id': ''}
+        self.discord_enabled = tk.BooleanVar(value=config.get('enabled', False))
+        tk.Checkbutton(panel, text='Ativar bot do Discord', variable=self.discord_enabled,
+                       bg=PANEL, fg=TEXT, selectcolor=BG, activebackground=PANEL,
+                       activeforeground=TEXT).pack(anchor='w', pady=(0, 5))
+        fields = (
+            ('Token do bot (vazio mantém o salvo)', 'token', True),
+            ('ID do servidor Discord', 'guild_id', False),
+            ('Seu ID de usuário Discord autorizado', 'user_id', False),
+            ('Webhook para avisos (vazio mantém o salvo)', 'webhook_url', True),
+        )
+        self.discord_fields = {}
+        for title, key, secret in fields:
+            self.label(panel, title, color=MUTED).pack(anchor='w', pady=(5, 1))
+            field = self.entry(panel)
+            if secret:
+                field.configure(show='•')
+            if key == 'guild_id':
+                field.insert(0, config.get('guild_id', ''))
+            elif key == 'user_id':
+                field.insert(0, config.get('user_id', ''))
+            field.pack(fill='x')
+            self.discord_fields[key] = field
+        self.discord_status_label = self.label(panel, 'Desconectado', color=MUTED, wrap=600)
+        self.discord_status_label.pack(anchor='w', pady=(8, 4))
+        self.discord_clear_webhook = tk.BooleanVar(value=False)
+        tk.Checkbutton(panel, text='Remover webhook salvo', variable=self.discord_clear_webhook,
+                       bg=PANEL, fg=TEXT, selectcolor=BG, activebackground=PANEL,
+                       activeforeground=TEXT).pack(anchor='w', pady=(0, 4))
+        self.button(panel, 'Salvar e conectar', self.save_discord_settings, True).pack(anchor='w', pady=(2, 0))
+
+    def save_discord_settings(self):
+        payload = {key: field.get().strip() for key, field in self.discord_fields.items()}
+        payload['enabled'] = bool(self.discord_enabled.get())
+        payload['clear_webhook'] = bool(self.discord_clear_webhook.get())
+
+        def saved(value):
+            self.discord_status_label.config(text=value.get('status', 'Salvo.'))
+            self.discord_clear_webhook.set(False)
+            self.mark_config_clean()
+            self.root.after(1200, self.refresh_discord_status)
+        self.run('/discord/config', payload, saved)
+
+    def refresh_discord_status(self):
+        if (not self.discord_status_label.winfo_exists()
+                or self.settings_window.state() == 'withdrawn'):
+            return
+
+        def updated(value, error):
+            if self.discord_status_label.winfo_exists():
+                self.discord_status_label.config(text=error or value.get('status', 'Desconectado'))
+            self.root.after(3000, self.refresh_discord_status)
+        self.dispatch('/discord/status', {}, updated)
 
     def _temporary_dialog_closed(self):
         callback = getattr(self, 'on_temporary_dialog_closed', None)
@@ -1197,6 +1264,8 @@ class Desktop(WorkspaceUI):
         if self.pending:
             self.notice.config(text=tr('ui_44b13386cdc7'))
             return
+        expected_username = getattr(self, 'discord_requested_username', None)
+        self.discord_requested_username = None
         body = self.dialog(tr('ui_edf5c6542395'))
         window = body.winfo_toplevel()
         self.label(body, tr('ui_52e6c2b99cd7'), wrap=580).pack(anchor='w', pady=6)
@@ -1220,7 +1289,7 @@ class Desktop(WorkspaceUI):
         def worker():
             error = None
             try:
-                asyncio.run(browser_login.import_batch([(None, None)], cancel, lambda name, message: self.events.put((report, name, message))))
+                asyncio.run(browser_login.import_batch([(expected_username, None)], cancel, lambda name, message: self.events.put((report, name, message))))
             except Exception:
                 error = tr('ui_256f2514a9d1')
             self.events.put((finished, None, error))
