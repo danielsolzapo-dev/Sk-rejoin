@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.13.3 — configurações reorganizadas
+
+- Refaz a janela de configurações com navegação lateral, busca no cabeçalho e seções sem abas nativas.
+- Usa cartões mais consistentes com o painel principal e botões com cantos suavemente arredondados.
+- Mantém as mesmas opções, ações de inicialização, aparência, desempenho e reconexão.
+
 ## 0.13.2 — interface aproximada ao mockup
 
 - Reorganiza cabeçalho, navegação lateral, estatísticas e painel de detalhes para acompanhar a referência visual enviada.

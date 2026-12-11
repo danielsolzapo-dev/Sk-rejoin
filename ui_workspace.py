@@ -9,6 +9,7 @@ import theme
 import ui_preferences
 from ui_refinement import RefinedUI, semantic_state
 from mumu_ui import MuMuUI
+from ui_controls import RoundedButton
 
 class WorkspaceUI(RefinedUI, MuMuUI):
 
@@ -198,10 +199,23 @@ class WorkspaceUI(RefinedUI, MuMuUI):
                 self.table.tag_configure(name, **{'background' if name in ('even', 'odd') else 'foreground': self.palette[color]})
         if getattr(self, 'icons', None):
             self.refresh_icon_rows()
+        for button in getattr(self, 'settings_buttons', []):
+            button.set_palette(self.palette)
+        if hasattr(self, 'refresh_config_nav'):
+            self.refresh_config_nav()
         if hasattr(self, 'destination_error'):
             self.destination_error.config(fg=self.palette['error'])
         self.style_refinement()
         self.refresh_appearance_cards()
+
+    def settings_button(self, parent, text, action, primary=False, nav=False):
+        buttons = getattr(self, 'settings_buttons', None)
+        if buttons is None:
+            self.settings_buttons = buttons = []
+        button = RoundedButton(parent, text, action, self.palette,
+                               getattr(self, 'ui_scale', 1.0), primary=primary, nav=nav)
+        buttons.append(button)
+        return button
 
     def persist_columns(self):
         self.ui_prefs['columns'] = list(self.table['displaycolumns'])
@@ -416,7 +430,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
             self.ui_prefs['minimizeToTray'] = self.minimize_option.get()
             self.persist_ui()
         tk.Checkbutton(general, text=tr('ui_120f4fd08e81'), variable=self.minimize_option, command=minimize).pack(anchor='w', padx=16, pady=8)
-        self.button(general, tr('ui_e4aab1a357fe'), self.first_run).pack(anchor='w', padx=16, pady=8)
+        self.settings_button(general, tr('ui_e4aab1a357fe'), self.first_run).pack(anchor='w', padx=16, pady=8)
         self.notify_option = tk.BooleanVar(value=False)
 
         def notify():
@@ -425,7 +439,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         tk.Checkbutton(general, text=tr('ui_edf8010ccd34'), variable=self.notify_option, command=notify).pack(anchor='w', padx=16, pady=6)
         self.label(reconnection, tr('ui_c0e8b360a6b3'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         self.label(reconnection, tr('ui_8cc542df4c1a'), wrap=630).pack(anchor='w', padx=16, pady=8)
-        self.button(reconnection, tr('ui_ffb6856e5ba3'), self.toggle_controls, True).pack(anchor='w', padx=16, pady=8)
+        self.settings_button(reconnection, tr('ui_ffb6856e5ba3'), self.toggle_controls, True).pack(anchor='w', padx=16, pady=8)
         self.label(appearance, 'Aparência', size=14, bold=True).pack(anchor='w', padx=16, pady=(12, 4))
         self.label(appearance, 'Escolha uma identidade visual. A mudança é aplicada e salva imediatamente.', color=self.palette['muted'], wrap=630).pack(anchor='w', padx=16, pady=(0, 8))
         self.theme_cards = {}
@@ -450,7 +464,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
             title_label.pack(anchor='w')
             desc_label = tk.Label(copy, text=description, anchor='w', justify='left', wraplength=430, font=('Segoe UI', 9))
             desc_label.pack(anchor='w', pady=(2, 0))
-            select = self.button(card, 'Aplicar', lambda m=mode: self.choose_theme(m), True)
+            select = self.settings_button(card, 'Aplicar', lambda m=mode: self.choose_theme(m), True)
             select.pack(side='right', padx=(8, 0))
             self.theme_cards[mode] = (card, preview, title_label, desc_label, select)
         self.effects_option = tk.BooleanVar(value=self.ui_prefs.get('effectsEnabled', True))
@@ -464,13 +478,13 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         intensity.pack(anchor='w', padx=16, pady=4)
         intensity.bind('<<ComboboxSelected>>', lambda event: self.save_visual_options())
         self.label(appearance, 'Transparência por painel não é suportada de forma consistente pelo Tk no Windows.', size=8, color=self.palette['muted'], wrap=620).pack(anchor='w', padx=16, pady=5)
-        self.button(appearance, 'Restaurar aparência padrão', self.reset_visual_options).pack(anchor='w', padx=16, pady=8)
-        self.button(appearance, tr('ui_faa03560c030'), self.column_dialog).pack(anchor='w', padx=16, pady=8)
+        self.settings_button(appearance, 'Restaurar aparência padrão', self.reset_visual_options).pack(anchor='w', padx=16, pady=8)
+        self.settings_button(appearance, tr('ui_faa03560c030'), self.column_dialog).pack(anchor='w', padx=16, pady=8)
         self.refresh_appearance_cards()
-        self.button(advanced,tr('mumu_title'),self.mumu_dialog).pack(anchor='w',padx=16,pady=5)
+        self.settings_button(advanced,tr('mumu_title'),self.mumu_dialog).pack(anchor='w',padx=16,pady=5)
         self.label(advanced, tr('ui_d73dd1539db1'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         for title, action in [(tr('ui_41c95b03ecdf'), self.diagnostic), (tr('ui_7e96f97a3fbf'), self.auth_check), (tr('ui_fef9495ee515'), self.history), (tr('ui_cfeb11c07f77'), self.updates), (tr('ui_eb4d4196e7cc'), self.heartbeat)]:
-            self.button(advanced, title, action).pack(anchor='w', padx=16, pady=5)
+            self.settings_button(advanced, title, action).pack(anchor='w', padx=16, pady=5)
 
     def refresh_appearance_cards(self):
         for mode, card_data in getattr(self, 'theme_cards', {}).items():

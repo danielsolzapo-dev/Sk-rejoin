@@ -1,8 +1,8 @@
 # SK Rejoin
 
-Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões por Heartbeat. A versão 0.13.2 aproxima o painel compacto do mockup, com navegação rotulada, cabeçalho da marca e ações visuais no topo.
+Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões por Heartbeat. A versão 0.13.3 reorganiza as configurações com navegação lateral, busca no cabeçalho e botões suavemente arredondados.
 
-## SK Rejoin 2.0 — versão 0.13.2
+## SK Rejoin 2.0 — versão 0.13.3
 
 Escolha entre Classic, Dark Premium e Midnight Aurora em Configurações → Aparência. A escolha é aplicada sem reiniciar o app e salva nas preferências visuais. O painel inclui navegação lateral, cartões de estado e detalhes da conta selecionada.
 

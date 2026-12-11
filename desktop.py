@@ -23,6 +23,7 @@ class Desktop(WorkspaceUI):
         import ui_preferences
         self.ui_prefs = dict(ui_preferences.DEFAULTS)
         self.palette = dict(theme.DARK_PREMIUM)
+        self.settings_buttons = []
         self.root, self.port, self.key = (root, port, key)
         self.events = Queue()
         self.refreshing = False
@@ -32,6 +33,7 @@ class Desktop(WorkspaceUI):
         self.economy = bool(settings.get('economy'))
         root.title(tr('ui_4176882510c1'))
         scale = theme.scale_for(root)
+        self.ui_scale = scale
         area_x, area_y, area_width, area_height = theme.work_area(root)
         requested_width, requested_height = (round(784 * scale), round(420 * scale))
         width, height = requested_width, requested_height
@@ -110,7 +112,7 @@ class Desktop(WorkspaceUI):
         self.settings_window = tk.Toplevel(root, bg=BG)
         self.settings_window.withdraw()
         self.settings_window.title(tr('ui_825308c10694'))
-        self.settings_window.geometry(f'{min(round(760 * scale), area_width - 60)}x{min(round(600 * scale), area_height - 100)}{area_x + 24:+d}{area_y + 24:+d}')
+        self.settings_window.geometry(f'{min(round(900 * scale), area_width - 60)}x{min(round(640 * scale), area_height - 100)}{area_x + 24:+d}{area_y + 24:+d}')
         self.settings_window.transient(root)
         self.settings_window.protocol('WM_DELETE_WINDOW', self.close_config)
         config = tk.Frame(self.settings_window, bg=BG)
@@ -298,9 +300,25 @@ class Desktop(WorkspaceUI):
         self.refresh()
 
     def build_config(self, parent, settings):
-        options = ttk.Notebook(parent)
+        parent.configure(bg=self.palette['bg'])
+        parent.grid_rowconfigure(0, weight=1)
+        parent.grid_columnconfigure(1, weight=1)
+        sidebar = tk.Frame(parent, bg=self.palette['surface'], width=round(176*self.ui_scale), padx=10, pady=12)
+        sidebar.grid(row=0, column=0, sticky='nsew', padx=(0, 1))
+        sidebar.grid_propagate(False)
+        content = tk.Frame(parent, bg=self.palette['bg'], padx=14, pady=12)
+        content.grid(row=0, column=1, sticky='nsew')
+        tk.Label(sidebar, text='SK REJOIN', bg=self.palette['surface'], fg=self.palette['accent'],
+                 font=('Segoe UI', 9, 'bold'), anchor='w').pack(fill='x', padx=6, pady=(4, 2))
+        tk.Label(sidebar, text='Configurações', bg=self.palette['surface'], fg=self.palette['text'],
+                 font=('Segoe UI', 14, 'bold'), anchor='w').pack(fill='x', padx=6, pady=(0, 12))
+
+        style = ttk.Style(self.root)
+        style.layout('Settings.TNotebook.Tab', [])
+        style.configure('Settings.TNotebook', background=self.palette['bg'], borderwidth=0,
+                        bordercolor=self.palette['bg'], lightcolor=self.palette['bg'], darkcolor=self.palette['bg'])
+        options = ttk.Notebook(content, style='Settings.TNotebook')
         self.config_sections = options
-        options.pack(fill='both', expand=True)
 
         def scroll_page(title):
             shell = tk.Frame(options, bg=BG)
@@ -326,14 +344,40 @@ class Desktop(WorkspaceUI):
         appearance = scroll_page(tr('ui_8ecb9f1828bd'))
         advanced = scroll_page(tr('ui_e0e8ba9a498d'))
         self.build_ui_sections(general, reconnection, appearance, advanced)
-        search_bar = tk.Frame(parent, bg=BG)
-        search_bar.pack(before=options, fill='x', padx=16, pady=8)
-        self.label(search_bar, tr('ui_e9849dd8f804'), color=MUTED).pack(side='left', padx=(0, 8))
+        title_row = tk.Frame(content, bg=self.palette['bg'])
+        title_row.pack(fill='x', pady=(0, 8))
+        heading = tk.Frame(title_row, bg=self.palette['bg'])
+        heading.pack(side='left', fill='x', expand=True)
+        self.label(heading, 'Preferências do aplicativo', size=15, bold=True).pack(anchor='w')
+        self.label(heading, 'Ajuste aparência, inicialização e comportamento.', size=8, color=self.palette['muted']).pack(anchor='w', pady=(1, 0))
+        search_bar = tk.Frame(title_row, bg=self.palette['surface'], padx=8, pady=4,
+                              highlightthickness=1, highlightbackground=self.palette['border'])
+        search_bar.pack(side='right', padx=(10, 0))
+        tk.Label(search_bar, text='⌕', bg=self.palette['surface'], fg=self.palette['muted'], font=('Segoe UI', 11)).pack(side='left', padx=(0, 4))
         search = tk.StringVar()
         search_entry = self.entry(search_bar)
         search_entry.config(textvariable=search)
-        search_entry.pack(side='left', fill='x', expand=True)
+        search_entry.configure(width=22, relief='flat', bd=0, highlightthickness=0, bg=self.palette['surface'])
+        search_entry.pack(side='left')
         search.trace_add('write', lambda *args: self.find_setting(search.get()))
+        options.pack(fill='both', expand=True)
+        section_specs = [
+            ('⌂', tr('ui_b6748d4ef8da'), general),
+            ('↗', tr('ui_227221a807e9'), boot),
+            ('↻', tr('ui_6291b22cc048'), reconnection),
+            ('ϟ', tr('ui_fe22d91274fc'), performance),
+            ('!', tr('ui_ead8eeb4740e'), block_page),
+            ('▣', 'WebLauncher', launchers),
+            ('◐', tr('ui_8ecb9f1828bd'), appearance),
+            ('⋯', tr('ui_e0e8ba9a498d'), advanced),
+        ]
+        self.config_nav_buttons = []
+        for index, (icon, label, _page) in enumerate(section_specs):
+            button = self.settings_button(sidebar, f'{icon}  {label}',
+                                           lambda i=index: self.select_config_section(i), nav=True)
+            button.pack(fill='x', pady=3)
+            self.config_nav_buttons.append(button)
+        options.bind('<<NotebookTabChanged>>', lambda _event: self.refresh_config_nav(), add='+')
         self.build_startup(boot, settings)
         panel = tk.Frame(performance, bg=PANEL, padx=20, pady=16)
         panel.pack(fill='x', padx=18, pady=12)
@@ -342,7 +386,7 @@ class Desktop(WorkspaceUI):
         self.opt_folder = self.entry(panel)
         self.opt_folder.insert(0, settings.get('optimizationFolder', ''))
         self.opt_folder.pack(fill='x', pady=4)
-        self.button(panel, tr('ui_b03525362de6'), self.choose_optimization_folder).pack(anchor='w')
+        self.settings_button(panel, tr('ui_b03525362de6'), self.choose_optimization_folder).pack(anchor='w')
         self.label(panel, tr('ui_3b2b652148d5'), color=MUTED, wrap=650).pack(anchor='w', pady=5)
         line = tk.Frame(panel, bg=PANEL)
         line.pack(fill='x', pady=8)
@@ -351,8 +395,8 @@ class Desktop(WorkspaceUI):
         self.opt_fps.config(width=5)
         self.opt_fps.insert(0, '10')
         self.opt_fps.pack(side='left', padx=(0, 12))
-        self.button(line, 'OTIMIZAR', lambda: self.optimize('apply'), True).pack(side='left', padx=(0, 8))
-        self.button(line, tr('ui_e65c9e38cd7f'), lambda: self.optimize('restore')).pack(side='left')
+        self.settings_button(line, 'OTIMIZAR', lambda: self.optimize('apply'), True).pack(side='left', padx=(0, 8))
+        self.settings_button(line, tr('ui_e65c9e38cd7f'), lambda: self.optimize('restore')).pack(side='left')
         self.opt_status = self.label(panel, tr('ui_506d9453649e'), wrap=650)
         self.opt_status.pack(anchor='w')
         block = tk.Frame(block_page, bg=PANEL, padx=20, pady=16)
@@ -377,11 +421,22 @@ class Desktop(WorkspaceUI):
         actions = tk.Frame(tools, bg=PANEL)
         actions.pack(fill='x')
         for title, action in ((tr('ui_68a37a2c2e3a'), 'check'), (tr('ui_9a6cd8b26236'), 'download'), (tr('ui_cb745b1b35bd'), 'open')):
-            self.button(actions, title, lambda a=action: self.bootstrap_action(a), action == 'open').pack(side='left', padx=(0, 8))
-        self.button(actions, tr('ui_ab71f8e40f0e'), self.choose_bootstrapper).pack(side='left')
+            self.settings_button(actions, title, lambda a=action: self.bootstrap_action(a), action == 'open').pack(side='left', padx=(0, 8))
+        self.settings_button(actions, tr('ui_ab71f8e40f0e'), self.choose_bootstrapper).pack(side='left')
         self.label(tools, tr('ui_96a9579f63aa'), color=MUTED, wrap=850).pack(anchor='w', pady=(10, 0))
         for name, page in [(tr('ui_b6748d4ef8da'), general), (tr('ui_227221a807e9'), boot), (tr('ui_6291b22cc048'), reconnection), (tr('ui_fe22d91274fc'), performance), (tr('ui_8ecb9f1828bd'), appearance)]:
-            self.button(page, tr('ui_fb9e88ee4bdb'), lambda n=name: self.reset_section(n)).pack(anchor='w', padx=16, pady=12)
+            self.settings_button(page, tr('ui_fb9e88ee4bdb'), lambda n=name: self.reset_section(n)).pack(anchor='w', padx=16, pady=12)
+
+    def select_config_section(self, index):
+        self.config_sections.select(index)
+        self.refresh_config_nav()
+
+    def refresh_config_nav(self):
+        if not hasattr(self, 'config_nav_buttons') or not hasattr(self, 'config_sections'):
+            return
+        current = self.config_sections.index('current')
+        for index, button in enumerate(self.config_nav_buttons):
+            button.set_palette(self.palette, active=index == current)
 
     def show_optimization(self):
         self.show_config()
@@ -696,7 +751,7 @@ class Desktop(WorkspaceUI):
         self.companion_path = self.entry(panel)
         self.companion_path.insert(0, settings.get('companionPath', ''))
         self.companion_path.pack(fill='x', pady=6)
-        self.button(panel, tr('ui_250edc96c87d'), self.choose_companion).pack(anchor='w', pady=5)
+        self.settings_button(panel, tr('ui_250edc96c87d'), self.choose_companion).pack(anchor='w', pady=5)
         self.start_delays = {}
         for key, text, default in (('webLauncherDelay', tr('ui_f251b73e8f5a'), 10), ('executorDelay', tr('ui_3b29c4b2bad0'), 20)):
             self.label(panel, text, color=MUTED).pack(anchor='w', pady=(8, 2))
@@ -706,12 +761,12 @@ class Desktop(WorkspaceUI):
             self.start_delays[key] = field
         self.startup_count = self.label(panel, str(len(self.startup_ids)) + tr('ui_1d7f85059339'), color=MINT)
         self.startup_count.pack(anchor='w', pady=8)
-        self.button(panel, tr('ui_48d7ec3aa0ab'), self.set_startup_accounts).pack(anchor='w', pady=5)
+        self.settings_button(panel, tr('ui_48d7ec3aa0ab'), self.set_startup_accounts).pack(anchor='w', pady=5)
         self.label(panel, tr('ui_3bba9dac0f57'), color=MUTED, wrap=700).pack(anchor='w', pady=8)
-        self.button(panel, tr('ui_b45329a293e6'), self.save_startup, True).pack(anchor='w', pady=5)
-        self.button(panel, tr('ui_198458609e19'), lambda: self.run('/startup', {'action': 'sequence'})).pack(anchor='w', pady=5)
-        self.button(panel, tr('ui_06b00a36df2b'), lambda: self.run('/startup', {'action': 'cancel'})).pack(anchor='w', pady=5)
-        self.button(panel, tr('ui_f54e062a61af'), lambda: self.run('/startup', {'action': 'open'}, lambda v: self.notice.config(text=v['message']))).pack(anchor='w', pady=5)
+        self.settings_button(panel, tr('ui_b45329a293e6'), self.save_startup, True).pack(anchor='w', pady=5)
+        self.settings_button(panel, tr('ui_198458609e19'), lambda: self.run('/startup', {'action': 'sequence'})).pack(anchor='w', pady=5)
+        self.settings_button(panel, tr('ui_06b00a36df2b'), lambda: self.run('/startup', {'action': 'cancel'})).pack(anchor='w', pady=5)
+        self.settings_button(panel, tr('ui_f54e062a61af'), lambda: self.run('/startup', {'action': 'open'}, lambda v: self.notice.config(text=v['message']))).pack(anchor='w', pady=5)
         self.label(panel, tr('ui_988d4c3a3378'), color=MUTED, wrap=700).pack(anchor='w', pady=10)
         self.startup_progress = self.label(panel, '', color=MINT, wrap=650)
         self.startup_progress.pack(anchor='w', pady=8)
