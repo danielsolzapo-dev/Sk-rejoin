@@ -14,7 +14,7 @@ from urllib.request import urlopen
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-VERSION = "0.14.6"
+VERSION = "0.14.7"
 LIMIT = 100 * 1024 * 1024
 SIGNATURE_LIMIT = 4096
 PUBLIC_KEY_B64 = "t3Jz1SAOvG6Emy//BuUH4YRC/t1j2jNlQsJnqxgm0+o="
@@ -143,7 +143,7 @@ def _remove_legacy_pending(executable):
     executable.with_name(executable.name + ".pending").unlink(missing_ok=True)
 
 
-def install(repo):
+def install(repo, repair=False):
     global UPDATING
     if os.name != "nt" or not getattr(sys, "frozen", False):
         raise ValueError("Instalação automática disponível na edição autônoma compilada.")
@@ -154,8 +154,8 @@ def install(repo):
     staged = confirm = None
     try:
         info, newer = manifest(repo)
-        if not newer:
-            raise ValueError("Você já está na versão mais recente.")
+        if not newer and not repair:
+            raise ValueError("Você já está na versão mais recente. Use Reparar para reinstalar a versão publicada.")
         executable = Path(sys.executable).resolve()
         token = uuid.uuid4().hex
         staged = executable.with_name(executable.name + ".pending-" + token)

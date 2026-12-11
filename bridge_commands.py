@@ -14,9 +14,15 @@ ACTIONS = {'open', 'reconnect', 'close', 'profile', 'prepare', 'diagnostic', 'up
 def snapshot():
     with LOCK:
         rows = accounts.read(PATH, {})
+        if not isinstance(rows, dict):
+            raise ValueError('O histórico de comandos tem formato inválido e foi preservado.')
+        rows = {key: row for key, row in rows.items()
+                if isinstance(key, str) and isinstance(row, dict)
+                and row.get('status') in ('received', 'running', 'uncertain', 'failed', 'completed')
+                and type(row.get('created')) in (int, float)}
         changed = False
         for identity, row in rows.items():
-            if row['status'] in ('received', 'running') and identity not in ACTIVE:
+            if row.get('status') in ('received', 'running') and identity not in ACTIVE:
                 row.update(status='uncertain', message='Aplicativo reiniciado antes de confirmar o resultado.')
                 changed = True
         if changed:
@@ -33,6 +39,8 @@ def submit(value, execute):
         raise ValueError('O comando expirou.')
     with LOCK:
         rows = accounts.read(PATH, {})
+        if not isinstance(rows, dict) or any(not isinstance(row, dict) for row in rows.values()):
+            raise ValueError('O histórico de comandos tem formato inválido e foi preservado.')
         if identity in rows:
             return rows[identity]
         if len(ACTIVE) >= 20:
@@ -48,6 +56,8 @@ def submit(value, execute):
     def mark(status, message, result=None):
         with LOCK:
             rows = accounts.read(PATH, {})
+            if not isinstance(rows, dict) or not isinstance(rows.get(identity), dict):
+                return
             rows[identity].update(status=status, message=message, updated=time.time())
             if result is not None:
                 rows[identity]['result'] = result

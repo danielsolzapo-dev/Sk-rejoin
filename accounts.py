@@ -9,6 +9,8 @@ ROOT=Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'RejoinDesk'
 ROOT.mkdir(parents=True, exist_ok=True)
 VAULT=ROOT/'native-sessions.json'
 LOCK=threading.RLock()
+_JSON_LOCK=threading.RLock()
+_json_notice = ""
 SUPPORTED=os.name=='nt'
 USERNAME=re.compile(r'[A-Za-z0-9_]{3,20}\Z')
 _vault_notice = ""
@@ -17,11 +19,60 @@ class VaultError(ValueError):
     """A leitura ou gravação segura do cofre não pôde ser concluída."""
 
 def read(path,default):
-    try:return json.loads(path.read_text(encoding='utf-8'))
-    except (OSError,ValueError):return default
+    global _json_notice
+    path=Path(path)
+    with _JSON_LOCK:
+        try:raw=path.read_bytes()
+        except FileNotFoundError:return default
+        except OSError:raise
+        try:
+            value=json.loads(raw.decode('utf-8'))
+            if default is not None and type(value) is not type(default):
+                raise ValueError('Formato JSON incompatível com o arquivo.')
+            return value
+        except (ValueError,UnicodeError):
+            backup=path.with_name(path.name+'.bak')
+            recovered=None
+            try:
+                backup_raw=backup.read_bytes()
+                recovered=json.loads(backup_raw.decode('utf-8'))
+                if default is not None and type(recovered) is not type(default):
+                    raise ValueError('Formato da cópia incompatível com o arquivo.')
+            except (OSError,ValueError,UnicodeError):
+                backup_raw=None
+            stamp=time.strftime('%Y%m%d-%H%M%S')
+            damaged=path.with_name(f'{path.stem}.corrupt-{stamp}-{uuid.uuid4().hex[:8]}{path.suffix}')
+            try:os.replace(path,damaged)
+            except OSError:raise ValueError(f'{path.name} está danificado e não pôde ser preservado; nenhum dado foi sobrescrito.') from None
+            if backup_raw is not None:
+                try:_atomic_bytes(path,backup_raw)
+                except OSError:raise ValueError(f'{path.name} estava danificado. A cópia válida foi preservada, mas não pôde ser restaurada.') from None
+                _json_notice=f'{path.name} estava danificado; a cópia de segurança foi restaurada.'
+                return recovered
+            _json_notice=f'{path.name} estava danificado e foi preservado como {damaged.name}. Confira ou restaure as configurações.'
+            return default
 
 def write(path,value):
-    temporary=path.with_suffix(path.suffix+'.tmp');temporary.write_text(json.dumps(value,ensure_ascii=False),encoding='utf-8');temporary.replace(path)
+    path=Path(path)
+    encoded=json.dumps(value,ensure_ascii=False,allow_nan=False).encode('utf-8')
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with _JSON_LOCK:
+        if path.exists():
+            try:
+                previous=path.read_bytes()
+                json.loads(previous.decode('utf-8'))
+            except (OSError,ValueError,UnicodeError):
+                raise ValueError(f'{path.name} não pôde ser validado; a gravação foi cancelada para preservar os dados.') from None
+            if path.name not in ('heartbeat-key.json','tracker-bridge.json','native-sessions.json'):
+                _atomic_bytes(path.with_name(path.name+'.bak'),previous)
+        _atomic_bytes(path,encoded)
+
+def consume_json_notice():
+    global _json_notice
+    with _JSON_LOCK:
+        notice=_json_notice
+        _json_notice=''
+        return notice
 
 def _vault_paths(path=None):
     path = Path(path or VAULT)

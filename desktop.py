@@ -25,6 +25,12 @@ class Desktop(WorkspaceUI):
         self.palette = dict(theme.DARK_PREMIUM)
         self.settings_buttons = []
         self.root, self.port, self.key = (root, port, key)
+        icon_path = Path(assets) / 'artwork' / 'sk.ico'
+        if icon_path.is_file():
+            try:
+                root.iconbitmap(default=str(icon_path))
+            except tk.TclError:
+                pass
         self.events = Queue()
         self.refreshing = False
         self.rows = {}
@@ -630,6 +636,8 @@ class Desktop(WorkspaceUI):
             self.state = state
             if state.get('vaultNotice'):
                 self.notice.config(text=state['vaultNotice'])
+            elif state.get('dataNotice'):
+                self.notice.config(text=state['dataNotice'])
             rows = {str(row['userId']): row for row in state['accounts']}
             cache = getattr(self, 'row_cache', {})
             next_cache = {}
@@ -673,7 +681,7 @@ class Desktop(WorkspaceUI):
             if hasattr(self, 'footer_selection'):
                 errors = sum((self.row_has_error(row) for row in rows.values()))
                 self.footer_selection.config(text=tr('ui_df71a54f3933', p0=len(self.ids()), p1=errors))
-            self.rejoin_status.config(text=tr('ui_9de78c0ac341', p0=state['rejoin'], p1=state['multi'], p2=state.get('startupStatus', ''), p3=state['version']))
+            self.rejoin_status.config(text=tr('ui_9de78c0ac341', p0=state['rejoin'], p1=state['multi'], p2=state.get('appVisibility', '') + ' · ' + state.get('startupStatus', ''), p3=state['version']))
         self.render_refinement()
         self.root.after(4000 if self.economy else 2000, self.refresh)
 
@@ -938,7 +946,16 @@ class Desktop(WorkspaceUI):
         def show(value):
             body = self.dialog(tr('ui_41c95b03ecdf'))
             field = tk.Text(body, height=18, wrap='word', bg=BG, fg=TEXT)
-            report = '\n\n'.join(value['checks'])
+            checks = value.get('checks', [])
+            lines = []
+            for check in checks:
+                if isinstance(check, dict):
+                    status = {'ok': 'OK', 'attention': 'ATENÇÃO', 'failed': 'FALHOU'}.get(check.get('status'), 'INFO')
+                    lines.append(f"{status} · {check.get('title', 'Verificação')}\n{check.get('detail', '')}" +
+                                 (f"\nComo corrigir: {check['action']}" if check.get('action') else ''))
+                else:
+                    lines.append(str(check))
+            report = '\n\n'.join(lines)
             field.insert('1.0', report)
             field.config(state='disabled')
             field.pack(fill='both', expand=True)
@@ -1088,28 +1105,40 @@ class Desktop(WorkspaceUI):
     def updates(self):
         body = self.dialog(tr('ui_cfeb11c07f77'))
         repo = self.state.get('repo', '').strip()
-        status = self.label(body, '', color=MUTED, wrap=520)
+        status = self.label(body, f"Instalada: v{self.state.get('version', '—')} · versão publicada ainda não verificada.", color=MUTED, wrap=520)
         status.pack(anchor='w', pady=(0, 8))
-        install = self.button(body, tr('ui_b7cdda093dd6'), lambda: None, True)
+        install = self.button(body, 'Atualizar', lambda: None, True)
         install.config(state='disabled')
         install._sk_reason = tr('ref_update_disabled')
+        repair = self.button(body, 'Reparar / reinstalar', lambda: None)
+        repair.config(state='disabled')
 
         def check():
             install.config(state='disabled')
+            repair.config(state='disabled')
 
             def checked(value):
                 self.last_check = time.strftime('%H:%M')
                 self.render_update_chip(value)
                 if not install.winfo_exists():
                     return
-                status.config(text=tr('ui_422bd9c33cfc', p0=value['available']) if value['newer'] else tr('ui_e7d7503dbf9d'))
+                state = 'Atualização disponível.' if value['newer'] else 'Versão atual.' if value.get('sameVersion') else 'A versão publicada difere da instalada.'
+                status.config(text=f"Instalada: v{value['installed']} · Publicada: v{value['available']} · {state}")
                 if value['newer'] and value['installable']:
-                    install.config(state='normal', command=lambda: self.run('/install', {'repo': repo}, lambda _: self.root.destroy()))
+                    install.config(state='normal', command=lambda: apply(False))
+                if value.get('repairable'):
+                    repair.config(state='normal', command=lambda: apply(True))
                 elif value['newer']:
-                    status.config(text=tr('ui_e9addffe52e7'))
+                    status.config(text=status.cget('text') + ' Esta edição precisa do instalador publicado.')
             self.run('/check', {'repo': repo}, checked)
         self.button(body, tr('ui_c876601f11fe'), check).pack(anchor='w', pady=8)
         install.pack(anchor='w')
+        repair.pack(anchor='w', pady=(8, 0))
+
+        def apply(is_repair):
+            prompt = 'Reinstalar a versão publicada para reparar os arquivos? O app será reiniciado.' if is_repair else 'Instalar a atualização e reiniciar o SK Rejoin?'
+            if messagebox.askyesno(tr('ui_cfeb11c07f77'), prompt, parent=body.winfo_toplevel()):
+                self.run('/install', {'repo': repo, 'repair': is_repair}, lambda _: self.root.destroy())
 
     def add_tray(self, hide):
         utilities=self.root.nametowidget(self.menubar.entrycget(1,'menu'))
@@ -1118,14 +1147,42 @@ class Desktop(WorkspaceUI):
     def history(self):
 
         def show(value):
-            body = self.dialog(tr('ui_fef9495ee515'))
+            body = self.dialog('Central de atividade')
             field = tk.Text(body, bg=BG, fg=TEXT, relief='flat', wrap='word')
-            for entry in reversed(value['entries']):
-                field.insert('end', tr('ui_b867292db55b', p0=entry['time'], p1=entry['account'], p2=entry['event']))
-            if not value['entries']:
-                field.insert('end', tr('ui_146f2675d357'))
-            field.config(state='disabled')
+            controls = tk.Frame(body, bg=BG)
+            controls.pack(fill='x', pady=(0, 6))
+            query = tk.StringVar()
+            account = tk.StringVar(value='Todas')
+            category = tk.StringVar(value='Todas')
+            search = self.entry(controls)
+            search.configure(textvariable=query)
+            search.pack(side='left', fill='x', expand=True, padx=(0, 6))
+            accounts_list = ['Todas'] + sorted({str(row.get('accountName') or row.get('account', '')) for row in value['entries']})
+            ttk.Combobox(controls, textvariable=account, values=accounts_list, state='readonly', width=14).pack(side='left', padx=3)
+            ttk.Combobox(controls, textvariable=category, values=['Todas', 'heartbeat', 'erro', 'ação', 'sistema'], state='readonly', width=12).pack(side='left', padx=3)
             field.pack(fill='both', expand=True)
+
+            def render(*_):
+                entries = list(reversed(value['entries']))
+                needle = query.get().casefold().strip()
+                if account.get() != 'Todas':
+                    entries = [row for row in entries if (row.get('accountName') or row.get('account')) == account.get()]
+                if category.get() != 'Todas':
+                    entries = [row for row in entries if row.get('category', 'ação') == category.get()]
+                if needle:
+                    entries = [row for row in entries if needle in ' '.join(str(v) for v in row.values()).casefold()]
+                report = f"SK Rejoin v{self.state.get('version', '—')} · {self.state.get('appVisibility', 'estado indisponível')}\n\n" + '\n'.join(f"{row.get('time', '—')} · {row.get('accountName') or row.get('account', '—')} · {row.get('event', '')} · Place {row.get('placeId') or '—'} · Job {row.get('jobId') or '—'} · Heartbeat {row.get('heartbeatAge') if row.get('heartbeatAge') is not None else '—'}" for row in entries)
+                field.config(state='normal')
+                field.delete('1.0', 'end')
+                field.insert('1.0', report or tr('ui_146f2675d357'))
+                field.config(state='disabled')
+                return report
+
+            query.trace_add('write', render)
+            account.trace_add('write', render)
+            category.trace_add('write', render)
+            report = render()
+            self.button(body, 'Copiar diagnóstico', lambda: (self.root.clipboard_clear(), self.root.clipboard_append(render()))).pack(anchor='w', pady=8)
         self.run('/history', {}, show)
 
     def manual_dialog(self):

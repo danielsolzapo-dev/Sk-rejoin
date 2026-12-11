@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 0.14.7 — reparo, diagnóstico e atividade
+
+- Usa o emblema SK enviado no ícone do executável, da janela principal, da interface nova e da bandeja.
+- Atualizações mostram versão instalada e publicada e separam atualizar de reparar/reinstalar.
+- Diagnóstico guiado classifica verificações em OK, atenção ou falha e apresenta instruções práticas.
+- Central de atividade filtra por conta e tipo e registra horário, heartbeat, servidor, erros e ações; permite copiar o relatório.
+- Exibe se o app está visível, minimizado ou residente na bandeja, além do heartbeat e próximo retry por conta.
+- Preserva arquivos JSON danificados, tenta recuperar cópias válidas e grava com temporários únicos e substituição atômica.
+- Valida o histórico persistido de comandos para que uma entrada incompleta não interrompa o estado da integração.
+
 ## 0.14.6 — atualizações dentro da interface atual
 
 - Mantém Verificar versão e Instalar e reiniciar na aba Atualizações da interface nova, sem abrir uma segunda janela clássica.

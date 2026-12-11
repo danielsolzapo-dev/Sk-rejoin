@@ -63,6 +63,8 @@ def public_state():
             if policy and beat:
                 if policy["attempts"] < policy["max_attempts"]:
                     next_in = max(0, round(max(beat["received"] + policy["delay"], policy["next"]) - now))
+                    if next_in > 0 and (age is None or age >= policy["delay"]):
+                        status = "Aguardando retry"
             binding = BINDINGS.get(identity)
             process_open = bool(binding and windows.same_process(*binding))
             if beat and age < 20:
@@ -77,7 +79,7 @@ def public_state():
                        profile=profiles.get(str(identity), {}), rejoin=bool(policy),
                        attempts=policy["attempts"] if policy else 0,
                        maxAttempts=policy["max_attempts"] if policy else None, nextIn=next_in)
-        return {"bridgeProtocol": 2, "bridgeCommands": bridge_commands.snapshot(), "machine": machine_status(), "accounts": rows, "vaultNotice": accounts.consume_vault_notice(), "waiting": WAITING, "busy": BUSY, "version": update.VERSION,
+        return {"bridgeProtocol": 2, "bridgeCommands": bridge_commands.snapshot(), "machine": machine_status(), "accounts": rows, "vaultNotice": accounts.consume_vault_notice(), "dataNotice": accounts.consume_json_notice(), "appVisibility": APP_VISIBILITY, "waiting": WAITING, "busy": BUSY, "version": update.VERSION,
                 "startupStatus": STARTUP_STATUS, "rejoin": len(REJOIN), "blockACC": block_enabled(), "economy": bool(accounts.read(SETTINGS, {}).get("economy")), "multi": multi_status(), "repo": accounts.read(ASSETS / "distribution.json", {}).get("repo", "")}
 
 HISTORY = accounts.ROOT / "sk-history.json"
@@ -94,6 +96,7 @@ APP_EXIT = None
 UI_SWITCH = None
 UI_ACTION = None
 MACHINE_CACHE = (0, {})
+APP_VISIBILITY = "Inicializando"
 
 
 def startup_sequence():
@@ -123,7 +126,28 @@ def startup_sequence():
 def record(identity, event):
     with LOCK:
         entries = accounts.read(HISTORY, [])
-        entries.append({"time": time.strftime("%Y-%m-%d %H:%M:%S"), "account": identity, "event": event})
+        if not isinstance(entries, list):
+            raise ValueError("O histórico de atividade tem formato inválido.")
+        entries = [entry for entry in entries if isinstance(entry, dict)]
+        text = str(identity)
+        numeric_id = int(text) if text.isdigit() else None
+        account_name = text
+        beat = LIVE.get(numeric_id) if numeric_id is not None else None
+        try:
+            match = next((row for row in accounts.accounts() if row.get("userId") == numeric_id or row.get("username", "").casefold() == text.casefold()), None)
+            if match:
+                account_name = match.get("username", text)
+                numeric_id = match.get("userId", numeric_id)
+                beat = LIVE.get(numeric_id, beat)
+        except (ValueError, OSError, AttributeError):
+            pass
+        event_text = str(event)
+        lowered = event_text.casefold()
+        category = "erro" if (beat and beat.get("errorCode")) or any(word in lowered for word in ("erro", "falh", "indisponível", "block acc", "não foi possível", "não pôde", "recusad", "inválid", "interrompid")) else "heartbeat" if "heartbeat" in lowered or "sinal" in lowered else "ação" if numeric_id is not None else "sistema"
+        entries.append({"time": time.strftime("%Y-%m-%d %H:%M:%S"), "unix": time.time(), "account": text,
+                        "accountName": account_name, "userId": numeric_id, "event": event_text, "category": category,
+                        "jobId": beat.get("jobId", "") if beat else "", "placeId": beat.get("place") if beat else None,
+                        "heartbeatAge": max(0, int(time.monotonic() - beat["received"])) if beat else None})
         accounts.write(HISTORY, entries[-500:])
 
 def save_profiles():
@@ -147,24 +171,65 @@ def restore_profiles():
 
 
 def diagnostic():
-    checks = ["Windows: " + ("disponível" if os.name == "nt" else "indisponível"), MULTI]
+    checks = []
+    def add(status, title, detail, action=""):
+        checks.append({"status": status, "title": title, "detail": detail, "action": action})
+    add("ok" if os.name == "nt" else "failed", "Windows", "Windows está disponível." if os.name == "nt" else "O aplicativo exige Windows.", "Execute o SK Rejoin em um PC com Windows 10 ou 11." if os.name != "nt" else "")
+    add("ok", "Estado do aplicativo", APP_VISIBILITY)
     try:
-        checks.append(f"Processos Roblox abertos: {len(windows.running())}")
+        count = len(windows.running())
+        add("ok" if count else "attention", "Roblox", f"{count} processo(s) detectado(s).", "Abra o Roblox pelo launcher ou pelo site oficial." if not count else "")
     except (ValueError, OSError) as error:
-        checks.append(str(error))
+        add("attention", "Processos Roblox", str(error), "Feche e abra o SK Rejoin novamente; confira as permissões do Windows.")
     if os.name == "nt":
         import winreg
         try:
             with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"roblox-player\shell\open\command") as key:
                 command = winreg.QueryValueEx(key, "")[0]
-            checks.append("Protocolo Roblox registrado" if command else "Protocolo Roblox vazio")
+            good = bool(command)
+            add("ok" if good else "failed", "Protocolo Roblox", "Protocolo registrado." if good else "A associação do Roblox está vazia.", "Reinstale ou repare o Roblox pelo instalador oficial." if not good else "")
         except OSError:
-            checks.append("Protocolo Roblox ausente. Abra um jogo pelo site oficial neste PC.")
-    checks.append(accounts.network_diagnostic())
-    checks.append("Sessões locais cadastradas: " + str(len(accounts.accounts())))
-    checks.append("Reconexão aguarda um heartbeat desta execução do app antes de monitorar cada conta.")
+            add("failed", "Protocolo Roblox", "A associação roblox-player não foi encontrada.", "Abra um jogo pelo site oficial ou repare a instalação do Roblox.")
+    try:
+        network = accounts.network_diagnostic()
+        from urllib.error import HTTPError, URLError
+        from urllib.request import Request, urlopen
+        try:
+            with urlopen(Request("https://users.roblox.com/", method="HEAD", headers={"User-Agent": "SK-Rejoin-Diagnostics"}), timeout=4):
+                pass
+            online = True
+        except HTTPError:
+            online = True  # Uma resposta HTTP, inclusive 403/404, confirma o acesso de rede.
+        except (URLError, OSError, TimeoutError):
+            online = False
+        add("ok" if online else "failed", "Acesso de rede ao Roblox", network + (" A conexão HTTPS respondeu." if online else " Não foi possível completar uma conexão HTTPS."), "Confira internet, VPN, proxy e firewall; tente abrir https://users.roblox.com neste PC." if not online else "")
+    except (ValueError, OSError) as error:
+        add("attention", "Rede", str(error), "Confira a conexão de internet e as configurações de proxy.")
+    try:
+        account_rows = accounts.accounts()
+        add("ok" if account_rows else "attention", "Contas salvas", f"{len(account_rows)} conta(s) cadastrada(s).", "Adicione uma conta para iniciar o monitoramento." if not account_rows else "")
+        now = time.monotonic()
+        for account in account_rows:
+            identity = account.get("userId")
+            beat = LIVE.get(identity)
+            age = int(now - beat["received"]) if beat else None
+            if beat and age < 20 and beat.get("errorCode"):
+                add("failed", f"{account.get('username', identity)} · erro {beat['errorCode']}", f"Heartbeat ativo há {age}s; Place ID {beat.get('place')}.", "Use Reconectar; se persistir, abra Diagnóstico e confira o código de erro.")
+            elif beat and age < 20:
+                add("ok", f"{account.get('username', identity)} · heartbeat", f"Último sinal há {age}s · servidor {beat.get('jobId') or 'não informado'}.")
+            elif identity in REJOIN:
+                policy = REJOIN[identity]
+                wait = max(0, int(policy.get("next", 0) - now))
+                exhausted = policy.get("attempts", 0) >= policy.get("max_attempts", 1)
+                add("attention" if not exhausted else "failed", f"{account.get('username', identity)} · reconexão", f"Sem heartbeat recente; tentativas {policy.get('attempts', 0)}/{policy.get('max_attempts', 0)}.", "Reative a reconexão no perfil da conta." if exhausted else f"Aguarde {wait}s ou confira se o heartbeat está configurado.")
+            else:
+                add("attention", f"{account.get('username', identity)} · heartbeat", "Ainda não há heartbeat recente nesta execução.", "Abra o Roblox com esta conta e configure o script de heartbeat.")
+    except (ValueError, OSError) as error:
+        add("failed", "Dados locais", str(error), "Confira os arquivos de dados do SK Rejoin; arquivos danificados são preservados para recuperação.")
+    add("ok", "Reconexão automática", "O monitoramento funciona enquanto o SK Rejoin permanece aberto ou na bandeja.")
     for row in accounts.auth_diagnostics():
-        checks.append(f"Autenticação {row['account']}: etapa {row.get('stage', '—')} · ticket HTTP {row.get('ticketHTTP', '—')} · enviado ao launcher: {'sim' if row.get('handedOff') else 'não'}. {row.get('message', '')}")
+        ok = bool(row.get("sessionValid") and row.get("ticketIssued"))
+        add("ok" if ok else "attention", f"Autenticação · {row.get('account', 'conta')}", f"Etapa {row.get('stage', '—')} · ticket HTTP {row.get('ticketHTTP', '—')} · enviado ao launcher: {'sim' if row.get('handedOff') else 'não'}. {row.get('message', '')}", "Entre novamente pelo fluxo de login oficial se a sessão estiver inválida.")
     return checks
 
 
@@ -618,8 +683,6 @@ class Handler(BaseHTTPRequestHandler):
                     if not any(a["userId"] == identity for a in accounts.accounts()):
                         return self.reply(404, {"error": "Conta não cadastrada."})
                     previous = LIVE.get(identity)
-                    if not previous or time.monotonic() - previous["received"] >= 20:
-                        record(str(identity), "Heartbeat recebido")
                     now = time.monotonic()
                     continuous = previous and previous["session"] == session and now - previous["received"] < 20
                     since = previous["since"] if continuous else now
@@ -629,12 +692,19 @@ class Handler(BaseHTTPRequestHandler):
                                       "fpsSupported": value.get("fpsSupported") is True,
                                       "retryIn": min(60, max(0, value.get("retryIn", 0))) if type(value.get("retryIn")) in (int, float) else 0,
                                       "joined": previous.get("joined", now) if previous and previous.get("jobId") == job and previous["session"] == session else now}
+                    if not previous or now - previous["received"] >= 20:
+                        record(str(identity), "Heartbeat recebido")
                     policy = REJOIN.get(identity)
                     if policy and now - since >= 120 and policy["attempts"] and not LIVE[identity].get("errorCode"):
                         policy["attempts"] = 0
                         policy["next"] = 0
                         save_profiles()
                 profile = accounts.read(PROFILES, {}).get(str(identity), {})
+                error_code = LIVE[identity].get("errorCode")
+                if error_code and (not previous or previous.get("errorCode") != error_code):
+                    record(str(identity), f"Erro de conexão {error_code} recebido pelo heartbeat")
+                elif previous and previous.get("errorCode") and not error_code:
+                    record(str(identity), "Heartbeat restaurado após erro de conexão")
                 return self.reply(200, {"ok": True, "fps": profile.get("fps"), **collision_action(identity)})
             if self.path == "/startup":
                 with LOCK:
@@ -768,7 +838,20 @@ class Handler(BaseHTTPRequestHandler):
                         results.append(f"Linha {index} · {error}")
                 return self.reply(200, {"results": results})
             if self.path == "/history":
-                return self.reply(200, {"entries": accounts.read(HISTORY, [])[-100:]})
+                entries = accounts.read(HISTORY, [])
+                if not isinstance(entries, list):
+                    raise ValueError("O histórico de atividade está inválido.")
+                entries = [entry for entry in entries if isinstance(entry, dict)]
+                account = str(value.get("account", "")).casefold().strip()
+                category = str(value.get("category", "todos")).casefold().strip()
+                query = str(value.get("query", "")).casefold().strip()[:120]
+                if account:
+                    entries = [entry for entry in entries if str(entry.get("userId", "")) == account or account in str(entry.get("accountName", entry.get("account", ""))).casefold()]
+                if category and category != "todos":
+                    entries = [entry for entry in entries if str(entry.get("category", "ação")).casefold() == category]
+                if query:
+                    entries = [entry for entry in entries if query in json.dumps(entry, ensure_ascii=False).casefold()]
+                return self.reply(200, {"entries": entries[-500:]})
             if self.path == "/cancel":
                 QUEUE_CANCEL.set()
                 return self.reply(200, {"ok": True})
@@ -830,11 +913,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True})
             if self.path == "/check":
                 info, newer = update.manifest(value.get("repo", ""))
-                return self.reply(200, {"available": info["version"], "newer": newer, "installable": bool(getattr(sys, "frozen", False))})
+                installable = bool(getattr(sys, "frozen", False))
+                return self.reply(200, {"installed": update.VERSION, "available": info["version"], "newer": newer,
+                                        "sameVersion": info["version"] == update.VERSION, "installable": installable,
+                                        "repairable": installable})
             if self.path == "/install":
                 if BUSY:
                     raise ValueError("Aguarde a fila de abertura terminar.")
-                update.install(value.get("repo", ""))
+                update.install(value.get("repo", ""), repair=value.get("repair") is True)
                 self.reply(200, {"ok": True})
                 def close_for_update():
                     web_ui.close_window()
@@ -905,7 +991,7 @@ def watch():
             record("Monitor", str(error))
 
 def main():
-    global MULTI_HANDLE, MULTI, APP_EXIT, UI_SWITCH, UI_ACTION
+    global MULTI_HANDLE, MULTI, APP_EXIT, UI_SWITCH, UI_ACTION, APP_VISIBILITY
     import tkinter as tk
     from tkinter import messagebox
     from desktop import Desktop
@@ -914,6 +1000,20 @@ def main():
     import theme
     theme.enable_dpi()
     root = tk.Tk()
+    def update_visibility(_event=None):
+        global APP_VISIBILITY
+        try:
+            current = root.state()
+        except tk.TclError:
+            return
+        if current == "iconic":
+            APP_VISIBILITY = "Minimizado na barra de tarefas; monitoramento ativo"
+        elif current == "withdrawn":
+            APP_VISIBILITY = "Painel novo ativo; app residente na bandeja" if web_ui.window_open() else "Executando em segundo plano na bandeja"
+        else:
+            APP_VISIBILITY = "Janela clássica visível; monitoramento ativo"
+    root.bind("<Map>", update_visibility, add="+")
+    root.bind("<Unmap>", update_visibility, add="+")
     if web_ui.wanted():
         root.withdraw()
     try:
@@ -953,20 +1053,26 @@ def main():
         classic_show = root.deiconify
 
         def show_classic():
+            global APP_VISIBILITY
             classic_show()
             root.lift()
+            APP_VISIBILITY = "Janela clássica visível; monitoramento ativo"
 
         def show_new():
+            global APP_VISIBILITY
             if web_ui.open_window(PORT):
                 root.withdraw()
+                APP_VISIBILITY = "Painel novo ativo; app residente na bandeja"
                 return True
             show_classic()
             desktop.notice.config(text="Edge ou Chrome não encontrado. Mantida a interface clássica.")
             return False
 
         def switch(mode):
+            global APP_VISIBILITY
             if mode == "classic":
                 web_ui.close_window()
+                APP_VISIBILITY = "Janela clássica visível; monitoramento ativo"
                 show_classic()
             elif not show_new():
                 return

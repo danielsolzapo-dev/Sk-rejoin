@@ -22,6 +22,10 @@ As imagens mostram contas fictícias. [Matriz completa](docs/screenshots/) · [I
 
 A interface refinada tem rodapé em duas linhas, chips acessíveis, colunas automáticas, estados semânticos e destinos recentes. [Comparação completa](docs/screenshots/comparison.png). As larguras ajustadas manualmente são mantidas nas preferências visuais; a coluna Estado absorve a área restante.
 
+### Ferramentas de suporte (0.14.7)
+
+A aba Atualizações mostra as versões instalada e publicada e permite atualizar ou reparar/reinstalar o executável oficial. Diagnóstico guiado apresenta resultados e instruções por verificação. Central de atividade filtra eventos por conta e categoria e copia um relatório com heartbeat, servidor, erros e ações. O status também informa quando o app está minimizado ou na bandeja. Arquivos JSON de configuração e histórico são gravados atomicamente e podem ser recuperados de cópias válidas.
+
 ## Instalação em Windows recém-formatado
 
 O EXE inclui o interpretador Python e as bibliotecas Python da aplicação. Não é necessário instalar Python, pip, Pillow, pystray ou Playwright separadamente para executar o EXE.

@@ -5,6 +5,7 @@ A interface clássica (Tk) continua no app; este módulo só serve a página e a
 import os
 import secrets
 import subprocess
+import base64
 from pathlib import Path
 
 import ui_preferences
@@ -24,8 +25,11 @@ def token_ok(value):
 
 
 def page(assets, port, key):
-    html = (Path(assets) / "web" / "index.html").read_text(encoding="utf-8")
-    return html.replace("__PORT__", str(int(port))).replace("__KEY__", key)
+    root = Path(assets)
+    html = (root / "web" / "index.html").read_text(encoding="utf-8")
+    icon_path = root / 'artwork' / 'portrait.png'
+    icon = base64.b64encode(icon_path.read_bytes()).decode('ascii') if icon_path.is_file() else ''
+    return html.replace("__PORT__", str(int(port))).replace("__KEY__", key).replace('__ICON__', icon)
 
 
 def find_browser(environ=None):
