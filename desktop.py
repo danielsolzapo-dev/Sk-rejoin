@@ -33,11 +33,13 @@ class Desktop(WorkspaceUI):
         root.title(tr('ui_4176882510c1'))
         scale = theme.scale_for(root)
         area_x, area_y, area_width, area_height = theme.work_area(root)
-        width, height = (round(784 * scale), round(400 * scale))
+        requested_width, requested_height = (round(784 * scale), round(400 * scale))
+        width, height = requested_width, requested_height
         width = min(width, area_width - 40)
         height = min(height, area_height - 80)
         self.initial_content_size = (width, height)
         self.compact_layout = width <= round(1000 * scale)
+        self.condensed_navigation = width < requested_width
         root.geometry(f'{width}x{height}{area_x + 20:+d}{area_y + 20:+d}')
         root.minsize(min(round(720 * scale), area_width - 40), min(round(350 * scale), area_height - 80))
         root.configure(bg=BG)
@@ -60,20 +62,24 @@ class Desktop(WorkspaceUI):
         workspace.pack(fill='both', expand=True, padx=6, pady=4)
         workspace.grid_rowconfigure(0, weight=1)
         workspace.grid_columnconfigure(1, weight=1)
-        self.sidebar = tk.Frame(workspace, bg=PANEL, width=round(104 * scale), padx=6, pady=8)
+        sidebar_width = (58 if self.condensed_navigation else 104) * scale
+        self.sidebar = tk.Frame(workspace, bg=PANEL, width=round(sidebar_width), padx=4 if self.condensed_navigation else 6, pady=8)
         self.sidebar.grid(row=0, column=0, sticky='nsw', padx=(0, 8))
         self.sidebar.grid_propagate(False)
         self.main_area = tk.Frame(workspace, bg=BG)
         self.main_area.grid(row=0, column=1, sticky='nsew')
-        self.sidebar_brand = tk.Label(self.sidebar, text='♛  SK', bg=PANEL, fg=TEXT, font=('Segoe UI', 11, 'bold'), anchor='w')
+        brand_text = '♛' if self.condensed_navigation else '♛  SK'
+        self.sidebar_brand = tk.Label(self.sidebar, text=brand_text, bg=PANEL, fg=TEXT, font=('Segoe UI', 11, 'bold'), anchor='center' if self.condensed_navigation else 'w')
         self.sidebar_brand.pack(fill='x', pady=(4, 12))
         self.sidebar_nav = {}
         for title, glyph, action in [('Contas', '⌂', lambda: self.navigate('Contas')), ('Diagnóstico', '▥', lambda: self.navigate_action('Diagnóstico', self.diagnostic)), ('Atualizações', '◴', lambda: self.navigate_action('Atualizações', self.updates)), ('Configurações', '⚙', lambda: self.navigate_action('Configurações', self.show_config)), ('Sobre', 'ⓘ', lambda: self.navigate_action('Sobre', self.show_about))]:
-            nav = tk.Button(self.sidebar, text=f'{glyph}  {title}', command=action, anchor='w', padx=7, pady=6, relief='flat', bd=0, cursor='hand2', font=('Segoe UI', 9))
+            nav_text = glyph if self.condensed_navigation else f'{glyph}  {title}'
+            nav = tk.Button(self.sidebar, text=nav_text, command=action, anchor='center' if self.condensed_navigation else 'w', padx=4 if self.condensed_navigation else 7, pady=6, relief='flat', bd=0, cursor='hand2', font=('Segoe UI', 11 if self.condensed_navigation else 9))
             nav._sk_nav_title = title
             nav.pack(fill='x', pady=2)
             self.sidebar_nav[title] = nav
-        self.sidebar_promo = tk.Label(self.sidebar, text='🚀\nSK Rejoin\nSempre online!', bg='#30235B', fg='#E8EEF6', justify='center', font=('Segoe UI', 8, 'bold'), padx=4, pady=6)
+        promo_text = '➤' if self.condensed_navigation else '🚀\nSK Rejoin\nSempre online!'
+        self.sidebar_promo = tk.Label(self.sidebar, text=promo_text, bg='#30235B', fg='#E8EEF6', justify='center', font=('Segoe UI', 12 if self.condensed_navigation else 8, 'bold'), padx=4, pady=6)
         self.sidebar_promo.pack(side='bottom', fill='x', pady=4)
         menubar = tk.Menu(root, tearoff=False, bg=PANEL, fg=TEXT, activebackground='#3b587b', activeforeground='white')
         accounts_menu = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
@@ -198,7 +204,8 @@ class Desktop(WorkspaceUI):
         self.table.bind('<Double-1>', lambda event: self.connection_details())
         self.table.bind('<Button-3>', self.account_context)
         self.table.bind('<Control-c>', lambda event: self.copy_account('username'))
-        compact_panel = tk.Frame(content, bg=PANEL, width=round(210 * scale), padx=7, pady=2, highlightthickness=1, highlightbackground=LINE)
+        detail_width = (170 if self.condensed_navigation else 210) * scale
+        compact_panel = tk.Frame(content, bg=PANEL, width=round(detail_width), padx=7, pady=2, highlightthickness=1, highlightbackground=LINE)
         compact_panel.grid(row=0, column=1, sticky='nsew')
         self.compact_panel = compact_panel
         compact_panel.grid_propagate(False)
