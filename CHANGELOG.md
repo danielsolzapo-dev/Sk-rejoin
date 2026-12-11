@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.14.0 — nova interface com opção de voltar à clássica
+
+- Adiciona uma nova interface (cartões de métricas, lista de contas e painel de detalhes) aberta em janela própria do Edge ou Chrome, servida pela mesma API local.
+- Mantém contas, cofre, heartbeat, reconexão e atualizador exatamente como antes; só a interface muda.
+- Novo botão em Configurações → Aparência para usar a nova interface e, na própria interface nova, Configurações → Voltar à interface clássica.
+- Se Edge ou Chrome não forem encontrados, o app mantém a interface clássica.
+
 ## 0.13.7 — métricas compactas
 
 - Reduz a altura dos cartões de Contas, Ativas e Erros, colocando título e valor na mesma linha.

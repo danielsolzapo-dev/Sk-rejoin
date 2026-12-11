@@ -48,6 +48,7 @@ jobs:
       - run: python tests/test_session_export.py
       - run: python tests/test_mumu_installer.py
       - run: python tests/test_ui_tokens.py
+      - run: python tests/test_web_ui.py
       - run: python tests/test_auth_flow.py
       - run: python tests/test_vault_reliability.py
       - run: python tests/test_heartbeat_contract.py
@@ -70,7 +71,7 @@ jobs:
       - shell: pwsh
         run: |
           python -c "import json,os; open('distribution.json','w').write(json.dumps({'repo':os.environ['GITHUB_REPOSITORY']}))"
-          python -m PyInstaller --noconfirm --onefile --windowed --hidden-import pystray._win32 --name RejoinDesk --icon artwork/sk.ico --add-data "artwork;artwork" --add-data "heartbeat.luau;." --add-data "distribution.json;." app.py
+          python -m PyInstaller --noconfirm --onefile --windowed --hidden-import pystray._win32 --name RejoinDesk --icon artwork/sk.ico --add-data "artwork;artwork" --add-data "heartbeat.luau;." --add-data "distribution.json;." --add-data "web;web" app.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -c "import hashlib,json,pathlib,update; p=pathlib.Path('dist/RejoinDesk.exe'); pathlib.Path('dist/rejoin-manifest.json').write_text(json.dumps({'app':'RejoinDesk','version':update.VERSION,'size':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}))"
       - uses: actions/upload-artifact@v4

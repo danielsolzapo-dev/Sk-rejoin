@@ -10,6 +10,8 @@ import time
 
 import accounts
 import update
+import web_ui
+from urllib.parse import parse_qs, urlsplit
 import windows
 import bootstrapper
 import optimization
@@ -89,6 +91,8 @@ BLOCK_DIAG = {}
 STARTUP_CANCEL = threading.Event()
 STARTUP_STATUS = ""
 APP_EXIT = None
+UI_SWITCH = None
+UI_ACTION = None
 MACHINE_CACHE = (0, {})
 
 
@@ -566,6 +570,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        if mime == "text/html":
+            self.send_header("Content-Security-Policy", web_ui.CSP)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
@@ -573,6 +579,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def local(self):
         return self.headers.get("Host") == f"127.0.0.1:{PORT}" and self.headers.get("Origin") in (None, f"http://127.0.0.1:{PORT}")
+
+    def do_GET(self):
+        parts = urlsplit(self.path)
+        token = parse_qs(parts.query).get("t", [""])[0]
+        if parts.path != "/ui" or not self.local() or not web_ui.token_ok(token):
+            return self.reply(404, {"error": "Rota indisponível."})
+        self.reply(200, web_ui.page(ASSETS, PORT, ADMIN).encode("utf-8"), "text/html")
 
     def do_POST(self):
         if not self.local():
@@ -825,6 +838,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, {"ok": True})
                 threading.Timer(.5, self.server.shutdown).start()
                 return
+            if self.path == "/ui-mode":
+                if value.get("mode") not in ("new", "classic") or not UI_SWITCH:
+                    raise ValueError("Troca de interface indisponível.")
+                UI_SWITCH(value["mode"])
+                return self.reply(200, {"ok": True})
+            if self.path == "/ui-action":
+                if value.get("action") not in ("add-manual", "add-credentials", "settings", "quit") or not UI_ACTION:
+                    raise ValueError("Ação indisponível.")
+                UI_ACTION(value["action"])
+                return self.reply(200, {"ok": True})
             if self.path == "/exit":
                 self.reply(200, {"ok": True})
                 threading.Timer(.2, self.server.shutdown).start()
@@ -877,7 +900,7 @@ def watch():
             record("Monitor", str(error))
 
 def main():
-    global MULTI_HANDLE, MULTI, APP_EXIT
+    global MULTI_HANDLE, MULTI, APP_EXIT, UI_SWITCH, UI_ACTION
     import tkinter as tk
     from tkinter import messagebox
     from desktop import Desktop
@@ -886,6 +909,8 @@ def main():
     import theme
     theme.enable_dpi()
     root = tk.Tk()
+    if web_ui.wanted():
+        root.withdraw()
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError:
@@ -910,6 +935,7 @@ def main():
         accounts.write(accounts.ROOT / "tracker-bridge.json", {"port": PORT, "key": TRACKER_KEY})
         root.after(1500, update.confirm_startup)
         root.after(1500, lambda: threading.Thread(target=startup_sequence, daemon=True).start())
+        tray_missing = []
         try:
             desktop.add_tray(tray.attach(root, ASSETS, callbacks={
                 "pause":lambda:desktop.run("/rejoin",{"ids":[]}),
@@ -918,6 +944,48 @@ def main():
                 state=lambda:desktop.state,preferences=lambda:desktop.ui_prefs))
         except ImportError:
             desktop.notice.config(text="Instale as dependências para habilitar a bandeja.")
+            tray_missing.append(True)
+        classic_show = root.deiconify
+
+        def show_classic():
+            classic_show()
+            root.lift()
+
+        def show_new():
+            if web_ui.open_window(PORT):
+                root.withdraw()
+                return True
+            show_classic()
+            desktop.notice.config(text="Edge ou Chrome não encontrado. Mantida a interface clássica.")
+            return False
+
+        def switch(mode):
+            if mode == "classic":
+                web_ui.close_window()
+                show_classic()
+            elif not show_new():
+                return
+            desktop.ui_prefs["interface"] = mode
+            desktop.persist_ui()
+
+        def ui_action(name):
+            if name == "quit":
+                return APP_EXIT()
+            show_classic()
+            {"add-manual": desktop.manual_dialog, "add-credentials": desktop.password_dialog, "settings": desktop.show_config}[name]()
+
+        def queued(function):
+            return lambda value: desktop.events.put((lambda result, error: function(value), None, None))
+
+        def watch_window():
+            if tray_missing and web_ui.wanted(desktop.ui_prefs) and web_ui.PROCESS is not None and not web_ui.window_open():
+                return APP_EXIT()
+            root.after(1500, watch_window)
+        UI_SWITCH, UI_ACTION = queued(switch), queued(ui_action)
+        root.deiconify = lambda: show_new() if web_ui.wanted(desktop.ui_prefs) else classic_show()
+        if web_ui.wanted(desktop.ui_prefs):
+            root.after(300, show_new)
+            root.after(3000, watch_window)
         try:
             root.mainloop()
         finally:
