@@ -122,7 +122,7 @@ class RefinedUI:
         self.current_account.config(wraplength=round(220*self.ui_scale))
         self.current_account.grid_configure(pady=(3,2))
         self.recent_panel = tk.Frame(self.compact_panel)
-        self.recent_panel.grid(row=9, column=0, sticky='nsew', pady=(1, 0))
+        self.recent_panel.grid(row=9, column=0, sticky='nsew', pady=(0, 0))
         self.compact_panel.rowconfigure(9, weight=1)
         self.recent_title = tk.Label(self.recent_panel, text='Recentes', font=(theme.FONT, 8), anchor='w')
         self.recent_title.grid(row=0, column=0, sticky='w', padx=(0, 4))
@@ -131,6 +131,7 @@ class RefinedUI:
         self.recent_links = []
         for index in range(5):
             chip = self.make_chip(self.recent_panel, '', lambda i=index: self.select_recent(i), dot=False)
+            chip.config(pady=0)
             chip.grid(row=0, column=index + 1, sticky='ew', padx=(0, 4), pady=0)
             self.recent_links.append(chip)
             self.install_tooltip(chip, lambda c=chip: c._sk_text)
