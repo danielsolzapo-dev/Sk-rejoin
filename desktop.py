@@ -60,7 +60,7 @@ class Desktop(WorkspaceUI):
         workspace.pack(fill='both', expand=True, padx=6, pady=4)
         workspace.grid_rowconfigure(0, weight=1)
         workspace.grid_columnconfigure(1, weight=1)
-        self.sidebar = tk.Frame(workspace, bg=PANEL, width=round(112 * scale), padx=7, pady=8)
+        self.sidebar = tk.Frame(workspace, bg=PANEL, width=round(104 * scale), padx=6, pady=8)
         self.sidebar.grid(row=0, column=0, sticky='nsw', padx=(0, 8))
         self.sidebar.grid_propagate(False)
         self.main_area = tk.Frame(workspace, bg=BG)
@@ -198,7 +198,7 @@ class Desktop(WorkspaceUI):
         self.table.bind('<Double-1>', lambda event: self.connection_details())
         self.table.bind('<Button-3>', self.account_context)
         self.table.bind('<Control-c>', lambda event: self.copy_account('username'))
-        compact_panel = tk.Frame(content, bg=PANEL, width=round(220 * scale), padx=8, pady=2, highlightthickness=1, highlightbackground=LINE)
+        compact_panel = tk.Frame(content, bg=PANEL, width=round(210 * scale), padx=7, pady=2, highlightthickness=1, highlightbackground=LINE)
         compact_panel.grid(row=0, column=1, sticky='nsew')
         self.compact_panel = compact_panel
         compact_panel.grid_propagate(False)
