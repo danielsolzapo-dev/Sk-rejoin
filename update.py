@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 VERSION = "0.12.3"
 LIMIT = 100 * 1024 * 1024
 SIGNATURE_LIMIT = 4096
-PUBLIC_KEY_B64 = "Hew/V7WvwATRg/Dpqfr3ixCJpZzWoizeu/2asytStlE="
+PUBLIC_KEY_B64 = "t3Jz1SAOvG6Emy//BuUH4YRC/t1j2jNlQsJnqxgm0+o="
 UPDATE_LOCK = threading.Lock()
 UPDATING = False
 
