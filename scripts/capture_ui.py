@@ -31,7 +31,7 @@ ROWS=[{'userId':i,'username':name,'status':status,'connection':connection,'age':
           ('sk_aurora','Online','Conectado',2,None),('sk_horizon','BLOCK ACC · troca de servidor solicitada','Conectado',3,None),
           ('sk_lunar','Aguardando heartbeat','Carregando',4,None),('sk_nova','Sem sinal','Sem sinal',65,None),
           ('sk_orion','Recuperando conexão','Erro 773',2,773)],1)]
-STATE={'accounts':ROWS,'waiting':0,'busy':False,'version':'0.13.3','multi':'Múltiplas instâncias observadas',
+STATE={'accounts':ROWS,'waiting':0,'busy':False,'version':'0.13.4','multi':'Múltiplas instâncias observadas',
        'rejoin':5,'startupStatus':'2/4 · WebLauncher — aguardando 10 s','repo':''}
 
 

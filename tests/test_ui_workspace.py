@@ -12,6 +12,7 @@ with tempfile.TemporaryDirectory() as directory:
     os.environ['LOCALAPPDATA']=directory
     import tkinter as tk
     from desktop import Desktop
+    from ui_controls import RoundedButton
     import theme
     import ui_preferences
     root=tk.Tk();root.withdraw()
@@ -57,7 +58,7 @@ with tempfile.TemporaryDirectory() as directory:
             assert field.cget('show')=='•'
             root.clipboard_clear();root.clipboard_append('fixture-session-A-'*3+'\n'+'fixture-session-B-'*3)
             field.event_generate('<<Paste>>');root.update()
-            button=next(w for w in widgets if isinstance(w,tk.Button) and w.cget('text')=='Validar e importar')
+            button=next(w for w in widgets if isinstance(w,(tk.Button,RoundedButton)) and w.cget('text')=='Validar e importar')
             with patch.object(ui,'run') as request:
                 button.invoke()
                 assert len(request.call_args.args[1]['cookies'].splitlines())==2

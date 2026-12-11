@@ -51,6 +51,7 @@ with tempfile.TemporaryDirectory() as folder:
     if os.name=='nt':
         import tkinter as tk
         from desktop import Desktop
+        from ui_controls import RoundedButton
         real_manual,real_password,real_cookies=Desktop.manual_dialog,Desktop.password_dialog,Desktop.import_dialog
         window=tk.Tk()
         window.withdraw()
@@ -84,7 +85,7 @@ with tempfile.TemporaryDirectory() as folder:
                 assert len(text_fields)==1 and not any(isinstance(widget,tk.Entry) for widget in widgets)
                 pasted=text_fields[0]
                 pasted.insert('1.0','first_one:fixture:colon\nsecond_two:fixture-two')
-                start=next(widget for widget in widgets if isinstance(widget,tk.Button) and widget.cget('text')=='Entrar e adicionar contas')
+                start=next(widget for widget in widgets if isinstance(widget,(tk.Button,RoundedButton)) and widget.cget('text')=='Entrar e adicionar contas')
                 with patch.object(login,'import_batch',new=AsyncMock(return_value=None)) as imported:
                     start.invoke()
                     deadline=time.monotonic()+3

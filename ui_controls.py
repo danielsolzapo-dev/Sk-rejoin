@@ -1,9 +1,10 @@
-"""Small rounded canvas controls used by the settings surface."""
+"""Botões de canvas com cantos moderadamente arredondados para o app."""
 import tkinter as tk
+from tkinter import font as tkfont
 
 
 class RoundedButton(tk.Canvas):
-    def __init__(self, parent, text, command, palette, scale=1.0, primary=False, nav=False):
+    def __init__(self, parent, text, command, palette, scale=1.0, primary=False, nav=False, width=None):
         self.text = text
         self.command = command
         self.palette = dict(palette)
@@ -12,7 +13,9 @@ class RoundedButton(tk.Canvas):
         self.active = False
         self.enabled = True
         self.scale = max(.75, float(scale))
-        super().__init__(parent, height=round(34*self.scale), width=round(126*self.scale),
+        text_font = tkfont.Font(root=parent, family='Segoe UI', size=9)
+        width = int(width) if width is not None else max(round(68*self.scale), text_font.measure(str(text)) + round(28*self.scale))
+        super().__init__(parent, height=round(34*self.scale), width=width,
                          bg=parent.cget('bg'), highlightthickness=0, borderwidth=0, takefocus=True,
                          cursor='hand2')
         self._rounded_button = True
@@ -31,8 +34,17 @@ class RoundedButton(tk.Canvas):
             kwargs.update(cnf)
         text = kwargs.pop('text', None)
         state = kwargs.pop('state', None)
+        command = kwargs.pop('command', None)
+        width = kwargs.pop('width', None)
         if text is not None:
             self.text = text
+            if 'width' not in kwargs:
+                font = tkfont.Font(root=self, family='Segoe UI', size=9)
+                self.configure(width=max(round(68*self.scale), font.measure(str(text))+round(28*self.scale)))
+        if command is not None:
+            self.command = command
+        if width is not None:
+            kwargs['width'] = width
         if state is not None:
             self.enabled = str(state) != 'disabled'
             self.configure(cursor='hand2' if self.enabled else 'arrow')
@@ -47,7 +59,14 @@ class RoundedButton(tk.Canvas):
             return self.text
         if key == 'state':
             return 'normal' if self.enabled else 'disabled'
+        if key == 'command':
+            return self.command
         return super().cget(key)
+
+    def invoke(self):
+        if self.enabled and self.command:
+            return self.command()
+        return None
 
     def set_palette(self, palette, active=None):
         self.palette = dict(palette)
@@ -73,7 +92,7 @@ class RoundedButton(tk.Canvas):
         fill, foreground = self._colors()
         if not self.enabled:
             foreground = self.palette['muted']
-        elif getattr(self, '_hovering', False) and not self.active:
+        elif getattr(self, '_hovering', False) and not self.active and not self.primary:
             fill = self.palette['hover']
         self.delete('all')
         inset = max(1, round(self.scale))

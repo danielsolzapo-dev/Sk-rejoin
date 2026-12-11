@@ -76,7 +76,8 @@ class Desktop(WorkspaceUI):
         self.sidebar_nav = {}
         for title, glyph, action in [('Contas', '⌂', lambda: self.navigate('Contas')), ('Diagnóstico', '▥', lambda: self.navigate_action('Diagnóstico', self.diagnostic)), ('Atualizações', '◴', lambda: self.navigate_action('Atualizações', self.updates)), ('Configurações', '⚙', lambda: self.navigate_action('Configurações', self.show_config)), ('Sobre', 'ⓘ', lambda: self.navigate_action('Sobre', self.show_about))]:
             nav_text = glyph if self.condensed_navigation else f'{glyph}  {title}'
-            nav = tk.Button(self.sidebar, text=nav_text, command=action, anchor='center' if self.condensed_navigation else 'w', padx=4 if self.condensed_navigation else 7, pady=6, relief='flat', bd=0, cursor='hand2', font=('Segoe UI', 11 if self.condensed_navigation else 9))
+            nav = self.rounded_button(self.sidebar, nav_text, action, nav=True,
+                                      width=round(48*scale) if self.condensed_navigation else None)
             nav._sk_nav_title = title
             nav.pack(fill='x', pady=2)
             self.sidebar_nav[title] = nav
@@ -501,12 +502,12 @@ class Desktop(WorkspaceUI):
         return tk.Label(parent, text=text, bg=parent.cget('bg'), fg=color, anchor='w', justify='left', wraplength=wrap, font=('Segoe UI', min(size, 14), 'bold' if bold else 'normal'))
 
     def button(self, parent, text, action, primary=False):
-        button = tk.Button(parent, text=text, command=action, bg='#47698f' if primary else '#414141', fg=TEXT, activebackground='#739fce' if primary else '#505050', activeforeground=TEXT, relief='raised', bd=1, highlightthickness=0, padx=8, pady=3, font=('Segoe UI', 9), cursor='hand2')
-        button._sk_primary = primary and text == tr('ui_535bc78c9148')
+        is_primary = (primary and text == tr('ui_535bc78c9148')) or text == tr('ui_b96eb457a37b')
+        button = self.rounded_button(parent, text, action, primary=is_primary)
+        button._sk_primary = is_primary
         button._sk_role = 'primary' if button._sk_primary else 'discreet' if text in (tr('ui_6dd94e23a8f9'), tr('ui_871f24c4cdaf')) else 'secondary'
         if hasattr(self, 'palette'):
-            theme.style_button(button, self.palette)
-            self.install_tooltip(button, lambda b=button: getattr(b, '_sk_reason', '') if str(b.cget('state')) == 'disabled' else '')
+            self.install_tooltip(button, lambda b=button: getattr(b, '_sk_reason', '') or b.cget('text') if str(b.cget('state')) == 'disabled' else '')
         return button
 
     def entry(self, parent):

@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.13.4 — botões arredondados em toda a interface
+
+- Aplica cantos moderadamente arredondados às ações, navegação e controles do cabeçalho para aproximar a interface da referência visual.
+- Mantém a proporção compacta e ajusta a largura dos botões ao texto.
+
 ## 0.13.3 — configurações reorganizadas
 
 - Refaz a janela de configurações com navegação lateral, busca no cabeçalho e seções sem abas nativas.

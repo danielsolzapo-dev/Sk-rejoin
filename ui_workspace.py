@@ -65,7 +65,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.banner = tk.Frame(self.main_area)
         self.banner_text = tk.Label(self.banner, anchor='w', justify='left')
         self.banner_text.pack(side='left', fill='x', expand=True, padx=8, pady=4)
-        self.banner_action = tk.Button(self.banner, text=tr('ui_95d2c5ee416c'), command=self.undo_remove)
+        self.banner_action = self.rounded_button(self.banner, tr('ui_95d2c5ee416c'), self.undo_remove)
         self.banner_action.pack(side='right', padx=4)
         self.empty = tk.Frame(self.table)
         tk.Label(self.empty, text='＋', font=(theme.FONT, 22)).pack()
@@ -181,7 +181,10 @@ class WorkspaceUI(RefinedUI, MuMuUI):
             self.sidebar_promo.config(bg=self.palette['elevated'], fg=self.palette['text'])
             for title, button in self.sidebar_nav.items():
                 active = title == getattr(self, 'current_page', 'Contas')
-                button.config(bg=self.palette['primary'] if active else self.palette['surface'], fg='#ffffff' if active else self.palette['muted'], activebackground=self.palette['hover'], activeforeground=self.palette['text'])
+                if getattr(button, '_rounded_button', False):
+                    button.set_palette(self.palette, active=active)
+                else:
+                    button.config(bg=self.palette['primary'] if active else self.palette['surface'], fg='#ffffff' if active else self.palette['muted'], activebackground=self.palette['hover'], activeforeground=self.palette['text'])
             for card in getattr(self, 'metric_cards', []):
                 card.config(bg=self.palette['surface'], highlightbackground=self.palette['border'])
                 for child in card.winfo_children(): child.config(bg=self.palette['surface'])
@@ -208,14 +211,17 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.style_refinement()
         self.refresh_appearance_cards()
 
-    def settings_button(self, parent, text, action, primary=False, nav=False):
+    def rounded_button(self, parent, text, action, primary=False, nav=False, width=None):
         buttons = getattr(self, 'settings_buttons', None)
         if buttons is None:
             self.settings_buttons = buttons = []
         button = RoundedButton(parent, text, action, self.palette,
-                               getattr(self, 'ui_scale', 1.0), primary=primary, nav=nav)
+                               getattr(self, 'ui_scale', 1.0), primary=primary, nav=nav, width=width)
         buttons.append(button)
         return button
+
+    def settings_button(self, parent, text, action, primary=False, nav=False, width=None):
+        return self.rounded_button(parent, text, action, primary=primary, nav=nav, width=width)
 
     def persist_columns(self):
         self.ui_prefs['columns'] = list(self.table['displaycolumns'])
@@ -315,8 +321,11 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.current_page = page
         for title, button in getattr(self, 'sidebar_nav', {}).items():
             active = title == page
-            button.config(bg=self.palette['primary'] if active else self.palette['surface'],
-                          fg='#ffffff' if active else self.palette['muted'])
+            if getattr(button, '_rounded_button', False):
+                button.set_palette(self.palette, active=active)
+            else:
+                button.config(bg=self.palette['primary'] if active else self.palette['surface'],
+                              fg='#ffffff' if active else self.palette['muted'])
 
     def navigate_action(self, page, action):
         self.navigate(page)

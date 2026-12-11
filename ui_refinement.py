@@ -90,9 +90,9 @@ class RefinedUI:
         self.version_chip.pack(side='left')
         self.header_tools = tk.Frame(self.header)
         self.header_tools.pack(side='right')
-        self.header_theme = tk.Button(self.header_tools, text='☾', command=self.toggle_theme_mode, relief='flat', bd=0, padx=5, pady=2, cursor='hand2', font=(theme.FONT, 11))
+        self.header_theme = self.rounded_button(self.header_tools, '☾', self.toggle_theme_mode)
         self.header_theme.pack(side='right', padx=(3, 0))
-        self.header_config = tk.Button(self.header_tools, text='⚙', command=self.show_config, relief='flat', bd=0, padx=5, pady=2, cursor='hand2', font=(theme.FONT, 11))
+        self.header_config = self.rounded_button(self.header_tools, '⚙', self.show_config)
         self.header_config.pack(side='right')
         self.root.configure(menu='')
         # Utility/config actions live in their menus. Frequent actions remain here.
@@ -175,7 +175,10 @@ class RefinedUI:
         self.version_chip.config(bg=p['selection'], fg=p['accent'])
         self.header_tools.config(bg=p['bg'])
         for button in (self.header_theme, self.header_config, self.header_more):
-            button.config(bg=p['bg'], fg=p['muted'], activebackground=p['hover'], activeforeground=p['text'], highlightthickness=0)
+            if getattr(button, '_rounded_button', False):
+                button.set_palette(p)
+            else:
+                button.config(bg=p['bg'], fg=p['muted'], activebackground=p['hover'], activeforeground=p['text'], highlightthickness=0)
         self.compact_panel.config(bg=p['surface'], bd=0, highlightthickness=1, highlightbackground=p['border'])
         for container in (self.progress_panel, self.recent_panel,self.frequent_actions): container.config(bg=p['alternate'])
         for label in (self.progress_title, self.recent_title, self.recent_empty): label.config(bg=p['alternate'], fg=p['muted'])
