@@ -191,7 +191,7 @@ class Desktop(WorkspaceUI):
         self.table.bind('<Double-1>', lambda event: self.connection_details())
         self.table.bind('<Button-3>', self.account_context)
         self.table.bind('<Control-c>', lambda event: self.copy_account('username'))
-        compact_panel = tk.Frame(content, bg=PANEL, width=round(320 * scale), padx=14, pady=12, highlightthickness=1, highlightbackground=LINE)
+        compact_panel = tk.Frame(content, bg=PANEL, width=round(320 * scale), padx=14, pady=6, highlightthickness=1, highlightbackground=LINE)
         compact_panel.grid(row=0, column=1, sticky='nsew')
         self.compact_panel = compact_panel
         compact_panel.grid_propagate(False)
