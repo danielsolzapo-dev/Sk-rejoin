@@ -82,7 +82,7 @@ for scale in (1.0,1.5):
             # Drain asynchronous preferences before choosing the render theme.
             end=time.monotonic()+.2
             while time.monotonic()<end:root.update();time.sleep(.01)
-            ui.theme_choice.set(mode);ui.apply_theme(mode);ui.ui_scale=scale;theme.apply(root,ui.palette,scale,compact_layout=ui.compact_layout)
+            ui.theme_choice.set(mode);ui.apply_theme(mode);ui.ui_scale=scale;theme.apply(root,ui.palette,scale,compact_layout=getattr(ui, "compact_layout", False))
             if hasattr(ui,'style_refinement'):ui.style_refinement()
         prefix=f'{args.label}-{mode}-{round(scale*100)}'
         ui.ui_prefs['destinations']=[2753915549,4442272183,7449423635,123456789,987654321]
