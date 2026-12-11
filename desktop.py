@@ -321,30 +321,56 @@ class Desktop(WorkspaceUI):
         options = ttk.Notebook(content, style='Settings.TNotebook')
         self.config_sections = options
 
+        self.config_page_scroll = []
+
         def scroll_page(title):
             shell = tk.Frame(options, bg=BG)
             options.add(shell, text=title)
             canvas = tk.Canvas(shell, bg=BG, highlightthickness=0)
             scrollbar = ttk.Scrollbar(shell, orient='vertical', command=canvas.yview)
-            scrollbar.pack(side='right', fill='y')
             canvas.pack(side='left', fill='both', expand=True)
-            canvas.configure(yscrollcommand=scrollbar.set)
             body = tk.Frame(canvas, bg=BG)
             item = canvas.create_window((0, 0), window=body, anchor='nw')
-            body.bind('<Configure>', lambda event: canvas.configure(scrollregion=canvas.bbox('all')))
-            canvas.bind('<Configure>', lambda event: canvas.itemconfigure(item, width=event.width))
-            canvas.bind('<MouseWheel>', lambda event: canvas.yview_scroll(-int(event.delta / 120), 'units'))
-            body.bind('<MouseWheel>', lambda event: canvas.yview_scroll(-int(event.delta / 120), 'units'))
+
+            def update_scroll_region(_event=None):
+                bounds = canvas.bbox(item)
+                if not bounds:
+                    return
+                viewport = max(1, canvas.winfo_height())
+                content_height = bounds[3] - bounds[1]
+                has_overflow = content_height > viewport + 1
+                if has_overflow:
+                    if not scrollbar.winfo_manager():
+                        scrollbar.pack(side='right', fill='y')
+                    canvas.configure(scrollregion=bounds, yscrollcommand=scrollbar.set)
+                else:
+                    canvas.yview_moveto(0)
+                    canvas.configure(scrollregion=(bounds[0], bounds[1], bounds[2], max(bounds[3], bounds[1] + viewport)), yscrollcommand='')
+                    if scrollbar.winfo_manager():
+                        scrollbar.pack_forget()
+
+            def resize_body(event):
+                canvas.itemconfigure(item, width=max(1, event.width))
+                canvas.after_idle(update_scroll_region)
+
+            def scroll_page_wheel(event):
+                if canvas.yview() != (0.0, 1.0):
+                    canvas.yview_scroll(-int(event.delta / 120), 'units')
+                return 'break'
+
+            body.bind('<Configure>', update_scroll_region)
+            canvas.bind('<Configure>', resize_body)
+            canvas.bind('<MouseWheel>', scroll_page_wheel)
+            body.bind('<MouseWheel>', scroll_page_wheel)
+            self.config_page_scroll.append((shell, canvas, scrollbar))
             return body
         general = scroll_page(tr('ui_b6748d4ef8da'))
         boot = scroll_page(tr('ui_227221a807e9'))
-        reconnection = scroll_page(tr('ui_6291b22cc048'))
+        roblox = scroll_page('Roblox')
         performance = scroll_page(tr('ui_fe22d91274fc'))
-        block_page = scroll_page(tr('ui_ead8eeb4740e'))
-        launchers = scroll_page('WebLauncher')
         appearance = scroll_page(tr('ui_8ecb9f1828bd'))
         advanced = scroll_page(tr('ui_e0e8ba9a498d'))
-        self.build_ui_sections(general, reconnection, appearance, advanced)
+        self.build_ui_sections(general, general, appearance, advanced)
         title_row = tk.Frame(content, bg=self.palette['bg'])
         title_row.pack(fill='x', pady=(0, 8))
         heading = tk.Frame(title_row, bg=self.palette['bg'])
@@ -365,10 +391,8 @@ class Desktop(WorkspaceUI):
         section_specs = [
             ('⌂', tr('ui_b6748d4ef8da'), general),
             ('↗', tr('ui_227221a807e9'), boot),
-            ('↻', tr('ui_6291b22cc048'), reconnection),
+            ('♧', 'Roblox', roblox),
             ('ϟ', tr('ui_fe22d91274fc'), performance),
-            ('!', tr('ui_ead8eeb4740e'), block_page),
-            ('▣', 'WebLauncher', launchers),
             ('◐', tr('ui_8ecb9f1828bd'), appearance),
             ('⋯', tr('ui_e0e8ba9a498d'), advanced),
         ]
@@ -378,7 +402,7 @@ class Desktop(WorkspaceUI):
                                            lambda i=index: self.select_config_section(i), nav=True)
             button.pack(fill='x', pady=3)
             self.config_nav_buttons.append(button)
-        options.bind('<<NotebookTabChanged>>', lambda _event: self.refresh_config_nav(), add='+')
+        options.bind('<<NotebookTabChanged>>', lambda _event: (self.refresh_config_nav(), self.reset_config_scroll()), add='+')
         self.build_startup(boot, settings)
         panel = tk.Frame(performance, bg=PANEL, padx=20, pady=16)
         panel.pack(fill='x', padx=18, pady=12)
@@ -400,19 +424,19 @@ class Desktop(WorkspaceUI):
         self.settings_button(line, tr('ui_e65c9e38cd7f'), lambda: self.optimize('restore')).pack(side='left')
         self.opt_status = self.label(panel, tr('ui_506d9453649e'), wrap=650)
         self.opt_status.pack(anchor='w')
-        block = tk.Frame(block_page, bg=PANEL, padx=20, pady=16)
+        block = tk.Frame(roblox, bg=PANEL, padx=20, pady=16)
         block.pack(fill='x', padx=18, pady=(0, 12))
         self.label(block, tr('ui_ead8eeb4740e'), size=15, bold=True).pack(anchor='w')
         self.block_acc = tk.BooleanVar(value=settings.get('blockACC') is True)
         tk.Checkbutton(block, text=tr('ui_4ecd11d82066'), variable=self.block_acc, command=self.save_block_acc, bg=PANEL, fg=TEXT, selectcolor=BG, activebackground=PANEL, activeforeground=TEXT).pack(anchor='w', pady=8)
         self.label(block, tr('ui_d24e94249bee'), color=MUTED, wrap=650).pack(anchor='w')
-        box = tk.Frame(launchers, bg=PANEL, padx=20, pady=18)
+        box = tk.Frame(roblox, bg=PANEL, padx=20, pady=18)
         box.pack(fill='x', padx=22, pady=15)
         self.label(box, tr('ui_1b933a4ac4ce'), size=16, bold=True).pack(anchor='w')
         self.config_multi = self.label(box, tr('ui_2c2c1c5e3323'), color=MINT, wrap=850)
         self.config_multi.pack(anchor='w', pady=8)
         self.label(box, tr('ui_2b470c6caaf2'), color=MUTED, wrap=850).pack(anchor='w')
-        tools = tk.Frame(launchers, bg=PANEL, padx=20, pady=18)
+        tools = tk.Frame(roblox, bg=PANEL, padx=20, pady=18)
         tools.pack(fill='x', padx=22, pady=(0, 15))
         self.label(tools, tr('ui_91f29ee1f7cd'), size=16, bold=True).pack(anchor='w')
         self.label(tools, tr('ui_8610e376d94b'), color=MUTED, wrap=850).pack(anchor='w', pady=8)
@@ -425,12 +449,25 @@ class Desktop(WorkspaceUI):
             self.settings_button(actions, title, lambda a=action: self.bootstrap_action(a), action == 'open').pack(side='left', padx=(0, 8))
         self.settings_button(actions, tr('ui_ab71f8e40f0e'), self.choose_bootstrapper).pack(side='left')
         self.label(tools, tr('ui_96a9579f63aa'), color=MUTED, wrap=850).pack(anchor='w', pady=(10, 0))
-        for name, page in [(tr('ui_b6748d4ef8da'), general), (tr('ui_227221a807e9'), boot), (tr('ui_6291b22cc048'), reconnection), (tr('ui_fe22d91274fc'), performance), (tr('ui_8ecb9f1828bd'), appearance)]:
+        for name, page in [(tr('ui_b6748d4ef8da'), general), (tr('ui_227221a807e9'), boot), (tr('ui_fe22d91274fc'), performance), (tr('ui_8ecb9f1828bd'), appearance)]:
             self.settings_button(page, tr('ui_fb9e88ee4bdb'), lambda n=name: self.reset_section(n)).pack(anchor='w', padx=16, pady=12)
 
     def select_config_section(self, index):
         self.config_sections.select(index)
         self.refresh_config_nav()
+        self.reset_config_scroll()
+
+    def reset_config_scroll(self):
+        if not hasattr(self, 'config_page_scroll') or not hasattr(self, 'config_sections'):
+            return
+        try:
+            current = self.root.nametowidget(self.config_sections.select())
+        except (KeyError, tk.TclError):
+            return
+        for page, canvas, _scrollbar in self.config_page_scroll:
+            if page == current:
+                canvas.yview_moveto(0)
+                return
 
     def refresh_config_nav(self):
         if not hasattr(self, 'config_nav_buttons') or not hasattr(self, 'config_sections'):
@@ -641,6 +678,7 @@ class Desktop(WorkspaceUI):
     def show_config(self):
         self.settings_window.deiconify()
         self.settings_window.lift()
+        self.root.after_idle(self.reset_config_scroll)
 
     def show_search(self):
         if not self.filters_frame.winfo_manager():

@@ -86,9 +86,24 @@ with tempfile.TemporaryDirectory() as folder:
             ui.show_search()
             window.update_idletasks()
             assert ui.search_field.winfo_viewable()
-            for tab in range(8):
-                ui.config_sections.select(tab)
+            assert len(ui.config_sections.tabs()) == 6
+            assert ui.config_sections.tab(2, 'text') == 'Roblox'
+            assert not any(ui.config_sections.tab(i, 'text') == 'Reconexão' for i in range(len(ui.config_sections.tabs())))
+            for tab in range(len(ui.config_sections.tabs())):
+                ui.select_config_section(tab)
                 window.update_idletasks()
+                page, canvas, scrollbar = ui.config_page_scroll[tab]
+                assert canvas.yview()[0] == 0.0, 'Each settings page should open at the top'
+                if canvas.yview() == (0.0, 1.0):
+                    assert not scrollbar.winfo_manager(), 'Pages that fit should hide their scrollbar'
+                    canvas.event_generate('<MouseWheel>', delta=-120)
+                    window.update_idletasks()
+                    assert canvas.yview() == (0.0, 1.0), 'A page without overflow must not scroll'
+                elif canvas.yview()[1] < 1.0:
+                    canvas.yview_moveto(1.0)
+                    ui.select_config_section(tab)
+                    window.update_idletasks()
+                    assert canvas.yview()[0] == 0.0, 'Changing settings page should reset its scroll position'
             ui.toggle_compact()
             ui.toggle_compact()
             window.update_idletasks()
