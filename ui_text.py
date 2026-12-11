@@ -8,7 +8,7 @@ CATALOG.update({
 'ref_no_signal':'Sem sinal', 'ref_connected':'Conectado', 'ref_selected_one':'selecionada',
 'ref_selected_many':'selecionadas', 'ref_error_one':'erro', 'ref_error_many':'erros',
 'ref_summary':'Contas: {total} · Ativas: {active} · Fila: {queue} · {selected} {selection} · {errors} {error}',
-'ref_brand':'v0.13.6', 'ref_version':'v{version}', 'ref_nick':'Nick',
+'ref_brand':'v0.13.7', 'ref_version':'v{version}', 'ref_nick':'Nick',
 'ref_stage':'ETAPA OBSERVADA', 'ref_recent':'DESTINOS RECENTES', 'ref_no_recent':'Nenhum destino usado',
 'ref_stage_heartbeat':'◌ Aguardando heartbeat', 'ref_stage_protocol':'◌ Protocolo / launcher',
 'ref_stage_ticket':'◌ Ticket', 'ref_stage_session':'◌ Sessão', 'ref_stage_unknown':'○ Etapa não informada',

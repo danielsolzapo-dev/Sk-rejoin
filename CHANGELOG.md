@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.13.7 — métricas compactas
+
+- Reduz a altura dos cartões de Contas, Ativas e Erros, colocando título e valor na mesma linha.
+- Mantém os três cartões alinhados em uma única fileira também em janelas estreitas.
+- Move o resumo de seleção para a barra inferior para liberar largura para as métricas.
+
 ## 0.13.6 — Configurações compactas
 
 - Esconde a barra de rolagem em páginas que cabem na janela e impede rolagem sem conteúdo excedente.
