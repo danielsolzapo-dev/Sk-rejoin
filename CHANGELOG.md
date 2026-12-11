@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.13.6 — Configurações compactas
+
+- Esconde a barra de rolagem em páginas que cabem na janela e impede rolagem sem conteúdo excedente.
+- Reabre Configurações e cada seção no topo, evitando páginas que pareciam vazias por manter posição antiga.
+- Reúne BLOCK ACC e WebLauncher em Roblox e move os controles de reconexão para Geral.
+
 ## 0.13.5 — proteção do cofre e cadência do heartbeat
 
 - Não trata falhas de leitura do cofre como se não houvesse contas; preserva arquivos danificados, recupera uma cópia válida e cria backup atômico antes de salvar.
