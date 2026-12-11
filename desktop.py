@@ -140,16 +140,18 @@ class Desktop(WorkspaceUI):
             self.button(toolbar, title, action).pack(side='left', padx=(0, 5))
         self.button(toolbar, tr('ui_871f24c4cdaf'), self.show_config).pack(side='right')
         metrics = tk.Frame(sessions, bg=BG)
-        metrics.pack(side='top', fill='x', pady=(0, 5 if self.compact_layout else 10))
+        metrics.pack(side='top', fill='x', pady=(0, 3 if self.compact_layout else 6))
+        for column in range(3):
+            metrics.columnconfigure(column, weight=1, uniform='metric')
         self.metrics = []
         self.metric_cards = []
-        for title, color in (('Contas', '#548CFF'), ('Ativas', '#35D69A'), ('Erros', '#F16B78')):
-            card = tk.Frame(metrics, bg=PANEL, padx=8 if self.compact_layout else 14, pady=4 if self.compact_layout else 9, highlightthickness=1, highlightbackground=LINE)
-            card.pack(side='left', fill='both', expand=True, padx=(0, 8))
+        for column, (title, color) in enumerate((('Contas', '#548CFF'), ('Ativas', '#35D69A'), ('Erros', '#F16B78'))):
+            card = tk.Frame(metrics, bg=PANEL, padx=9 if self.compact_layout else 13, pady=3 if self.compact_layout else 6, highlightthickness=1, highlightbackground=LINE)
+            card.grid(row=0, column=column, sticky='ew', padx=(0, 8))
             title_label = self.label(card, title, size=8 if self.compact_layout else 10, color=MUTED)
-            value = self.label(card, '—', size=14 if self.compact_layout else 19, color=color, bold=True)
-            title_label.pack(anchor='w')
-            value.pack(anchor='w')
+            value = self.label(card, '—', size=13 if self.compact_layout else 17, color=color, bold=True)
+            title_label.pack(side='left', anchor='center')
+            value.pack(side='right', anchor='center')
             self.metrics.append(value)
             self.metric_cards.append(card)
         content = tk.Frame(sessions, bg=BG)

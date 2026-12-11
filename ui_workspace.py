@@ -79,8 +79,6 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.table.bind('<Leave>', lambda event: self.hide_tooltip())
         self.tip = None
         self.tip_after = None
-        self.footer_selection = self.label(self.metrics[0].master, tr('ui_2e5298fd2ee8'), size=8, color=self.palette['muted'])
-        self.footer_selection.pack(side='right')
         self.place.bind('<Down>', self.destination_history)
         for button in (self.open_button, self.reconnect_button):
             self.install_tooltip(button, lambda b=button: getattr(b, '_sk_reason', '') or b.cget('text'))
@@ -94,6 +92,8 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.button(self.statusbar, tr('ui_040835e837a6'), self.diagnostic).pack(side='left', padx=2)
         self.update_chip = self.button(self.statusbar, tr('ui_cfeb11c07f77'), self.updates)
         self.update_chip.pack(side='right')
+        self.footer_selection = self.label(self.statusbar, tr('ui_2e5298fd2ee8'), size=8, color=self.palette['muted'])
+        self.footer_selection.pack(side='right', padx=(0, 8))
         self.last_check = '—'
         self.icons = {}
         self.table.configure(show=tr('ui_018d185002bd'))
@@ -191,7 +191,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
             for index, color_key in enumerate(('secondary','success','error')):
                 if index < len(getattr(self, 'metrics', [])):
                     self.metrics[index].config(fg=self.palette[color_key])
-            self.metrics[0].master.pack(side='top', fill='x', pady=(0, 5 if getattr(self, 'compact_layout', False) else 10))
+            self.metrics[0].master.master.pack_configure(side='top', fill='x', pady=(0, 3 if getattr(self, 'compact_layout', False) else 6))
             if not self.filters_frame.winfo_manager():
                 if getattr(self, 'compact_layout', False):
                     self.filters_frame.pack(fill='x', pady=(0, 3), before=self.table.master)
