@@ -32,7 +32,7 @@ def test_signed_manifest_and_invalid_signature():
         signature_path = root / "rejoin-manifest.sig"
         manifest = json.dumps({
             "app": "RejoinDesk",
-            "version": "0.14.1",
+            "version": "0.99.0",
             "size": 1234,
             "sha256": "a" * 64,
         }, separators=(",", ":")).encode("utf-8")
@@ -46,7 +46,7 @@ def test_signed_manifest_and_invalid_signature():
             responses = [BytesIO(manifest), BytesIO(signature_path.read_bytes())]
             with patch.object(update, "urlopen", side_effect=responses):
                 info, newer = update.manifest("danielsolzapo-dev/Sk-rejoin")
-            assert newer and info["version"] == "0.14.1"
+            assert newer and info["version"] == "0.99.0"
 
             with patch.object(update, "urlopen", side_effect=[BytesIO(manifest), BytesIO(b"invalid")]):
                 try:
