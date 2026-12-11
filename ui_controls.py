@@ -64,6 +64,12 @@ class RoundedButton(tk.Canvas):
             return self.command
         return super().cget(key)
 
+    def __getitem__(self, key):
+        return self.cget(key)
+
+    def __setitem__(self, key, value):
+        self.config(**{key: value})
+
     def invoke(self):
         if self.enabled and self.command:
             return self.command()
