@@ -560,6 +560,7 @@ class Desktop(WorkspaceUI):
 
     def dialog(self, title):
         window = tk.Toplevel(self.root, bg=PANEL)
+        window.bind('<Destroy>', lambda event: self._temporary_dialog_closed() if event.widget is window else None, add='+')
         window.title(title)
         scale = getattr(self, 'ui_scale', 1.0)
         available_x, available_y, available_width, available_height = theme.work_area(self.root)
@@ -689,6 +690,11 @@ class Desktop(WorkspaceUI):
         self.settings_window.deiconify()
         self.settings_window.lift()
         self.root.after_idle(self.reset_config_scroll)
+
+    def _temporary_dialog_closed(self):
+        callback = getattr(self, 'on_temporary_dialog_closed', None)
+        if callback:
+            callback()
 
     def show_search(self):
         if not self.filters_frame.winfo_manager():

@@ -556,6 +556,9 @@ class WorkspaceUI(RefinedUI, MuMuUI):
             return
         self.ui_config_dirty = False
         self.settings_window.withdraw()
+        callback = getattr(self, 'on_temporary_dialog_closed', None)
+        if callback:
+            callback()
 
     def mark_config_clean(self):
         self.ui_config_dirty = False

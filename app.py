@@ -1079,12 +1079,30 @@ def main():
             desktop.ui_prefs["interface"] = mode
             desktop.persist_ui()
 
+        def return_to_new_after_dialog():
+            if not getattr(desktop, "return_to_new_ui", False):
+                return
+            desktop.return_to_new_ui = False
+            root.after(250, show_new)
+
+        desktop.on_temporary_dialog_closed = return_to_new_after_dialog
+
         def ui_action(name):
             if name == "quit":
                 return APP_EXIT()
-            show_classic()
-            {"add-manual": desktop.manual_dialog, "add-credentials": desktop.password_dialog,
-             "settings": desktop.show_config, "updates": desktop.updates}[name]()
+            action = {"add-manual": desktop.manual_dialog, "add-credentials": desktop.password_dialog,
+                      "settings": desktop.show_config, "updates": desktop.updates}[name]
+            desktop.return_to_new_ui = web_ui.wanted(desktop.ui_prefs)
+
+            def open_action(attempt=0):
+                if web_ui.window_open() and attempt < 30:
+                    web_ui.close_window()
+                    root.after(100, lambda: open_action(attempt + 1))
+                    return
+                show_classic()
+                action()
+
+            open_action()
 
         def queued(function):
             return lambda value: desktop.events.put((lambda result, error: function(value), None, None))
