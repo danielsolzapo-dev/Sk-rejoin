@@ -81,54 +81,65 @@ pre{white-space:pre-wrap;color:var(--mut);font-size:12px;max-height:200px;overfl
 <div class="acts"><button class="btn pri" id="imp">Importar sessões</button></div>
 <div class="acts"><button class="btn" id="aMan">Login pelo navegador</button><button class="btn" id="aPass">Usuário:senha</button></div>
 <p class="step">Login pelo navegador e Usuário:senha abrem a janela clássica para concluir.</p><pre id="impOut"></pre><div class="acts"><button class="btn" data-close>Fechar</button></div></dialog>
-<dialog id="dPerf"><h3>Perfil / reconexão automática</h3><label for="rd">Segundos sem sinal (10 a 3600)</label><input class="f" id="rd" type="number" value="20"><label for="rm">Tentativas (1 a 20)</label><input class="f" id="rm" type="number" value="3">
-<div class="acts"><button class="btn pri" id="rOn">Ativar</button><button class="btn" id="rOff">Desativar</button><button class="btn" data-close>Fechar</button></div></dialog>
+<dialog id="dPerf"><h3>Perfil da conta</h3><p class="step" id="profileTargets">O perfil será aplicado às contas selecionadas.</p>
+<label for="pfPlace">Place ID</label><input class="f" id="pfPlace" inputmode="numeric">
+<label for="pfDelay">Segundos sem sinal (10 a 3600)</label><input class="f" id="pfDelay" type="number" min="10" max="3600" value="20">
+<label for="pfAttempts">Tentativas (1 a 20)</label><input class="f" id="pfAttempts" type="number" min="1" max="20" value="3">
+<label for="pfWidth">Largura da janela (160 a 1920)</label><input class="f" id="pfWidth" type="number" min="160" max="1920" value="320">
+<label for="pfHeight">Altura da janela (120 a 1080)</label><input class="f" id="pfHeight" type="number" min="120" max="1080" value="240">
+<label for="pfFps">Limite de FPS (1 a 240)</label><input class="f" id="pfFps" type="number" min="1" max="240" value="10">
+<label><input id="pfRejoin" type="checkbox"> Ativar reconexão automática para as selecionadas</label>
+<div class="acts"><button class="btn pri" id="pfSave">Salvar perfil</button><button class="btn" data-close>Cancelar</button></div></dialog>
 <dialog id="dDet"><h3>Detalhes</h3><pre id="detOut"></pre><div class="acts"><button class="btn" data-close>Fechar</button></div></dialog>
 <div class="ctx" id="ctx"><button data-a="copy">Copiar nick</button><button data-a="rm">Remover</button></div><div class="toast" id="toast" role="status"></div>
 
 <script>
-const KEY="__KEY__",$=s=>document.querySelector(s);let S={accounts:[],busy:false,waiting:0},sel=new Set(),ctxId=null,cur="contas";
+const KEY="__KEY__",REPO="danielsolzapo-dev/Sk-rejoin",$=s=>document.querySelector(s);let S={accounts:[],busy:false,waiting:0},sel=new Set(),ctxId=null,cur="contas",stateOffline=false;
 async function api(path,data){const r=await fetch(path,{method:"POST",headers:{"X-Rejoin-Key":KEY,"Content-Type":"application/json"},body:JSON.stringify(data||{})});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||"Operação indisponível.");return j}
 function toast(t,bad){const e=$("#toast");e.textContent=t;e.classList.toggle("bad",!!bad);e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2600)}
 async function run(path,data,ok){try{const r=await api(path,data);if(ok)toast(ok);refresh();return r}catch(e){toast(e.message,true)}}
-const kind=a=>(a.errorCode||/^Erro/.test(a.connection||""))?"err":a.status==="Online"?"ok":"wait";
+const kind=a=>(a.errorCode||/^Erro/.test(a.connection||""))?"err":a.connection==="Conectado"||a.status==="Online"?"ok":"wait";
 const lab={wait:"Aguardando",ok:"Ativa",err:"Erro"};const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function render(){const q=$("#q").value.trim().toLowerCase(),A=S.accounts||[];
  const L=A.filter(a=>(a.username||"").toLowerCase().includes(q));
+ sel=new Set([...sel].filter(id=>L.some(a=>a.userId===id)));
  $("#rows").innerHTML=L.length?L.map(a=>{const k=kind(a);return`<div class="row ${sel.has(a.userId)?"sel":""}" data-id="${a.userId}"><div class="av">👤</div><div class="t"><b>${esc(a.username)}</b><p>${esc(a.connection)} • ${esc(a.status)}${a.age!=null?" • sinal "+a.age+"s":""}</p></div><div class="badge ${k}"><i></i><span>${lab[k]}</span></div><button class="ib" data-k="${a.userId}" aria-label="Mais ações">⋮</button></div>`}).join(""):`<div class="empty">${A.length?"Nenhuma conta encontrada.":"Nenhuma conta ainda. Use Adicionar Conta."}</div>`;
  const ok=A.filter(a=>kind(a)=="ok").length,er=A.filter(a=>kind(a)=="err").length;
  for(const[i,v]of[["All",A.length],["Ok",ok],["Err",er]]){$("#n"+i).textContent=v;$("#f"+i).textContent=v}
  $("#ver").textContent="v"+(S.version||"");$("#busy").textContent=S.busy?`Fila: ${S.waiting} em espera`:"";$("#cancel").hidden=!S.busy;
+ $("#join").disabled=!sel.size||S.busy;$("#recon").disabled=!sel.size||S.busy;$("#perfil").disabled=!sel.size||S.busy;
  const one=A.find(a=>sel.has(a.userId));$("#who").textContent=sel.size==1&&one?`${one.username} / ID ${one.userId}`:sel.size?`${sel.size} contas selecionadas`:"Nenhuma conta selecionada";
- $("#step").textContent="Etapa: "+(S.startupStatus||(S.busy?"Abrindo contas...":sel.size?"Pronto para entrar":"Selecionando uma conta..."));
+ $("#step").textContent="Etapa: "+(sel.size==1&&one?one.status:S.startupStatus||(S.busy?"Abrindo contas...":sel.size?"Pronto para entrar":"Selecionando uma conta..."));
+ $("#hbp").textContent=one?(kind(one)=="err"?"Erro":kind(one)=="ok"?"Conectado":"Aguardando"):"Monitoramento";
  const m=S.machine;if(m&&typeof m==="object"){const t=m.summary||m.status||m.os;if(t)$("#mach").textContent=t}}
-async function refresh(){try{S=await api("/state");render()}catch(e){}}
-function place(){const v=$("#pid").value.trim();if(!/^\d{1,15}$/.test(v)||+v<=0)throw new Error("Informe um Place ID válido.");try{localStorage.setItem("place",v)}catch(e){}return +v}
-function ids(){const a=sel.size?[...sel]:(S.accounts||[]).map(a=>a.userId);if(!a.length)throw new Error("Nenhuma conta cadastrada.");return a}
-function act(path,msg){try{run(path,{ids:ids(),place:place()},msg)}catch(e){toast(e.message,true)}}
+async function refresh(){try{S=await api("/state");stateOffline=false;render()}catch(e){if(!stateOffline){toast("Conexão com o SK Rejoin perdida.",true);stateOffline=true}}}
+function place(){const v=$("#pid").value.trim();if(!/^\d{1,16}$/.test(v)||!Number.isSafeInteger(Number(v))||Number(v)<=0)throw new Error("Informe um Place ID válido.");try{localStorage.setItem("place",v)}catch(e){}return Number(v)}
+function ids(){const a=[...sel];if(!a.length)throw new Error("Selecione ao menos uma conta.");return a}
+function act(path,msg){try{const selected=ids(),raw=$("#pid").value.trim(),first=(S.accounts||[]).find(a=>a.userId===selected[0]),saved=first?.profile?.place;if(!raw&&Number.isSafeInteger(saved)&&saved>0)$("#pid").value=String(saved);run(path,{ids:selected,place:place(),use_profiles:true},msg)}catch(e){toast(e.message,true)}}
 $("#rows").onclick=e=>{const k=e.target.closest("[data-k]");if(k){e.stopPropagation();ctxId=+k.dataset.k;const r=k.getBoundingClientRect(),c=$("#ctx");c.style.display="block";c.style.top=r.bottom+4+"px";c.style.left=Math.max(8,r.right-160)+"px";return}
- const r=e.target.closest(".row");if(!r)return;const i=+r.dataset.id;sel.has(i)?sel.delete(i):sel.add(i);render()};
+ const r=e.target.closest(".row");if(!r)return;const i=+r.dataset.id;sel.has(i)?sel.delete(i):sel.add(i);if(sel.size===1){const account=(S.accounts||[]).find(a=>a.userId===i),destination=account?.profile?.place||account?.place;if(destination)$("#pid").value=String(destination)}render()};
 document.onclick=e=>{if(!e.target.closest("#ctx,[data-k]"))$("#ctx").style.display="none";const c=e.target.closest("[data-close]");if(c)c.closest("dialog").close();const p=e.target.closest("[data-p]");if(p)go(p.dataset.p)};
 $("#ctx").onclick=async e=>{const a=e.target.dataset.a,acc=(S.accounts||[]).find(x=>x.userId==ctxId);$("#ctx").style.display="none";
  if(a=="copy"&&acc){try{await navigator.clipboard.writeText(acc.username);toast("Nick copiado")}catch(x){toast("Não foi possível copiar",true)}}
  if(a=="rm"&&acc&&confirm("Remover "+acc.username+"?")){sel.delete(ctxId);run("/remove",{ids:[ctxId]},"Conta removida")}};
-$("#q").oninput=render;$("#all").onclick=()=>{const A=S.accounts||[];sel=sel.size==A.length?new Set():new Set(A.map(a=>a.userId));render()};
+$("#q").oninput=render;$("#all").onclick=()=>{const visible=[...$("#rows").querySelectorAll(".row")].map(r=>+r.dataset.id),allSelected=visible.length&&visible.every(id=>sel.has(id));if(allSelected)visible.forEach(id=>sel.delete(id));else visible.forEach(id=>sel.add(id));render()};
 $("#join").onclick=()=>act("/launch","Abrindo contas...");$("#recon").onclick=()=>act("/reconnect","Reconectando...");
 $("#cancel").onclick=()=>run("/cancel",{},"Fila cancelada");
 $("#add").onclick=()=>$("#dAdd").showModal();
 $("#imp").onclick=async()=>{try{const r=await api("/import",{cookies:$("#ck").value});$("#impOut").textContent=r.results.join("\n");$("#ck").value="";refresh()}catch(e){toast(e.message,true)}};
 $("#aMan").onclick=()=>{$("#dAdd").close();run("/ui-action",{action:"add-manual"},"Janela clássica aberta para o login")};
 $("#aPass").onclick=()=>{$("#dAdd").close();run("/ui-action",{action:"add-credentials"},"Janela clássica aberta para o login")};
-$("#perfil").onclick=()=>{if(!sel.size)return toast("Selecione uma conta.",true);$("#dPerf").showModal()};
-function rejoin(off){try{const d={ids:[...sel],place:place(),rejoin_delay:+$("#rd").value,max_attempts:+$("#rm").value};if(off)d.disable=true;run("/rejoin",d,off?"Reconexão desativada":"Reconexão ativada");$("#dPerf").close()}catch(e){toast(e.message,true)}}
-$("#rOn").onclick=()=>rejoin(false);$("#rOff").onclick=()=>rejoin(true);
+function openProfile(){if(!sel.size)return toast("Selecione uma conta.",true);const targets=(S.accounts||[]).filter(a=>sel.has(a.userId)),p=targets[0]?.profile||{};$("#profileTargets").textContent=targets.length===1?`Perfil de ${targets[0].username}`:`O perfil será aplicado às ${targets.length} contas selecionadas.`;$("#pfPlace").value=p.place||$("#pid").value||targets[0]?.place||"";$("#pfDelay").value=p.delay||20;$("#pfAttempts").value=p.max_attempts||3;$("#pfWidth").value=p.width||320;$("#pfHeight").value=p.height||240;$("#pfFps").value=p.fps||10;$("#pfRejoin").checked=targets.length>0&&targets.every(a=>a.rejoin);$("#dPerf").showModal()}
+function readNumber(id,min,max,label){const raw=$(id).value.trim(),n=Number(raw);if(!/^\d+$/.test(raw)||!Number.isSafeInteger(n)||n<min||n>max)throw new Error(`${label}: valor entre ${min} e ${max}.`);return n}
+$("#perfil").onclick=openProfile;
+$("#pfSave").onclick=async()=>{try{const payload={ids:ids(),place:readNumber("#pfPlace",1,Number.MAX_SAFE_INTEGER,"Place ID"),delay:readNumber("#pfDelay",10,3600,"Espera"),max_attempts:readNumber("#pfAttempts",1,20,"Tentativas"),width:readNumber("#pfWidth",160,1920,"Largura"),height:readNumber("#pfHeight",120,1080,"Altura"),fps:readNumber("#pfFps",1,240,"FPS"),rejoin:$("#pfRejoin").checked};await api("/profile",payload);$("#pid").value=String(payload.place);try{localStorage.setItem("place",String(payload.place))}catch(e){}$("#dPerf").close();toast("Perfil salvo para as contas selecionadas.");refresh()}catch(e){toast(e.message,true)}};
 $("#hbb").onclick=async()=>{try{const r=await api("/script");await navigator.clipboard.writeText(r.script);toast("Script de heartbeat copiado")}catch(e){toast(e.message,true)}};
 $("#det").onclick=async()=>{const a=(S.accounts||[]).filter(x=>sel.has(x.userId)),t=a.length?a:S.accounts||[];$("#detOut").textContent=t.map(x=>`${x.username} (ID ${x.userId})\n  ${x.connection} · ${x.status}${x.place?" · Place "+x.place:""}${x.rejoin?` · reconexão ${x.attempts}/${x.maxAttempts}`:""}`).join("\n")||"Sem contas.";$("#dDet").showModal()};
 $("#theme").onclick=()=>{const r=document.documentElement,l=r.dataset.theme=="light";r.dataset.theme=l?"dark":"light";$("#theme").textContent=l?"☾":"☀"};
 $("#gear").onclick=()=>go("cfg");
 async function go(p){cur=p;document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.p==p));const h=p=="contas";$("#main").hidden=!h;$("#page").hidden=h;if(h)return;const g=$("#page");
  if(p=="diag"){g.innerHTML="<h2>Diagnóstico</h2><p>Verificando...</p>";try{const r=await api("/diagnostic");g.innerHTML="<h2>Diagnóstico</h2><ul>"+(r.checks||[]).map(c=>"<li>"+esc(typeof c=="string"?c:Object.values(c).join(" · "))+"</li>").join("")+"</ul>"}catch(e){g.innerHTML="<h2>Diagnóstico</h2><p>"+esc(e.message)+"</p>"}}
- if(p=="upd"){g.innerHTML="<h2>Atualizações</h2><p>Consultando versões publicadas...</p>";try{const r=await api("/check",{repo:S.repo||""});g.innerHTML=`<h2>Atualizações</h2><p>Instalada: v${esc(S.version)} · Publicada: v${esc(r.available)}</p>`+(r.newer?(r.installable?'<button class="btn pri" id="inst">Instalar atualização</button>':"<p>Atualização disponível. Baixe o EXE publicado.</p>"):"<p>Você está na versão mais recente.</p>");const b=$("#inst");if(b)b.onclick=()=>{if(confirm("Instalar e reiniciar?"))run("/install",{repo:S.repo||""},"Instalando...")}}catch(e){g.innerHTML="<h2>Atualizações</h2><p>"+esc(e.message)+"</p>"}}
+ if(p=="upd"){g.innerHTML="<h2>Atualizações</h2><p>Consultando versões publicadas...</p>";try{const repo=S.repo||REPO,r=await api("/check",{repo});g.innerHTML=`<h2>Atualizações</h2><p>Instalada: v${esc(S.version)} · Publicada: v${esc(r.available)}</p>`+(r.newer?(r.installable?'<button class="btn pri" id="inst">Instalar atualização</button>':"<p>Atualização disponível. Baixe o EXE publicado.</p>"):"<p>Você está na versão mais recente.</p>");const b=$("#inst");if(b)b.onclick=()=>{if(confirm("Instalar e reiniciar?"))run("/install",{repo},"Instalando...")}}catch(e){g.innerHTML="<h2>Atualizações</h2><p>"+esc(e.message)+"</p>"}}
  if(p=="cfg"){g.innerHTML='<h2>Configurações</h2><p>Interface atual: nova. A interface clássica continua disponível e usa as mesmas contas e dados.</p><button class="btn" id="cls">Voltar à interface clássica</button><button class="btn" id="full">Abrir configurações completas</button><button class="btn" id="quit">Sair do SK Rejoin</button>';
   $("#cls").onclick=()=>{if(confirm("Fechar esta janela e abrir a interface clássica?"))run("/ui-mode",{mode:"classic"})};$("#full").onclick=()=>run("/ui-action",{action:"settings"},"Configurações abertas na janela clássica");$("#quit").onclick=()=>{if(confirm("Encerrar o SK Rejoin?"))run("/ui-action",{action:"quit"})}}
  if(p=="sobre")g.innerHTML=`<h2>Sobre</h2><p>SK Rejoin v${esc(S.version)}. Organiza suas contas Roblox e acompanha as sessões por heartbeat. Contas, perfis e cofre são os mesmos da interface clássica.</p>`}
