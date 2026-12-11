@@ -113,7 +113,7 @@ class RefinedUI:
         self.compact_panel.rowconfigure(5, weight=0)
         self.destination_error.grid(row=5, column=0, sticky='ew')
         self.progress_panel = tk.Frame(self.compact_panel)
-        self.progress_panel.grid(row=6, column=0, sticky='ew', pady=(4, 2))
+        self.progress_panel.grid(row=6, column=0, sticky='ew', pady=(1, 0))
         self.progress_title = tk.Label(self.progress_panel, text=tr('ref_stage'), font=(theme.FONT, 8), anchor='w')
         # Inline caption keeps the stage readable without spending a second row.
         self.progress_text = tk.Label(self.progress_panel, font=(theme.FONT, 8), anchor='w', justify='left', wraplength=round(220*self.ui_scale))
@@ -122,7 +122,7 @@ class RefinedUI:
         self.current_account.config(wraplength=round(220*self.ui_scale))
         self.current_account.grid_configure(pady=(3,2))
         self.recent_panel = tk.Frame(self.compact_panel)
-        self.recent_panel.grid(row=9, column=0, sticky='nsew', pady=(4, 0))
+        self.recent_panel.grid(row=9, column=0, sticky='nsew', pady=(1, 0))
         self.compact_panel.rowconfigure(9, weight=1)
         self.recent_title = tk.Label(self.recent_panel, text='Recentes', font=(theme.FONT, 8), anchor='w')
         self.recent_title.grid(row=0, column=0, sticky='w', padx=(0, 4))
