@@ -6,6 +6,8 @@ Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões p
 
 A nova interface usa a mesma API local, as mesmas contas e o mesmo cofre da interface clássica; só a camada visual muda. Ela abre em uma janela do Edge ou Chrome já instalado. Para alternar, use Configurações → Aparência → Usar a nova interface, ou, na interface nova, Configurações → Voltar à interface clássica. Sem Edge ou Chrome, o app mantém a interface clássica.
 
+Na janela compacta (0.14.8), métricas, lista de contas e detalhes ficam lado a lado com espaçamentos e controles menores; em janelas muito estreitas, a tela permite rolagem para manter todas as ações acessíveis.
+
 ## SK Rejoin 2.0 — interface clássica
 
 Escolha entre Classic, Dark Premium e Midnight Aurora em Configurações → Aparência. A escolha é aplicada sem reiniciar o app e salva nas preferências visuais. O painel inclui navegação lateral, cartões de estado e detalhes da conta selecionada.

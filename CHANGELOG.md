@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.14.8 — interface compacta com conteúdo visível
+
+- Reorganiza a interface nova em duas colunas na janela compacta para manter métricas, contas e detalhes visíveis ao mesmo tempo.
+- Reduz alturas, espaçamentos, controles e rodapé sem remover informações ou ações.
+- Em telas muito estreitas, mantém rolagem vertical para preservar os controles sem sobreposição.
+
 ## 0.14.7 — reparo, diagnóstico e atividade
 
 - Usa o emblema SK enviado no ícone do executável, da janela principal, da interface nova e da bandeja.
