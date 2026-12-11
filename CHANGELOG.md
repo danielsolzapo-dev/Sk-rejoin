@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.13.5 — proteção do cofre e cadência do heartbeat
+
+- Não trata falhas de leitura do cofre como se não houvesse contas; preserva arquivos danificados, recupera uma cópia válida e cria backup atômico antes de salvar.
+- Limita o heartbeat ao intervalo configurado de cinco segundos em operação normal, mantendo a atualização local do estado a cada segundo e o backoff em falhas.
+- Mantém a blacklist vinculada ao jobId que falhou e limpa o identificador após aceitar um novo destino.
+- Mantém as ações de conta indisponíveis quando nenhuma conta está selecionada e mostra aviso após recuperar o cofre.
+
 ## 0.13.4 — botões arredondados em toda a interface
 
 - Aplica cantos moderadamente arredondados às ações, navegação e controles do cabeçalho para aproximar a interface da referência visual.

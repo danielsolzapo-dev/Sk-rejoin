@@ -27,6 +27,12 @@ with tempfile.TemporaryDirectory() as directory:
                    'profile':{'place':2753915549,'fps':10}} for i in range(1,101)]
             state={'accounts':rows,'waiting':0,'busy':False,'version':'fixture','multi':'fixture','rejoin':100,'startupStatus':''}
             ui.refresh_done(state,None)
+            for button in (ui.open_button,ui.reconnect_button,ui.profile_button,ui.heartbeat_button):
+                assert button['state']=='disabled'
+            ui.table.selection_set('1');ui.account_selected();root.update()
+            for button in (ui.open_button,ui.reconnect_button,ui.profile_button,ui.heartbeat_button):
+                assert button['state']=='normal'
+            ui.table.selection_remove('1');ui.account_selected();root.update()
             # No identical row data should be rewritten.
             with patch.object(ui.table,'item',wraps=ui.table.item) as item:
                 ui.refresh_done(state,None)

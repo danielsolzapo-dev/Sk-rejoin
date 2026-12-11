@@ -309,6 +309,12 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         for button in (self.open_button, self.reconnect_button):
             button.config(state='disabled' if reason else 'normal')
             button._sk_reason = reason
+        has_selection = bool(self.ids())
+        for button in (getattr(self, 'profile_button', None), getattr(self, 'heartbeat_button', None)):
+            if button is not None and button.winfo_exists():
+                disabled = not has_selection or self.pending
+                button.config(state='disabled' if disabled else 'normal')
+                button._sk_reason = tr('ui_d01b59f8c055') if not has_selection else tr('ui_44b13386cdc7') if self.pending else ''
         return valid
 
     def show_banner(self, text, action=None, label=tr('ui_bf763df73110')):
