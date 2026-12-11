@@ -51,12 +51,15 @@ def load_config():
     enabled = value.get('enabled') is True
     guild_id = str(value.get('guild_id', ''))
     user_id = str(value.get('user_id', ''))
+    channel_id = str(value.get('channel_id', ''))
+    panel_message_id = str(value.get('panel_message_id', ''))
     token = _decode_secret(value.get('token_cipher', ''))
     webhook_url = _validate_webhook(_decode_secret(value.get('webhook_cipher', '')))
     if enabled and (not token or not re.fullmatch(r'\d{5,25}', guild_id)
                     or not re.fullmatch(r'\d{5,25}', user_id)):
         raise ValueError('A configuração salva do Discord está incompleta. Revise servidor, usuário e token.')
     return {'enabled': enabled, 'guild_id': guild_id, 'user_id': user_id,
+            'channel_id': channel_id, 'panel_message_id': panel_message_id,
             'token': token, 'webhook_url': webhook_url}
 
 
@@ -90,14 +93,20 @@ def save_config(data):
     enabled = data.get('enabled') is True
     guild_id = str(data.get('guild_id', '')).strip()
     user_id = str(data.get('user_id', '')).strip()
+    channel_id = str(data.get('channel_id', '')).strip()
     if enabled:
         if not token or not re.fullmatch(r'\d{5,25}', guild_id) or not re.fullmatch(r'\d{5,25}', user_id):
             raise ValueError('Para ativar, informe o token do bot, o ID do servidor e seu ID de usuário Discord.')
+    if channel_id and not re.fullmatch(r'\d{5,25}', channel_id):
+        raise ValueError('Informe um ID de canal Discord válido ou deixe o campo vazio.')
     webhook = _validate_webhook(webhook)
+    same_panel_channel = channel_id == str(previous.get('channel_id', ''))
     value = {
         'enabled': enabled,
         'guild_id': guild_id,
         'user_id': user_id,
+        'channel_id': channel_id,
+        'panel_message_id': str(previous.get('panel_message_id', '')) if same_panel_channel else '',
         'token_cipher': _encode_secret(token),
         'webhook_cipher': _encode_secret(webhook),
     }
@@ -237,6 +246,7 @@ class DiscordController:
         guild = discord.Object(id=int(config['guild_id']))
         client = discord.Client(intents=discord.Intents(guilds=True))
         tree = app_commands.CommandTree(client)
+        panel_lock = asyncio.Lock()
         with self._lock:
             self._client = client
 
@@ -244,6 +254,25 @@ class DiscordController:
             if interaction.guild_id != int(config['guild_id']) or interaction.user.id != int(config['user_id']):
                 if not interaction.response.is_done():
                     await interaction.response.send_message('Você não está autorizado a controlar este SK Rejoin.', ephemeral=True)
+                return False
+            return True
+
+        async def panel_allowed(interaction, persistent=False):
+            if not await allowed(interaction):
+                return False
+            channel_id = config.get('channel_id')
+            if persistent:
+                message_id = str(config.get('panel_message_id', ''))
+                if not channel_id or not message_id.isdigit() or str(interaction.channel_id) != channel_id \
+                        or str(getattr(interaction.message, 'id', '')) != message_id:
+                    if not interaction.response.is_done():
+                        await interaction.response.send_message(
+                            'Este painel não está mais ativo. Use `/painel` no canal configurado.', ephemeral=True)
+                    return False
+            if channel_id and interaction.channel_id != int(channel_id):
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        'Use o painel no canal Discord configurado.', ephemeral=True)
                 return False
             return True
 
@@ -317,6 +346,200 @@ class DiscordController:
             except Exception:
                 await interaction.followup.send('O SK Rejoin não conseguiu executar essa ação.', ephemeral=True)
 
+        async def request_account(interaction, username):
+            if not await panel_allowed(interaction):
+                return
+            username = username.strip()
+            if not USERNAME.fullmatch(username):
+                await interaction.response.send_message('Nome de usuário Roblox inválido.', ephemeral=True)
+                return
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            try:
+                value = await state()
+                if any(isinstance(row, dict) and row.get('username', '').casefold() == username.casefold()
+                       for row in value.get('accounts', [])):
+                    await interaction.followup.send('Essa conta já está cadastrada neste PC.', ephemeral=True)
+                    return
+                if not controller.request_add_account(username):
+                    await interaction.followup.send(
+                        'Já existe uma solicitação aguardando confirmação no PC.', ephemeral=True)
+                    return
+                await interaction.followup.send(
+                    f'Solicitação de **{discord.utils.escape_markdown(username)}** enviada. '
+                    'Confirme no SK Rejoin deste PC; login e senha ficam somente no app.', ephemeral=True)
+                await asyncio.to_thread(controller._notify, config,
+                                        f'Pedido para adicionar {username}; aguardando confirmação local no PC.')
+            except Exception:
+                await interaction.followup.send('Não foi possível enviar a solicitação ao SK Rejoin.', ephemeral=True)
+
+        class AddAccountModal(discord.ui.Modal, title='Adicionar conta ao SK Rejoin'):
+            username = discord.ui.TextInput(label='Nome de usuário Roblox', min_length=3, max_length=20,
+                                            placeholder='Nome exato da conta')
+
+            async def on_submit(self, interaction):
+                await request_account(interaction, self.username.value)
+
+        class AccountPicker(discord.ui.View):
+            def __init__(self, rows):
+                super().__init__(timeout=180)
+                self.selected_username = None
+                options = []
+                for row in rows[:25]:
+                    if not isinstance(row, dict):
+                        continue
+                    username = str(row.get('username', ''))
+                    if USERNAME.fullmatch(username):
+                        options.append(discord.SelectOption(
+                            label=username[:100], value=username,
+                            description=str(row.get('connection', row.get('status', 'Conta salva')))[:100]))
+                if options:
+                    self.account_select.options = options
+                else:
+                    self.remove_item(self.account_select)
+                    self.start_button.disabled = True
+                    self.reconnect_button.disabled = True
+
+            @discord.ui.select(placeholder='Escolha uma conta deste PC', min_values=1, max_values=1,
+                options=[discord.SelectOption(label='Carregando contas', value='__loading__')])
+            async def account_select(self, interaction, select):
+                if not await panel_allowed(interaction):
+                    return
+                self.selected_username = select.values[0]
+                await interaction.response.edit_message(
+                    content=f'Conta selecionada: **{discord.utils.escape_markdown(self.selected_username)}**. '
+                            'Escolha uma ação.', view=self)
+
+            @discord.ui.button(label='Iniciar', style=discord.ButtonStyle.success, row=1)
+            async def start_button(self, interaction, _button):
+                if not await panel_allowed(interaction):
+                    return
+                if not self.selected_username:
+                    await interaction.response.send_message('Escolha uma conta primeiro.', ephemeral=True)
+                    return
+                await run_start(interaction, self.selected_username)
+
+            @discord.ui.button(label='Reconectar', style=discord.ButtonStyle.primary, row=1)
+            async def reconnect_button(self, interaction, _button):
+                if not await panel_allowed(interaction):
+                    return
+                if not self.selected_username:
+                    await interaction.response.send_message('Escolha uma conta primeiro.', ephemeral=True)
+                    return
+                await run_start(interaction, self.selected_username, reconnect=True)
+
+        async def open_account_picker(interaction):
+            if not await panel_allowed(interaction):
+                return
+            try:
+                value = await state()
+                rows = value.get('accounts', [])
+                if not isinstance(rows, list):
+                    rows = []
+                if not rows:
+                    await interaction.response.send_message('Nenhuma conta está cadastrada neste PC.', ephemeral=True)
+                    return
+                view = AccountPicker(rows)
+                content = ('Selecione uma conta para iniciar ou reconectar.' if view.account_select in view.children
+                           else 'Não encontrei contas com nomes válidos neste PC.')
+                await interaction.response.send_message(content, view=view, ephemeral=True)
+            except Exception:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message('Não foi possível carregar as contas deste PC.', ephemeral=True)
+
+        class ControlPanel(discord.ui.View):
+            def __init__(self, persistent=False):
+                super().__init__(timeout=None if persistent else 180)
+                self.persistent = persistent
+
+            @discord.ui.button(label='Status', style=discord.ButtonStyle.primary,
+                               custom_id='skrejoin:panel:status:v1', row=0)
+            async def status_button(self, interaction, _button):
+                if await panel_allowed(interaction, self.persistent):
+                    await send_status(interaction)
+
+            @discord.ui.button(label='Contas', style=discord.ButtonStyle.secondary,
+                               custom_id='skrejoin:panel:accounts:v1', row=0)
+            async def accounts_button(self, interaction, _button):
+                if await panel_allowed(interaction, self.persistent):
+                    await send_accounts(interaction)
+
+            @discord.ui.button(label='Iniciar sequência', style=discord.ButtonStyle.success,
+                               custom_id='skrejoin:panel:start:v1', row=1)
+            async def sequence_button(self, interaction, _button):
+                if await panel_allowed(interaction, self.persistent):
+                    await run_start(interaction)
+
+            @discord.ui.button(label='Escolher conta', style=discord.ButtonStyle.primary,
+                               custom_id='skrejoin:panel:select:v1', row=1)
+            async def choose_button(self, interaction, _button):
+                if await panel_allowed(interaction, self.persistent):
+                    await open_account_picker(interaction)
+
+            @discord.ui.button(label='Adicionar conta', style=discord.ButtonStyle.secondary,
+                               custom_id='skrejoin:panel:add:v1', row=1)
+            async def add_button(self, interaction, _button):
+                if await panel_allowed(interaction, self.persistent):
+                    await interaction.response.send_modal(AddAccountModal())
+
+            @discord.ui.button(label='Cancelar fila', style=discord.ButtonStyle.danger,
+                               custom_id='skrejoin:panel:cancel:v1', row=2)
+            async def cancel_button(self, interaction, _button):
+                if not await panel_allowed(interaction, self.persistent):
+                    return
+                await interaction.response.defer(ephemeral=True, thinking=True)
+                try:
+                    result = await asyncio.to_thread(controller._request, '/cancel', {'action': 'cancel'})
+                    await interaction.followup.send(result.get('message', 'Cancelamento solicitado.'), ephemeral=True)
+                except ValueError as error:
+                    await interaction.followup.send(str(error), ephemeral=True)
+                except Exception:
+                    await interaction.followup.send('Não foi possível cancelar a fila do SK Rejoin.', ephemeral=True)
+
+        async def ensure_persistent_panel():
+            channel_id = config.get('channel_id')
+            if not channel_id:
+                return True
+            async with panel_lock:
+                guild_obj = client.get_guild(int(config['guild_id']))
+                channel = guild_obj.get_channel(int(channel_id)) if guild_obj else None
+                if not isinstance(channel, discord.TextChannel):
+                    with controller._lock:
+                        controller._status = 'Discord conectado; canal do painel não encontrado.'
+                    return False
+                message = None
+                stored_id = str(config.get('panel_message_id', ''))
+                if stored_id.isdigit():
+                    try:
+                        message = await channel.fetch_message(int(stored_id))
+                        if (message.author.id != client.user.id or not any(
+                                getattr(component, 'custom_id', None) == 'skrejoin:panel:status:v1'
+                                for row in message.components for component in getattr(row, 'children', ()))):
+                            message = None
+                    except discord.NotFound:
+                        message = None
+                if message is None:
+                    async for previous in channel.history(limit=100):
+                        if previous.author.id == client.user.id and any(
+                                getattr(component, 'custom_id', None) == 'skrejoin:panel:status:v1'
+                                for row in previous.components for component in getattr(row, 'children', ())):
+                            message = previous
+                            break
+                content = ('**SK Rejoin · painel deste PC**\n'
+                           'As ações são privadas e executadas pelo app aberto ou minimizado na bandeja. '
+                           'A confirmação para adicionar conta e qualquer login acontecem neste computador.')
+                view = ControlPanel(persistent=True)
+                if message is None:
+                    message = await channel.send(content, view=view)
+                else:
+                    await message.edit(content=content, view=view)
+                config['panel_message_id'] = str(message.id)
+                stored = _read_config()
+                stored['panel_message_id'] = str(message.id)
+                accounts.write(CONFIG_PATH, stored)
+                return True
+
+        client.add_view(ControlPanel(persistent=True))
+
         @tree.command(name='status', description='Ver o estado do SK Rejoin neste PC.', guild=guild)
         async def status_command(interaction: discord.Interaction):
             await send_status(interaction)
@@ -371,23 +594,14 @@ class DiscordController:
             except Exception:
                 await interaction.followup.send('Não foi possível cancelar a fila do SK Rejoin.', ephemeral=True)
 
-        class StatusPanel(discord.ui.View):
-            def __init__(self):
-                super().__init__(timeout=180)
-
-            @discord.ui.button(label='Atualizar status', style=discord.ButtonStyle.primary)
-            async def status_button(self, interaction: discord.Interaction, _button: discord.ui.Button):
-                await send_status(interaction)
-
-            @discord.ui.button(label='Listar contas', style=discord.ButtonStyle.secondary)
-            async def accounts_button(self, interaction: discord.Interaction, _button: discord.ui.Button):
-                await send_accounts(interaction)
-
         @tree.command(name='painel', description='Abrir o painel privado do SK Rejoin.', guild=guild)
         async def panel_command(interaction: discord.Interaction):
-            if not await allowed(interaction):
+            if not await panel_allowed(interaction):
                 return
-            await interaction.response.send_message('**SK Rejoin · painel deste PC**\nUse os botões para consultar o estado; comandos `/iniciar`, `/reconectar`, `/adicionar` e `/cancelar` controlam as ações.', view=StatusPanel(), ephemeral=True)
+            await interaction.response.send_message(
+                '**SK Rejoin · painel deste PC**\nUse os botões para controlar a sequência, escolher uma conta, '
+                'adicionar uma conta ou consultar o estado. Login e senha ficam somente no app do PC.',
+                view=ControlPanel(), ephemeral=True)
 
         async def serve():
             with self._lock:
@@ -398,11 +612,13 @@ class DiscordController:
         async def on_ready():
             try:
                 await tree.sync(guild=guild)
+                panel_ready = await ensure_persistent_panel()
                 with controller._lock:
-                    controller._status = f'Conectado ao Discord · {client.user}'
+                    controller._status = (f'Conectado ao Discord · {client.user}' if panel_ready else
+                                          'Discord conectado; confira o ID e as permissões do canal do painel.')
             except Exception:
                 with controller._lock:
-                    controller._status = 'Conectado, mas não foi possível sincronizar os comandos deste servidor.'
+                    controller._status = 'Conectado; não foi possível sincronizar comandos ou atualizar o painel.'
 
         try:
             asyncio.run(serve())

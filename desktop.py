@@ -699,12 +699,12 @@ class Desktop(WorkspaceUI):
         children = parent.winfo_children()
         panel.pack(fill='x', padx=14, pady=10, before=children[0] if children else None)
         self.label(panel, 'Painel do Discord', size=14, bold=True).pack(anchor='w')
-        self.label(panel, 'Controle este PC por comandos privados. O app precisa estar aberto ou minimizado na bandeja.',
+        self.label(panel, 'Controle este PC pelo Discord. O app precisa estar aberto ou minimizado na bandeja. Informe um canal para publicar um painel com botões persistentes.',
                    color=MUTED, wrap=600).pack(anchor='w', pady=(3, 8))
         try:
             config = discord_control.load_config()
         except (ValueError, OSError):
-            config = {'enabled': False, 'guild_id': '', 'user_id': ''}
+            config = {'enabled': False, 'guild_id': '', 'user_id': '', 'channel_id': ''}
         self.discord_enabled = tk.BooleanVar(value=config.get('enabled', False))
         tk.Checkbutton(panel, text='Ativar bot do Discord', variable=self.discord_enabled,
                        bg=PANEL, fg=TEXT, selectcolor=BG, activebackground=PANEL,
@@ -713,6 +713,7 @@ class Desktop(WorkspaceUI):
             ('Token do bot (vazio mantém o salvo)', 'token', True),
             ('ID do servidor Discord', 'guild_id', False),
             ('Seu ID de usuário Discord autorizado', 'user_id', False),
+            ('ID do canal para publicar o painel (opcional)', 'channel_id', False),
             ('Webhook para avisos (vazio mantém o salvo)', 'webhook_url', True),
         )
         self.discord_fields = {}
@@ -725,6 +726,8 @@ class Desktop(WorkspaceUI):
                 field.insert(0, config.get('guild_id', ''))
             elif key == 'user_id':
                 field.insert(0, config.get('user_id', ''))
+            elif key == 'channel_id':
+                field.insert(0, config.get('channel_id', ''))
             field.pack(fill='x')
             self.discord_fields[key] = field
         self.discord_status_label = self.label(panel, 'Desconectado', color=MUTED, wrap=600)

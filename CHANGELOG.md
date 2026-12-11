@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.15.0 — painel Discord persistente
+
+- Publica um painel com botões persistentes no canal Discord configurado e o recupera após reiniciar o app.
+- Permite consultar status e contas, iniciar a sequência, escolher conta para iniciar/reconectar, cancelar a fila e pedir para adicionar conta.
+- A solicitação de conta continua exigindo confirmação local; login e senha permanecem no computador.
+- Mantém os comandos slash e o painel privado existentes; o canal para painel público é opcional.
+
 ## 0.14.10 — painel Discord
 
 - Adiciona painel Discord por bot com comandos restritos a um servidor e usuário configurados; ações remotas usam a API local existente.
