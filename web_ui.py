@@ -39,7 +39,7 @@ def find_browser(environ=None):
 
 def command(exe, port, profile):
     return [exe, f"--app=http://127.0.0.1:{int(port)}/ui?t={TOKEN}", f"--user-data-dir={profile}",
-            "--window-size=1200,760", "--no-first-run", "--no-default-browser-check"]
+            "--window-size=784,420", "--no-first-run", "--no-default-browser-check"]
 
 
 def window_open():
