@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.15.4 — painel nativo redesenhado e status Discord
+
+- Troca a navegação lateral pela barra horizontal e alinha métricas, contas e detalhes na mesma área compacta da janela nativa.
+- Coloca a conta selecionada e seu estado no topo do painel de detalhes, mantendo as ações existentes.
+- Publica um cartão Embed pelo webhook com visibilidade, contas ativas, fila, monitoramentos e inicialização.
+- Atualiza a mesma mensagem do webhook quando o estado muda; recria o cartão se a mensagem for apagada.
+- Permite publicar o cartão usando somente o webhook, sem exigir token do bot.
+
 ## 0.15.3 — seleção múltipla no Discord
 
 - O botão Contas abre um menu nativo do Discord com seleção de várias contas.

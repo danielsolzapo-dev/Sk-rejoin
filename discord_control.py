@@ -1,6 +1,8 @@
 """Discord slash-command bridge for the local SK Rejoin instance."""
 import asyncio
 import base64
+from datetime import datetime, timezone
+import hashlib
 import json
 import re
 import threading
@@ -53,6 +55,9 @@ def load_config():
     user_id = str(value.get('user_id', ''))
     channel_id = str(value.get('channel_id', ''))
     panel_message_id = str(value.get('panel_message_id', ''))
+    webhook_message_id = str(value.get('webhook_message_id', ''))
+    if webhook_message_id and not re.fullmatch(r'\d{5,25}', webhook_message_id):
+        raise ValueError('O ID da mensagem de status do Discord está inválido.')
     token = _decode_secret(value.get('token_cipher', ''))
     webhook_url = _validate_webhook(_decode_secret(value.get('webhook_cipher', '')))
     if enabled and (not token or not re.fullmatch(r'\d{5,25}', guild_id)
@@ -60,6 +65,7 @@ def load_config():
         raise ValueError('A configuração salva do Discord está incompleta. Revise servidor, usuário e token.')
     return {'enabled': enabled, 'guild_id': guild_id, 'user_id': user_id,
             'channel_id': channel_id, 'panel_message_id': panel_message_id,
+            'webhook_message_id': webhook_message_id,
             'token': token, 'webhook_url': webhook_url}
 
 
@@ -101,12 +107,14 @@ def save_config(data):
         raise ValueError('Informe um ID de canal Discord válido ou deixe o campo vazio.')
     webhook = _validate_webhook(webhook)
     same_panel_channel = channel_id == str(previous.get('channel_id', ''))
+    same_webhook = webhook == _decode_secret(previous.get('webhook_cipher', ''))
     value = {
         'enabled': enabled,
         'guild_id': guild_id,
         'user_id': user_id,
         'channel_id': channel_id,
         'panel_message_id': str(previous.get('panel_message_id', '')) if same_panel_channel else '',
+        'webhook_message_id': str(previous.get('webhook_message_id', '')) if same_webhook else '',
         'token_cipher': _encode_secret(token),
         'webhook_cipher': _encode_secret(webhook),
     }
@@ -127,10 +135,14 @@ class DiscordController:
         self._status = 'Desconectado'
         self._config = None
         self._account_request_pending = False
+        self._webhook_lock = threading.Lock()
+        self._webhook_signature = None
+        self._stop_event = threading.Event()
 
     def status(self):
         with self._lock:
-            return {'status': self._status, 'enabled': bool(self._config and self._config.get('enabled'))}
+            active = bool(self._config and (self._config.get('enabled') or self._config.get('webhook_url')))
+            return {'status': self._status, 'enabled': active}
 
     def request_add_account(self, username):
         with self._lock:
@@ -158,7 +170,7 @@ class DiscordController:
         with self._lock:
             self._config = config
             self._status = 'Desativado' if not config['enabled'] else 'Conectando ao Discord…'
-        if config['enabled']:
+        if config['enabled'] or config.get('webhook_url'):
             self._start(config)
 
     def configure(self, data):
@@ -167,11 +179,13 @@ class DiscordController:
         with self._lock:
             self._config = config
             self._status = 'Desativado' if not config['enabled'] else 'Conectando ao Discord…'
-        if config['enabled']:
+            self._webhook_signature = None
+        if config['enabled'] or config.get('webhook_url'):
             self._start(config)
         return self.status()
 
     def stop(self):
+        self._stop_event.set()
         with self._lock:
             loop, client, thread = self._loop, self._client, self._thread
         if loop and client and loop.is_running():
@@ -187,15 +201,36 @@ class DiscordController:
                 self._status = 'Desativado'
 
     def _start(self, config):
-        if not config.get('token'):
+        if not config.get('enabled') or not config.get('token'):
+            if config.get('webhook_url'):
+                self._stop_event = threading.Event()
+                thread = threading.Thread(target=self._run_webhook_only, args=(dict(config),),
+                                          name='SK-Rejoin-Webhook-Status', daemon=True)
+                with self._lock:
+                    self._thread = thread
+                    self._status = 'Publicando cartão de status no Discord…'
+                thread.start()
+                return
             with self._lock:
-                self._status = 'Token do bot não configurado.'
+                self._status = ('Token do bot não configurado.' if config.get('enabled')
+                                else 'Desativado')
             return
+        self._stop_event = threading.Event()
         thread = threading.Thread(target=self._run, args=(dict(config),), name='SK-Rejoin-Discord', daemon=True)
         with self._lock:
             self._thread = thread
             self._status = 'Conectando ao Discord…'
         thread.start()
+
+    def _run_webhook_only(self, config):
+        while not self._stop_event.is_set():
+            self.publish_status(config)
+            if self._stop_event.wait(15):
+                break
+        with self._lock:
+            if self._thread is threading.current_thread():
+                self._thread = None
+                self._status = 'Desativado'
 
     def _request(self, path, payload):
         request = Request(
@@ -233,6 +268,84 @@ class DiscordController:
         except (HTTPError, URLError, TimeoutError, OSError):
             pass
 
+    @staticmethod
+    def _status_payload(value):
+        rows = [row for row in value.get('accounts', []) if isinstance(row, dict)]
+        active = sum(row.get('age') is not None and row.get('age', 10**9) < 20 for row in rows)
+        errors = sum(bool(row.get('errorCode')) for row in rows)
+        visibility = str(value.get('appVisibility') or 'Estado indisponível')[:180]
+        startup = str(value.get('startupStatus') or 'Nenhuma sequência recente')[:180]
+        waiting = max(0, int(value.get('waiting') or 0))
+        monitoring = max(0, int(value.get('rejoin') or 0))
+        version = str(value.get('version') or '—')[:32]
+        color = 0xF16B78 if errors else 0x35D69A if active else 0x7657FF
+        embed = {
+            'title': f'SK Rejoin · v{version}',
+            'description': f"{'🟢' if active else '🟡'} **{visibility}**",
+            'color': color,
+            'thumbnail': {'url': f'https://raw.githubusercontent.com/danielsolzapo-dev/Sk-rejoin/v{version}/artwork/sk-rejoin.png'},
+            'fields': [
+                {'name': 'Contas', 'value': f"{len(rows)} salvas · {active} ativas", 'inline': True},
+                {'name': 'Fila', 'value': str(waiting), 'inline': True},
+                {'name': 'Monitoramentos', 'value': str(monitoring), 'inline': True},
+                {'name': 'Inicialização', 'value': startup, 'inline': False},
+            ],
+            'footer': {'text': 'SK Rejoin · status deste computador'},
+            'timestamp': datetime.now(timezone.utc).isoformat(),
+        }
+        if errors:
+            embed['fields'].insert(3, {'name': 'Erros ativos', 'value': str(errors), 'inline': True})
+        signature = json.dumps({key: value for key, value in embed.items() if key != 'timestamp'},
+                               ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+        return {'embeds': [embed], 'allowed_mentions': {'parse': []}}, hashlib.sha256(signature.encode()).hexdigest()
+
+    def _save_webhook_message_id(self, message_id, expected_webhook):
+        stored = _read_config()
+        if _decode_secret(stored.get('webhook_cipher', '')) != expected_webhook:
+            return False
+        stored['webhook_message_id'] = str(message_id)
+        accounts.write(CONFIG_PATH, stored)
+        return True
+
+    def publish_status(self, config):
+        """Create one webhook embed and edit that message only when status changes."""
+        webhook = config.get('webhook_url', '')
+        if not webhook:
+            return
+        try:
+            payload, signature = self._status_payload(self.state_provider())
+        except Exception:
+            return
+        with self._webhook_lock:
+            if signature == self._webhook_signature:
+                return
+            message_id = str(config.get('webhook_message_id', ''))
+            base = webhook.rstrip('/')
+            url = f'{base}/messages/{message_id}' if message_id.isdigit() else base + '?wait=true'
+            method = 'PATCH' if message_id.isdigit() else 'POST'
+            data = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+            request = Request(url, data=data, headers={'Content-Type': 'application/json'}, method=method)
+            try:
+                with build_opener(_NoRedirect()).open(request, timeout=8) as response:
+                    result = json.loads(response.read(65536).decode('utf-8')) if method == 'POST' else {}
+                if method == 'POST':
+                    created_id = str(result.get('id', '')) if isinstance(result, dict) else ''
+                    if not created_id.isdigit():
+                        return
+                    config['webhook_message_id'] = created_id
+                    self._save_webhook_message_id(created_id, webhook)
+                self._webhook_signature = signature
+            except HTTPError as error:
+                # If the stored card was deleted in Discord, recreate it on the next pass.
+                if method == 'PATCH' and error.code == 404:
+                    config['webhook_message_id'] = ''
+                    try:
+                        self._save_webhook_message_id('', webhook)
+                    except Exception:
+                        pass
+            except (URLError, TimeoutError, OSError, UnicodeError, ValueError):
+                pass
+
     def _run(self, config):
         try:
             import discord
@@ -247,6 +360,7 @@ class DiscordController:
         client = discord.Client(intents=discord.Intents(guilds=True))
         tree = app_commands.CommandTree(client)
         panel_lock = asyncio.Lock()
+        status_task = None
         with self._lock:
             self._client = client
 
@@ -614,13 +728,25 @@ class DiscordController:
         async def serve():
             with self._lock:
                 self._loop = asyncio.get_running_loop()
-            await client.start(config['token'])
+            try:
+                await client.start(config['token'])
+            finally:
+                if status_task:
+                    status_task.cancel()
+
+        async def webhook_status_loop():
+            while not client.is_closed():
+                await asyncio.to_thread(controller.publish_status, config)
+                await asyncio.sleep(15)
 
         @client.event
         async def on_ready():
+            nonlocal status_task
             try:
                 await tree.sync(guild=guild)
                 panel_ready = await ensure_persistent_panel()
+                if config.get('webhook_url') and (status_task is None or status_task.done()):
+                    status_task = asyncio.create_task(webhook_status_loop(), name='SK-Rejoin-Webhook-Status')
                 with controller._lock:
                     controller._status = (f'Conectado ao Discord · {client.user}' if panel_ready else
                                           'Discord conectado; confira o ID e as permissões do canal do painel.')

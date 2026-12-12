@@ -171,24 +171,22 @@ class WorkspaceUI(RefinedUI):
         theme.apply(self.root, self.palette, getattr(self, 'ui_scale', 1.0),
                     bool(self.ui_prefs.get('effectsEnabled', True)), self.ui_prefs.get('animationIntensity', 'suave'),
                     getattr(self, 'compact_layout', False))
-        if hasattr(self, 'sidebar'):
-            self.sidebar.grid()
-            self.sidebar.config(bg=self.palette['surface'])
-            self.sidebar_brand.config(bg=self.palette['surface'], fg=self.palette['text'])
-            self.sidebar_promo.config(bg=self.palette['elevated'], fg=self.palette['text'])
+        if hasattr(self, 'nav_bar'):
+            self.nav_bar.config(bg=self.palette['bg'])
             for title, button in self.sidebar_nav.items():
                 active = title == getattr(self, 'current_page', 'Contas')
                 if getattr(button, '_rounded_button', False):
                     button.set_palette(self.palette, active=active)
                 else:
                     button.config(bg=self.palette['primary'] if active else self.palette['surface'], fg='#ffffff' if active else self.palette['muted'], activebackground=self.palette['hover'], activeforeground=self.palette['text'])
+            self.metrics_frame.config(bg=self.palette['bg'])
             for card in getattr(self, 'metric_cards', []):
                 card.config(bg=self.palette['surface'], highlightbackground=self.palette['border'])
                 for child in card.winfo_children(): child.config(bg=self.palette['surface'])
             for index, color_key in enumerate(('secondary','success','error')):
                 if index < len(getattr(self, 'metrics', [])):
                     self.metrics[index].config(fg=self.palette[color_key])
-            self.metrics[0].master.master.pack_configure(side='top', fill='x', pady=(0, 3 if getattr(self, 'compact_layout', False) else 6))
+            self.metrics_frame.pack_configure(side='top', fill='x', pady=(0, 4 if getattr(self, 'compact_layout', False) else 6))
             if not self.filters_frame.winfo_manager():
                 if getattr(self, 'compact_layout', False):
                     self.filters_frame.pack(fill='x', pady=(0, 3), before=self.table.master)

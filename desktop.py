@@ -69,27 +69,18 @@ class Desktop(WorkspaceUI):
         self.workspace = workspace = tk.Frame(root, bg=BG)
         workspace.pack(fill='both', expand=True, padx=6, pady=4)
         workspace.grid_rowconfigure(0, weight=1)
-        workspace.grid_columnconfigure(1, weight=1)
-        sidebar_width = (58 if self.condensed_navigation else 104) * scale
-        self.sidebar = tk.Frame(workspace, bg=PANEL, width=round(sidebar_width), padx=4 if self.condensed_navigation else 6, pady=8)
-        self.sidebar.grid(row=0, column=0, sticky='nsw', padx=(0, 8))
-        self.sidebar.grid_propagate(False)
+        workspace.grid_columnconfigure(0, weight=1)
         self.main_area = tk.Frame(workspace, bg=BG)
-        self.main_area.grid(row=0, column=1, sticky='nsew')
-        brand_text = '♛' if self.condensed_navigation else '♛  SK'
-        self.sidebar_brand = tk.Label(self.sidebar, text=brand_text, bg=PANEL, fg=TEXT, font=('Segoe UI', 11, 'bold'), anchor='center' if self.condensed_navigation else 'w')
-        self.sidebar_brand.pack(fill='x', pady=(4, 12))
+        self.main_area.grid(row=0, column=0, sticky='nsew')
+        self.nav_bar = tk.Frame(self.main_area, bg=BG)
+        self.nav_bar.pack(fill='x', pady=(2, 5))
         self.sidebar_nav = {}
         for title, glyph, action in [('Contas', '⌂', lambda: self.navigate('Contas')), ('Diagnóstico', '▥', lambda: self.navigate_action('Diagnóstico', self.diagnostic)), ('Atividade', '◷', lambda: self.navigate_action('Atividade', self.history)), ('Atualizações', '◴', lambda: self.navigate_action('Atualizações', self.updates)), ('Configurações', '⚙', lambda: self.navigate_action('Configurações', self.show_config)), ('Sobre', 'ⓘ', lambda: self.navigate_action('Sobre', self.show_about))]:
-            nav_text = glyph if self.condensed_navigation else f'{glyph}  {title}'
-            nav = self.rounded_button(self.sidebar, nav_text, action, nav=True,
-                                      width=round(48*scale) if self.condensed_navigation else None)
+            nav = self.rounded_button(self.nav_bar, f'{glyph}  {title}', action, nav=True,
+                                      height=round(31*scale))
             nav._sk_nav_title = title
-            nav.pack(fill='x', pady=2)
+            nav.pack(side='left', padx=(0, 4))
             self.sidebar_nav[title] = nav
-        promo_text = '➤' if self.condensed_navigation else '🚀\nSK Rejoin\nSempre online!'
-        self.sidebar_promo = tk.Label(self.sidebar, text=promo_text, bg='#30235B', fg='#E8EEF6', justify='center', font=('Segoe UI', 12 if self.condensed_navigation else 8, 'bold'), padx=4, pady=6)
-        self.sidebar_promo.pack(side='bottom', fill='x', pady=4)
         menubar = tk.Menu(root, tearoff=False, bg=PANEL, fg=TEXT, activebackground='#3b587b', activeforeground='white')
         accounts_menu = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
         for title, action in ((tr('ui_9e77511a41de'), self.password_dialog), (tr('ui_3b85b826d713'), self.import_dialog), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_b6ae7ef07df1'), self.remove)):
@@ -145,27 +136,29 @@ class Desktop(WorkspaceUI):
         for title, action in ((tr('ui_4bd4ea834263'), self.remove), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_6dd94e23a8f9'), self.connection_details)):
             self.button(toolbar, title, action).pack(side='left', padx=(0, 5))
         self.button(toolbar, tr('ui_871f24c4cdaf'), self.show_config).pack(side='right')
-        metrics = tk.Frame(sessions, bg=BG)
-        metrics.pack(side='top', fill='x', pady=(0, 3 if self.compact_layout else 6))
+        content = tk.Frame(sessions, bg=BG)
+        content.pack(fill='both', expand=True)
+        content.columnconfigure(0, weight=7, minsize=340 if self.compact_layout else 460)
+        content.columnconfigure(1, weight=3)
+        content.rowconfigure(0, weight=1)
+        accounts_panel = tk.Frame(content, bg=BG)
+        accounts_panel.grid(row=0, column=0, sticky='nsew', padx=(0, 8))
+        metrics = tk.Frame(accounts_panel, bg=BG)
+        metrics.pack(side='top', fill='x', pady=(0, 4 if self.compact_layout else 6))
+        self.metrics_frame = metrics
         for column in range(3):
             metrics.columnconfigure(column, weight=1, uniform='metric')
         self.metrics = []
         self.metric_cards = []
         for column, (title, color) in enumerate((('Contas', '#548CFF'), ('Ativas', '#35D69A'), ('Erros', '#F16B78'))):
             card = tk.Frame(metrics, bg=PANEL, padx=9 if self.compact_layout else 13, pady=3 if self.compact_layout else 6, highlightthickness=1, highlightbackground=LINE)
-            card.grid(row=0, column=column, sticky='ew', padx=(0, 8))
+            card.grid(row=0, column=column, sticky='ew', padx=(0, 6))
             title_label = self.label(card, title, size=8 if self.compact_layout else 10, color=MUTED)
             value = self.label(card, '—', size=13 if self.compact_layout else 17, color=color, bold=True)
             title_label.pack(side='left', anchor='center')
             value.pack(side='right', anchor='center')
             self.metrics.append(value)
             self.metric_cards.append(card)
-        content = tk.Frame(sessions, bg=BG)
-        content.pack(fill='both', expand=True)
-        content.columnconfigure(0, weight=1, minsize=340 if self.compact_layout else 460)
-        content.rowconfigure(0, weight=1)
-        accounts_panel = tk.Frame(content, bg=BG)
-        accounts_panel.grid(row=0, column=0, sticky='nsew', padx=(0, 8))
         filters = tk.Frame(accounts_panel, bg=BG)
         self.filters_frame = filters
         self.accounts_heading = self.label(filters, 'Gerenciamento de contas', size=9 if self.compact_layout else 11, bold=True)
@@ -221,20 +214,20 @@ class Desktop(WorkspaceUI):
         self.compact_panel = compact_panel
         compact_panel.grid_propagate(False)
         compact_panel.columnconfigure(0, weight=1)
-        self.label(compact_panel, tr('ui_b54da73fef4e'), size=8, color=MUTED).grid(row=0, column=0, sticky='w')
+        self.current_account = self.label(compact_panel, tr('ui_6feee3a0e9e0'), size=10, color=TEXT, bold=True, wrap=230)
+        self.current_account.grid(row=0, column=0, sticky='ew', pady=(2, 3))
+        self.compact_status = self.label(compact_panel, tr('ui_13d8fb6b1ef5'), size=8, color=MUTED, wrap=230)
+        self.compact_status.grid(row=1, column=0, sticky='nw', pady=(0, 4))
+        self.label(compact_panel, tr('ui_b54da73fef4e'), size=8, color=MUTED).grid(row=2, column=0, sticky='w')
         self.place = self.entry(compact_panel)
         self.place.insert(0, str(settings.get('place', '')))
-        self.place.grid(row=1, column=0, sticky='ew', pady=(0, 1), ipady=1)
+        self.place.grid(row=3, column=0, sticky='ew', pady=(0, 3), ipady=1)
         buttons = tk.Frame(compact_panel, bg=PANEL)
-        buttons.grid(row=2, column=0, sticky='ew')
+        buttons.grid(row=4, column=0, sticky='ew')
         self.open_button = self.button(buttons, tr('ui_535bc78c9148'), self.launch, True)
         self.open_button.pack(side='left', fill='x', expand=True, padx=(0, 4))
         self.reconnect_button = self.button(buttons, tr('ui_64d04acedf37'), lambda: self.action('/reconnect'))
         self.reconnect_button.pack(side='left', fill='x', expand=True)
-        self.current_account = self.label(compact_panel, tr('ui_6feee3a0e9e0'), size=9, color=MINT, wrap=230)
-        self.current_account.grid(row=3, column=0, sticky='ew', pady=(2, 1))
-        self.compact_status = self.label(compact_panel, tr('ui_13d8fb6b1ef5'), size=8, color=MUTED, wrap=230)
-        self.compact_status.grid(row=4, column=0, sticky='nw')
         compact_panel.rowconfigure(5, weight=1)
         self.profile_button = self.button(compact_panel, tr('ui_c8e4eed80827'), self.toggle_controls)
         self.profile_button.grid(row=6, column=0, sticky='ew', pady=(4, 3))
@@ -714,7 +707,7 @@ class Desktop(WorkspaceUI):
             ('ID do servidor Discord', 'guild_id', False),
             ('Seu ID de usuário Discord autorizado', 'user_id', False),
             ('ID do canal para publicar o painel (opcional)', 'channel_id', False),
-            ('Webhook para avisos (vazio mantém o salvo)', 'webhook_url', True),
+            ('Webhook para cartão de status e avisos (opcional)', 'webhook_url', True),
         )
         self.discord_fields = {}
         for title, key, secret in fields:
