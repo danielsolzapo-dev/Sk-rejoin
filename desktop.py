@@ -192,7 +192,7 @@ class Desktop(WorkspaceUI):
         table_shell = tk.Frame(accounts_panel, bg=BG)
         table_shell.pack(fill='both', expand=True)
         self.table = ttk.Treeview(table_shell, columns=('account', 'status', 'age', 'connected', 'retry', 'server'), displaycolumns=('account', 'status', 'age'), show='headings', selectmode='extended')
-        for column, name, size in (('account', 'Conta', 132), ('status', 'Status de conexão', 190), ('age', 'Heartbeat', 66), ('connected', tr('ui_899658e27a6c'), 70), ('retry', tr('ui_6291b22cc048'), 110), ('server', tr('ui_07728991147d'), 100)):
+        for column, name, size in (('account', 'Conta', 145), ('status', 'Conexão', 220), ('age', 'Sinal', 50), ('connected', tr('ui_899658e27a6c'), 70), ('retry', tr('ui_6291b22cc048'), 110), ('server', tr('ui_07728991147d'), 100)):
             self.table.heading(column, text=name, anchor='w')
             self.table.column(column, width=size, minwidth=100 if column == 'status' else 50, stretch=column == 'status')
         scrollbar = ttk.Scrollbar(table_shell, orient='vertical', command=self.table.yview)
