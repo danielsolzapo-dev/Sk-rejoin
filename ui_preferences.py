@@ -9,7 +9,7 @@ LOCK = threading.Lock()
 _LAST_SAVED = 0
 DEFAULTS = {'theme':'dark','effectsEnabled':True,'animationIntensity':'suave',
             'columns':['account','status','age'], 'widths':{},
-            'destinations':[], 'minimizeToTray':True, 'onboarded':False, 'compact':True, 'interface':'new'}
+            'destinations':[], 'minimizeToTray':True, 'onboarded':False, 'compact':True}
 
 def location():
     return Path(os.environ.get('LOCALAPPDATA',str(Path.home()))) / 'RejoinDesk' / 'sk-ui.json'
@@ -18,7 +18,9 @@ def load():
     try:
         data=json.loads(location().read_text(encoding='utf-8'))
         if not isinstance(data,dict): return dict(DEFAULTS)
-        return {**DEFAULTS, **data}
+        preferences = {**DEFAULTS, **data}
+        preferences.pop('interface', None)
+        return preferences
     except (OSError,ValueError): return dict(DEFAULTS)
 
 def save(data, revision=None):

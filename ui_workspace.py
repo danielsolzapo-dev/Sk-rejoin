@@ -144,9 +144,6 @@ class WorkspaceUI(RefinedUI):
             Thread(target=worker, daemon=True).start()
         self.root.after(10000, self.poll_windows_theme)
 
-    def use_new_interface(self):
-        self.run('/ui-mode', {'mode': 'new'})
-
     def persist_ui(self):
         snapshot = json.loads(json.dumps(self.ui_prefs))
         revision = time.monotonic_ns()
@@ -493,8 +490,6 @@ class WorkspaceUI(RefinedUI):
         intensity.pack(anchor='w', padx=16, pady=4)
         intensity.bind('<<ComboboxSelected>>', lambda event: self.save_visual_options())
         self.label(appearance, 'Transparência por painel não é suportada de forma consistente pelo Tk no Windows.', size=8, color=self.palette['muted'], wrap=620).pack(anchor='w', padx=16, pady=5)
-        self.label(appearance, 'Interface', size=11, bold=True).pack(anchor='w', padx=16, pady=(10, 0))
-        self.settings_button(appearance, 'Usar a nova interface (abre em janela própria)', self.use_new_interface).pack(anchor='w', padx=16, pady=8)
         self.settings_button(appearance, 'Restaurar aparência padrão', self.reset_visual_options).pack(anchor='w', padx=16, pady=8)
         self.settings_button(appearance, tr('ui_faa03560c030'), self.column_dialog).pack(anchor='w', padx=16, pady=8)
         self.refresh_appearance_cards()

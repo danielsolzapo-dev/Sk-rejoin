@@ -1,10 +1,16 @@
 # Histórico de versões
 
+## 0.15.2 — interface nativa como painel principal
+
+- Abre o painel compacto na janela Tk do aplicativo; remove a interface web, sua abertura no Edge/Chrome e a opção de alternar para ela.
+- Remove o endpoint local que servia a página, os arquivos web e seu empacotamento no executável.
+- Mantém contas, configurações, atualização, diagnóstico, atividade e controles Discord ligados ao serviço local.
+- Migra preferências antigas que selecionavam a interface web para o painel nativo.
+
 ## 0.15.1 — interface nativa alinhada ao novo visual
 
-- Atualiza a navegação lateral com acesso direto à Central de atividade já integrada ao histórico local.
-- Ajusta os títulos da lista para destacar conta, estado da conexão e idade do heartbeat usando os dados reais do serviço.
-- Mantém o layout compacto nativo de 784 × 420, as ações de conta e os temas existentes; não abre navegador para mostrar a interface.
+- Atualiza a navegação lateral e os rótulos do painel Tk com acesso à Central de atividade.
+- A versão 0.15.2 passa a usar esse painel como principal e elimina a antiga opção web.
 
 ## 0.15.0 — painel Discord persistente
 

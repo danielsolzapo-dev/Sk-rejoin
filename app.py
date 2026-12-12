@@ -10,8 +10,6 @@ import time
 
 import accounts
 import update
-import web_ui
-from urllib.parse import parse_qs, urlsplit
 import windows
 import bootstrapper
 import optimization
@@ -94,8 +92,6 @@ BLOCK_DIAG = {}
 STARTUP_CANCEL = threading.Event()
 STARTUP_STATUS = ""
 APP_EXIT = None
-UI_SWITCH = None
-UI_ACTION = None
 DISCORD_CONTROL = None
 MACHINE_CACHE = (0, {})
 APP_VISIBILITY = "Inicializando"
@@ -637,8 +633,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
-        if mime == "text/html":
-            self.send_header("Content-Security-Policy", web_ui.CSP)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
@@ -648,11 +642,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get("Host") == f"127.0.0.1:{PORT}" and self.headers.get("Origin") in (None, f"http://127.0.0.1:{PORT}")
 
     def do_GET(self):
-        parts = urlsplit(self.path)
-        token = parse_qs(parts.query).get("t", [""])[0]
-        if parts.path != "/ui" or not self.local() or not web_ui.token_ok(token):
-            return self.reply(404, {"error": "Rota indisponível."})
-        self.reply(200, web_ui.page(ASSETS, PORT, ADMIN).encode("utf-8"), "text/html")
+        self.reply(404, {"error": "Rota indisponível."})
 
     def do_POST(self):
         if not self.local():
@@ -925,22 +915,11 @@ class Handler(BaseHTTPRequestHandler):
                 update.install(value.get("repo", ""), repair=value.get("repair") is True)
                 self.reply(200, {"ok": True})
                 def close_for_update():
-                    web_ui.close_window()
                     if APP_EXIT:
                         APP_EXIT()
                     self.server.shutdown()
                 threading.Timer(.8, close_for_update).start()
                 return
-            if self.path == "/ui-mode":
-                if value.get("mode") not in ("new", "classic") or not UI_SWITCH:
-                    raise ValueError("Troca de interface indisponível.")
-                UI_SWITCH(value["mode"])
-                return self.reply(200, {"ok": True})
-            if self.path == "/ui-action":
-                if value.get("action") not in ("add-manual", "add-credentials", "settings", "updates", "quit") or not UI_ACTION:
-                    raise ValueError("Ação indisponível.")
-                UI_ACTION(value["action"])
-                return self.reply(200, {"ok": True})
             if self.path == "/discord/config":
                 if DISCORD_CONTROL is None:
                     raise ValueError("A integração Discord não está disponível.")
@@ -1001,7 +980,7 @@ def watch():
             record("Monitor", str(error))
 
 def main():
-    global MULTI_HANDLE, MULTI, APP_EXIT, UI_SWITCH, UI_ACTION, APP_VISIBILITY, DISCORD_CONTROL
+    global MULTI_HANDLE, MULTI, APP_EXIT, APP_VISIBILITY, DISCORD_CONTROL
     import tkinter as tk
     from tkinter import messagebox
     from desktop import Desktop
@@ -1019,13 +998,11 @@ def main():
         if current == "iconic":
             APP_VISIBILITY = "Minimizado na barra de tarefas; monitoramento ativo"
         elif current == "withdrawn":
-            APP_VISIBILITY = "Painel novo ativo; app residente na bandeja" if web_ui.window_open() else "Executando em segundo plano na bandeja"
+            APP_VISIBILITY = "Executando em segundo plano na bandeja"
         else:
-            APP_VISIBILITY = "Janela clássica visível; monitoramento ativo"
+            APP_VISIBILITY = "Janela nativa visível; monitoramento ativo"
     root.bind("<Map>", update_visibility, add="+")
     root.bind("<Unmap>", update_visibility, add="+")
-    if web_ui.wanted():
-        root.withdraw()
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError:
@@ -1050,7 +1027,6 @@ def main():
         accounts.write(accounts.ROOT / "tracker-bridge.json", {"port": PORT, "key": TRACKER_KEY})
         root.after(1500, update.confirm_startup)
         root.after(1500, lambda: threading.Thread(target=startup_sequence, daemon=True).start())
-        tray_missing = []
         try:
             desktop.add_tray(tray.attach(root, ASSETS, callbacks={
                 "pause":lambda:desktop.run("/rejoin",{"ids":[]}),
@@ -1059,108 +1035,32 @@ def main():
                 state=lambda:desktop.state,preferences=lambda:desktop.ui_prefs))
         except ImportError:
             desktop.notice.config(text="Instale as dependências para habilitar a bandeja.")
-            tray_missing.append(True)
-        classic_show = root.deiconify
-
-        def show_classic():
-            global APP_VISIBILITY
-            classic_show()
-            root.lift()
-            APP_VISIBILITY = "Janela clássica visível; monitoramento ativo"
-
-        def show_new():
-            global APP_VISIBILITY
-            if web_ui.open_window(PORT):
-                root.withdraw()
-                APP_VISIBILITY = "Painel novo ativo; app residente na bandeja"
-                return True
-            show_classic()
-            desktop.notice.config(text="Edge ou Chrome não encontrado. Mantida a interface clássica.")
-            return False
-
-        def switch(mode):
-            global APP_VISIBILITY
-            if mode == "classic":
-                web_ui.close_window()
-                APP_VISIBILITY = "Janela clássica visível; monitoramento ativo"
-                show_classic()
-            elif not show_new():
-                return
-            desktop.ui_prefs["interface"] = mode
-            desktop.persist_ui()
-
-        def return_to_new_after_dialog():
+        def finish_discord_add_request():
             if getattr(desktop, "discord_request_active", False):
                 DISCORD_CONTROL.finish_add_account_request()
                 desktop.discord_request_active = False
                 desktop.discord_requested_username = None
-            if not getattr(desktop, "return_to_new_ui", False):
-                return
-            desktop.return_to_new_ui = False
-            root.after(250, show_new)
-
-        desktop.on_temporary_dialog_closed = return_to_new_after_dialog
-
-        def ui_action(name):
-            if name == "quit":
-                return APP_EXIT()
-            if name == "discord-add":
-                requested = getattr(desktop, "discord_requested_username", "")
-
-                def add_requested_account():
-                    confirmed = messagebox.askyesno(
-                        "Solicitação do Discord",
-                        f"Adicionar a conta Roblox {requested}?\n\nO login será feito somente na janela local do Roblox.",
-                        parent=root,
-                    )
-                    if confirmed and not desktop.pending:
-                        desktop.manual_dialog()
-                    else:
-                        desktop.discord_requested_username = None
-                        if getattr(desktop, "discord_request_active", False):
-                            DISCORD_CONTROL.finish_add_account_request()
-                            desktop.discord_request_active = False
-                        if confirmed:
-                            desktop.notice.config(text="Já existe uma operação em andamento.")
-                        return_to_new_after_dialog()
-                action = add_requested_account
-            else:
-                action = {"add-manual": desktop.manual_dialog, "add-credentials": desktop.password_dialog,
-                          "settings": desktop.show_config, "updates": desktop.updates}[name]
-            desktop.return_to_new_ui = web_ui.wanted(desktop.ui_prefs)
-
-            def open_action(attempt=0):
-                if web_ui.window_open() and attempt < 30:
-                    web_ui.close_window()
-                    root.after(100, lambda: open_action(attempt + 1))
-                    return
-                show_classic()
-                action()
-
-            open_action()
+        desktop.on_temporary_dialog_closed = finish_discord_add_request
 
         def receive_discord_add_request(username):
             def show_request(_value, _error):
                 desktop.discord_requested_username = username
                 desktop.discord_request_active = True
-                ui_action("discord-add")
+                confirmed = messagebox.askyesno(
+                    "Solicitação do Discord",
+                    f"Adicionar a conta Roblox {username}?\n\nO login será feito somente na janela local do Roblox.",
+                    parent=root,
+                )
+                if confirmed and not desktop.pending:
+                    desktop.manual_dialog()
+                else:
+                    finish_discord_add_request()
+                    if confirmed:
+                        desktop.notice.config(text="Já existe uma operação em andamento.")
             desktop.events.put((show_request, None, None))
-
-        def queued(function):
-            return lambda value: desktop.events.put((lambda result, error: function(value), None, None))
-
-        def watch_window():
-            if tray_missing and web_ui.wanted(desktop.ui_prefs) and web_ui.PROCESS is not None and not web_ui.window_open():
-                return APP_EXIT()
-            root.after(1500, watch_window)
-        UI_SWITCH, UI_ACTION = queued(switch), queued(ui_action)
         DISCORD_CONTROL = discord_control.DiscordController(
             PORT, ADMIN, lambda: public_state(include_notices=False), receive_discord_add_request)
         DISCORD_CONTROL.start_saved()
-        root.deiconify = lambda: show_new() if web_ui.wanted(desktop.ui_prefs) else classic_show()
-        if web_ui.wanted(desktop.ui_prefs):
-            root.after(300, show_new)
-            root.after(3000, watch_window)
         try:
             root.mainloop()
         finally:
