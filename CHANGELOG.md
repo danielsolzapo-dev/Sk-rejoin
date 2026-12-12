@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.15.1 — interface nativa alinhada ao novo visual
+
+- Atualiza a navegação lateral com acesso direto à Central de atividade já integrada ao histórico local.
+- Ajusta os títulos da lista para destacar conta, estado da conexão e idade do heartbeat usando os dados reais do serviço.
+- Mantém o layout compacto nativo de 784 × 420, as ações de conta e os temas existentes; não abre navegador para mostrar a interface.
+
 ## 0.15.0 — painel Discord persistente
 
 - Publica um painel com botões persistentes no canal Discord configurado e o recupera após reiniciar o app.

@@ -80,7 +80,7 @@ class Desktop(WorkspaceUI):
         self.sidebar_brand = tk.Label(self.sidebar, text=brand_text, bg=PANEL, fg=TEXT, font=('Segoe UI', 11, 'bold'), anchor='center' if self.condensed_navigation else 'w')
         self.sidebar_brand.pack(fill='x', pady=(4, 12))
         self.sidebar_nav = {}
-        for title, glyph, action in [('Contas', '⌂', lambda: self.navigate('Contas')), ('Diagnóstico', '▥', lambda: self.navigate_action('Diagnóstico', self.diagnostic)), ('Atualizações', '◴', lambda: self.navigate_action('Atualizações', self.updates)), ('Configurações', '⚙', lambda: self.navigate_action('Configurações', self.show_config)), ('Sobre', 'ⓘ', lambda: self.navigate_action('Sobre', self.show_about))]:
+        for title, glyph, action in [('Contas', '⌂', lambda: self.navigate('Contas')), ('Diagnóstico', '▥', lambda: self.navigate_action('Diagnóstico', self.diagnostic)), ('Atividade', '◷', lambda: self.navigate_action('Atividade', self.history)), ('Atualizações', '◴', lambda: self.navigate_action('Atualizações', self.updates)), ('Configurações', '⚙', lambda: self.navigate_action('Configurações', self.show_config)), ('Sobre', 'ⓘ', lambda: self.navigate_action('Sobre', self.show_about))]:
             nav_text = glyph if self.condensed_navigation else f'{glyph}  {title}'
             nav = self.rounded_button(self.sidebar, nav_text, action, nav=True,
                                       width=round(48*scale) if self.condensed_navigation else None)
@@ -192,7 +192,7 @@ class Desktop(WorkspaceUI):
         table_shell = tk.Frame(accounts_panel, bg=BG)
         table_shell.pack(fill='both', expand=True)
         self.table = ttk.Treeview(table_shell, columns=('account', 'status', 'age', 'connected', 'retry', 'server'), displaycolumns=('account', 'status', 'age'), show='headings', selectmode='extended')
-        for column, name, size in (('account', tr('ui_4d07517575be'), 145), ('status', tr('ui_87cf2a843e2e'), 220), ('age', tr('ui_b76cf4bf00f0'), 50), ('connected', tr('ui_899658e27a6c'), 70), ('retry', tr('ui_6291b22cc048'), 110), ('server', tr('ui_07728991147d'), 100)):
+        for column, name, size in (('account', 'Conta', 132), ('status', 'Status de conexão', 190), ('age', 'Heartbeat', 66), ('connected', tr('ui_899658e27a6c'), 70), ('retry', tr('ui_6291b22cc048'), 110), ('server', tr('ui_07728991147d'), 100)):
             self.table.heading(column, text=name, anchor='w')
             self.table.column(column, width=size, minwidth=100 if column == 'status' else 50, stretch=column == 'status')
         scrollbar = ttk.Scrollbar(table_shell, orient='vertical', command=self.table.yview)

@@ -1,16 +1,16 @@
 # SK Rejoin
 
-Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões por Heartbeat. A versão 0.14.10 adiciona um painel de comandos do Discord, mantendo o aplicativo nativo no Windows.
+Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões por Heartbeat. A versão 0.15.1 atualiza a interface nativa e mantém o painel de comandos do Discord.
 
-### Nova interface (0.14.0)
+### Interface nativa (0.15.1)
 
-A nova interface usa a mesma API local, as mesmas contas e o mesmo cofre da interface clássica; só a camada visual muda. Ela abre em uma janela do Edge ou Chrome já instalado. Para alternar, use Configurações → Aparência → Usar a nova interface, ou, na interface nova, Configurações → Voltar à interface clássica. Sem Edge ou Chrome, o app mantém a interface clássica.
+O aplicativo abre diretamente em uma janela nativa do Windows, sem servir a interface em um site ou abrir uma janela do navegador. O layout compacto mantém navegação lateral, cartões de estado, lista e detalhes da conta na mesma janela de 784 × 420; a Central de atividade, diagnóstico, atualizações e configurações usam os dados e ações já conectados ao serviço local. O navegador instalado continua sendo usado somente no fluxo de login oficial de contas.
 
 Na janela compacta (0.14.8), métricas, lista de contas e detalhes ficam lado a lado com espaçamentos e controles menores; em janelas muito estreitas, a tela permite rolagem para manter todas as ações acessíveis.
 
-## SK Rejoin 2.0 — interface clássica
+## Aparência e navegação
 
-Escolha entre Classic, Dark Premium e Midnight Aurora em Configurações → Aparência. A escolha é aplicada sem reiniciar o app e salva nas preferências visuais. O painel inclui navegação lateral, cartões de estado e detalhes da conta selecionada.
+Escolha entre Classic, Dark Premium e Midnight Aurora em Configurações → Aparência. A escolha é aplicada sem reiniciar o app e salva nas preferências visuais. O painel inclui navegação lateral, cartões de estado, lista de contas e detalhes da conta selecionada.
 
 ### Antes e depois
 
