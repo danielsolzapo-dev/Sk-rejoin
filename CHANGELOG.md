@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.15.3 — seleção múltipla no Discord
+
+- O botão Contas abre um menu nativo do Discord com seleção de várias contas.
+- Permite iniciar ou reconectar todas as contas marcadas; cada conta usa seu próprio Place ID salvo.
+- Mantém o seletor privado e limitado ao usuário e servidor configurados; comandos de texto continuam disponíveis.
+
 ## 0.15.2 — interface nativa como painel principal
 
 - Abre o painel compacto na janela Tk do aplicativo; remove a interface web, sua abertura no Edge/Chrome e a opção de alternar para ela.

@@ -319,28 +319,35 @@ class DiscordController:
             await interaction.response.defer(ephemeral=True, thinking=True)
             try:
                 if username:
-                    if not USERNAME.fullmatch(username):
-                        raise ValueError('Informe o nome de usuário exato da conta.')
+                    usernames = [username] if isinstance(username, str) else list(username)
+                    if not usernames or len(usernames) > 25 or any(not isinstance(name, str) or not USERNAME.fullmatch(name) for name in usernames):
+                        raise ValueError('Selecione até 25 contas válidas.')
                     value = await state()
-                    row = next((item for item in value.get('accounts', [])
-                                if isinstance(item, dict) and item.get('username', '').casefold() == username.casefold()), None)
-                    if not row:
-                        raise ValueError('Essa conta ainda não está cadastrada neste PC.')
-                    profile = row.get('profile', {})
-                    place = profile.get('place') or row.get('place')
-                    if type(place) is not int or place <= 0:
-                        raise ValueError('Salve um Place ID no perfil dessa conta antes de iniciá-la pelo Discord.')
+                    rows_by_name = {item.get('username', '').casefold(): item for item in value.get('accounts', [])
+                                    if isinstance(item, dict) and isinstance(item.get('username'), str)}
+                    rows = [rows_by_name.get(name.casefold()) for name in usernames]
+                    if any(row is None for row in rows):
+                        raise ValueError('Uma ou mais contas selecionadas não estão mais cadastradas neste PC.')
+                    places = []
+                    for row in rows:
+                        profile = row.get('profile') if isinstance(row.get('profile'), dict) else {}
+                        place = profile.get('place') if 'place' in profile else row.get('place')
+                        if type(place) is not int or place <= 0:
+                            raise ValueError(f'Salve um Place ID no perfil de {row["username"]} antes de iniciar pelo Discord.')
+                        places.append(place)
                     result = await asyncio.to_thread(controller._request,
                         '/reconnect' if reconnect else '/launch',
-                        {'ids': [row['userId']], 'place': place, 'use_profiles': True})
+                        {'ids': [row['userId'] for row in rows], 'place': places[0], 'use_profiles': True})
                     label = 'Reconexão solicitada' if reconnect else 'Abertura solicitada'
-                    await interaction.followup.send(f'{label} para **{row["username"]}**. Acompanhe o app do PC.', ephemeral=True)
+                    names = ', '.join(discord.utils.escape_markdown(row['username']) for row in rows)
+                    await interaction.followup.send(f'{label} para {len(rows)} conta(s): **{names}**. Acompanhe o app do PC.', ephemeral=True)
                 else:
                     if reconnect:
                         raise ValueError('Informe a conta para reconectar.')
                     result = await asyncio.to_thread(controller._request, '/startup', {'action': 'sequence'})
                     await interaction.followup.send(result.get('message', 'Sequência solicitada.'), ephemeral=True)
-                await asyncio.to_thread(controller._notify, config, 'Comando remoto recebido pelo SK Rejoin: ' + (username or 'sequência de inicialização'))
+                summary = ', '.join(usernames) if username else 'sequência de inicialização'
+                await asyncio.to_thread(controller._notify, config, 'Comando remoto recebido pelo SK Rejoin: ' + summary)
             except ValueError as error:
                 await interaction.followup.send(str(error), ephemeral=True)
             except Exception:
@@ -382,7 +389,7 @@ class DiscordController:
         class AccountPicker(discord.ui.View):
             def __init__(self, rows):
                 super().__init__(timeout=180)
-                self.selected_username = None
+                self.selected_usernames = []
                 options = []
                 for row in rows[:25]:
                     if not isinstance(row, dict):
@@ -394,38 +401,45 @@ class DiscordController:
                             description=str(row.get('connection', row.get('status', 'Conta salva')))[:100]))
                 if options:
                     self.account_select.options = options
+                    self.account_select.max_values = len(options)
+                    self.available_count = len(options)
                 else:
+                    self.available_count = 0
                     self.remove_item(self.account_select)
                     self.start_button.disabled = True
                     self.reconnect_button.disabled = True
 
-            @discord.ui.select(placeholder='Escolha uma conta deste PC', min_values=1, max_values=1,
+            @discord.ui.select(placeholder='Selecione uma ou mais contas', min_values=1, max_values=25,
                 options=[discord.SelectOption(label='Carregando contas', value='__loading__')])
             async def account_select(self, interaction, select):
                 if not await panel_allowed(interaction):
                     return
-                self.selected_username = select.values[0]
+                self.selected_usernames = list(select.values)
+                self.start_button.disabled = False
+                self.reconnect_button.disabled = False
+                names = ', '.join(discord.utils.escape_markdown(name) for name in self.selected_usernames[:5])
+                if len(self.selected_usernames) > 5:
+                    names += f' e mais {len(self.selected_usernames) - 5}'
                 await interaction.response.edit_message(
-                    content=f'Conta selecionada: **{discord.utils.escape_markdown(self.selected_username)}**. '
-                            'Escolha uma ação.', view=self)
+                    content=f'{len(self.selected_usernames)} conta(s) selecionada(s): **{names}**. Escolha uma ação.', view=self)
 
-            @discord.ui.button(label='Iniciar', style=discord.ButtonStyle.success, row=1)
+            @discord.ui.button(label='Iniciar selecionadas', style=discord.ButtonStyle.success, row=1, disabled=True)
             async def start_button(self, interaction, _button):
                 if not await panel_allowed(interaction):
                     return
-                if not self.selected_username:
-                    await interaction.response.send_message('Escolha uma conta primeiro.', ephemeral=True)
+                if not self.selected_usernames:
+                    await interaction.response.send_message('Selecione pelo menos uma conta.', ephemeral=True)
                     return
-                await run_start(interaction, self.selected_username)
+                await run_start(interaction, self.selected_usernames)
 
-            @discord.ui.button(label='Reconectar', style=discord.ButtonStyle.primary, row=1)
+            @discord.ui.button(label='Reconectar selecionadas', style=discord.ButtonStyle.primary, row=1, disabled=True)
             async def reconnect_button(self, interaction, _button):
                 if not await panel_allowed(interaction):
                     return
-                if not self.selected_username:
-                    await interaction.response.send_message('Escolha uma conta primeiro.', ephemeral=True)
+                if not self.selected_usernames:
+                    await interaction.response.send_message('Selecione pelo menos uma conta.', ephemeral=True)
                     return
-                await run_start(interaction, self.selected_username, reconnect=True)
+                await run_start(interaction, self.selected_usernames, reconnect=True)
 
         async def open_account_picker(interaction):
             if not await panel_allowed(interaction):
@@ -439,7 +453,7 @@ class DiscordController:
                     await interaction.response.send_message('Nenhuma conta está cadastrada neste PC.', ephemeral=True)
                     return
                 view = AccountPicker(rows)
-                content = ('Selecione uma conta para iniciar ou reconectar.' if view.account_select in view.children
+                content = ('Selecione uma ou mais contas para iniciar ou reconectar. O Discord mostra até 25 opções por seletor.' if view.account_select in view.children
                            else 'Não encontrei contas com nomes válidos neste PC.')
                 await interaction.response.send_message(content, view=view, ephemeral=True)
             except Exception:
@@ -461,19 +475,13 @@ class DiscordController:
                                custom_id='skrejoin:panel:accounts:v1', row=0)
             async def accounts_button(self, interaction, _button):
                 if await panel_allowed(interaction, self.persistent):
-                    await send_accounts(interaction)
+                    await open_account_picker(interaction)
 
             @discord.ui.button(label='Iniciar sequência', style=discord.ButtonStyle.success,
                                custom_id='skrejoin:panel:start:v1', row=1)
             async def sequence_button(self, interaction, _button):
                 if await panel_allowed(interaction, self.persistent):
                     await run_start(interaction)
-
-            @discord.ui.button(label='Escolher conta', style=discord.ButtonStyle.primary,
-                               custom_id='skrejoin:panel:select:v1', row=1)
-            async def choose_button(self, interaction, _button):
-                if await panel_allowed(interaction, self.persistent):
-                    await open_account_picker(interaction)
 
             @discord.ui.button(label='Adicionar conta', style=discord.ButtonStyle.secondary,
                                custom_id='skrejoin:panel:add:v1', row=1)

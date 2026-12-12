@@ -1,6 +1,6 @@
 # SK Rejoin
 
-Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões por Heartbeat. A versão 0.15.2 usa o painel nativo do Windows e mantém o painel de comandos do Discord.
+Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões por Heartbeat. A versão 0.15.3 usa o painel nativo do Windows e permite selecionar várias contas no painel do Discord.
 
 ### Interface nativa (0.15.2)
 
@@ -60,7 +60,7 @@ Preferências de tema, colunas e destinos recentes ficam em `sk-ui.json`, separa
 
 O painel usa um bot Discord conectado pelo próprio SK Rejoin enquanto o app estiver aberto ou minimizado na bandeja; não abre portas no PC. Crie uma aplicação e um bot no Discord Developer Portal, convide-o ao seu servidor com os escopos `bot` e `applications.commands`, e não habilite intents privilegiados. Ative o Modo Desenvolvedor no Discord para copiar os IDs do servidor, do seu usuário e do canal onde quer deixar os botões. Em Configurações → Avançado → Painel do Discord, informe o token, o ID do servidor, seu ID de usuário e, para publicar o painel fixo, o ID do canal. Dê ao bot permissão para ver o canal, enviar mensagens e ler o histórico. O bot cria ou recupera a mesma mensagem de painel ao reconectar. Sem ID de canal, continuam disponíveis os comandos e o painel privado `/painel`. O webhook é opcional e recebe avisos de solicitações de conta e ações para abrir ou reconectar.
 
-O painel oferece status, lista de contas, sequência de inicialização, escolha de conta para iniciar/reconectar, pedido para adicionar conta e cancelamento da fila. Os comandos `/painel`, `/status`, `/contas`, `/iniciar`, `/reconectar`, `/adicionar` e `/cancelar` continuam disponíveis e aceitam apenas o usuário e o servidor configurados. `/adicionar` pede confirmação no PC e abre o login local; senha e cookie não são enviados ao Discord. `/iniciar` sem conta executa a sequência salva; com uma conta, usa o perfil dela. `/reconectar` exige uma conta com Place ID no perfil. Token do bot e URL do webhook são protegidos pelo Windows para o usuário atual.
+O painel oferece status, um seletor privado para marcar uma ou várias contas, sequência de inicialização, pedido para adicionar conta e cancelamento da fila. Iniciar e reconectar contas selecionadas usa o Place ID salvo no perfil de cada uma. Os comandos `/painel`, `/status`, `/contas`, `/iniciar`, `/reconectar`, `/adicionar` e `/cancelar` continuam disponíveis e aceitam apenas o usuário e o servidor configurados. `/adicionar` pede confirmação no PC e abre o login local; senha e cookie não são enviados ao Discord. `/iniciar` sem conta executa a sequência salva; com uma conta, usa o perfil dela. `/reconectar` exige uma conta com Place ID no perfil. Token do bot e URL do webhook são protegidos pelo Windows para o usuário atual.
 
 ## Limites conhecidos e validação
 
