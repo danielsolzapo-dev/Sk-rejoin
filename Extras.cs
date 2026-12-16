@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -35,6 +35,7 @@ partial class Rejoin {
         theme=0;custom=h;accent[0]=h;tint[0]=Ink()=="#FFFFFF"?"#DACFFF":h;themes[0]="Personalizado";
     }
     void Settings(StackPanel panel){
+        panel.Children.Add(Space(Text("Ctrl + L   Login no navegador      Ctrl + R   Reconectar perfil em foco",14,Muted),0,18));
         var hex=Field(accent[theme]);hex.MaxLength=7;
         var sample=Box(null,Panel,0,9);sample.Width=40;sample.Background=Raw(hex.Text);
         hex.TextChanged+=(s,e)=>{if(Valid(hex.Text))sample.Background=Raw(hex.Text);};
@@ -70,7 +71,7 @@ partial class Rejoin {
         b.MouseLeftButtonUp+=(s,e)=>{e.Handled=true;action();};return b;
     }
     void Frame(Grid content){
-        var title=Row("* Auto Auto Auto",Space(Text("SK   /   REJOIN                                      VERSÃO 0.15.5",10,Muted,true),18),
+        var title=Row("* Auto Auto Auto",Space(Text("SK   /   REJOIN                                      VERSÃO 0.15.6",10,Muted,true),18),
             Tool(0xE921,"Minimizar",()=>WindowState=WindowState.Minimized),Tool(0xE922,"Maximizar ou restaurar",Maximize),Tool(0xE8BB,"Fechar",Close));
         title.Background=B(Panel);title.MouseLeftButtonDown+=(s,e)=>{if(e.ClickCount==2)Maximize();else DragMove();};
         var dock=new DockPanel();DockPanel.SetDock(title,Dock.Top);dock.Children.Add(title);dock.Children.Add(content);
@@ -94,6 +95,8 @@ partial class Rejoin {
         if(Keyboard.Modifiers!=ModifierKeys.Control)return;
         switch(e.Key){
             case Key.N:Add();break;
+            case Key.R:if(!e.IsRepeat && active==0)Join(selected);break;
+            case Key.L:if(!e.IsRepeat)Login();break;
             case Key.G:Toggle();break;
             case Key.F:if(active!=0)Open(0);search.Focus();search.SelectAll();break;
             case Key.A:if(active!=0||Keyboard.FocusedElement is TextBox)return;picked=new HashSet<Account>(showing);Refresh();break;
@@ -107,20 +110,25 @@ partial class Rejoin {
         option(a.Fav?"Desfavoritar":"Favoritar",()=>{a.Fav=!a.Fav;Persist();Refresh();Toast("Favoritos atualizados");});
         if(picked.Count>0)option("Favoritar seleção ("+picked.Count+")",()=>{foreach(var x in picked)x.Fav=true;Persist();picked.Clear();Refresh();});
         option("Mover para cima",()=>MoveCard(a,-1));option("Mover para baixo",()=>MoveCard(a,1));
-        option("Editar dados públicos",()=>Edit(a));option("Remover",()=>Remove(a));menu.IsOpen=true;
+        option("Editar perfil e servidor",()=>Edit(a));option("Remover",()=>Remove(a));menu.IsOpen=true;
     }
     void MoveCard(Account a,int delta){
         int n=showing.IndexOf(a)+delta;if(n<0||n>=showing.Count||a.Fav!=showing[n].Fav){Toast("Limite deste grupo");return;}
         int x=accounts.IndexOf(a),y=accounts.IndexOf(showing[n]);accounts[x]=accounts[y];accounts[y]=a;Persist();Refresh();
     }
     void Edit(Account a){
-        var w=new Window{Owner=this,Title="Dados do cartão",Background=B(Panel),Width=410,Height=470,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize};
-        TextBox id=Field(a.User),game=Field(a.Game),universe=Field(a.Universe);
+        var w=new Window{Owner=this,Title="Dados do cartão",Background=B(Panel),Width=430,Height=565,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize};
+        TextBox id=Field(a.User),game=Field(a.Game),universe=Field(a.Universe),server=Field(a.Instance);
         var country=new ComboBox{ItemsSource=new[]{"BR","US","DE","FR","JP","—"},SelectedItem=a.Country};
         w.Content=Space(Stack(false,Text("ID público do usuário Roblox"),Space(id,0,6,0,12),Text("Nome do jogo"),Space(game,0,6,0,12),
             Text("Universe ID do jogo (opcional)"),Space(universe,0,6,0,12),Text("País do servidor (manual)"),Space(country,0,6,0,15),
-            Text("Os IDs informados serão consultados no Roblox.",12,Muted),Space(Btn("Salvar e carregar imagens",()=>{
+            Text("Job ID do servidor público (opcional)"),Space(server,0,6,0,8),
+            Text("Deixe vazio para entrar em um servidor disponível.",12,Muted),
+            Text("As imagens usam IDs públicos no Roblox.",12,Muted),Space(Btn("Salvar e carregar imagens",()=>{
                 foreach(var f in new[]{id,universe})if(f.Text!=""&&!System.Text.RegularExpressions.Regex.IsMatch(f.Text,"^[1-9][0-9]{0,17}$")){MessageBox.Show(w,"Use apenas IDs numéricos.");return;}
+                string instance=server.Text.Trim();
+                if(instance!=""&&!ValidInstance(instance)){MessageBox.Show(w,"Use um Job ID válido ou deixe em branco.");return;}
+                a.Instance=instance;
                 a.User=id.Text;a.Game=game.Text;a.Universe=universe.Text;a.Country=(string)country.SelectedItem;a.Face=a.Cover=null;Persist();w.Close();Refresh();LoadImages(a);
             },true),0,14)),20,20,20,20);w.ShowDialog();
     }
@@ -226,4 +234,3 @@ partial class Rejoin {
         p.Children.Add(Space(Text("Latência HTTPS do serviço de imagens Roblox a cada 10 s. O ping da partida não está disponível.",12,Muted),0,8));
     }
 }
-

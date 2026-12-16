@@ -72,7 +72,7 @@ partial class Rejoin : Window {
         btn.Click+=(s,e)=>click();return btn;
     }
     class Account {
-        public string Name,Place="";public int State{get{return Place==""?1:Id(Place)?0:2;}}
+        public string Name,Place="",Instance="";public int State{get{return Place==""?1:JoinUrl(Place,Instance)!=null?0:2;}}
         public string User="",Game="Jogo não definido",Universe="",Country="—";
         public BitmapImage Face,Cover;public bool Fav;public int Version;
 
@@ -98,7 +98,7 @@ partial class Rejoin : Window {
         return new TextBox{Text=value,Foreground=B(White),Background=B("#101320"),CaretBrush=B(White),BorderBrush=B(Line),Padding=new Thickness(9,7,9,7),FontSize=14,VerticalContentAlignment=VerticalAlignment.Center};
     }
     Rejoin(){
-        Title="SK Rejoin 0.15.5";Width=1220;Height=786;MinWidth=1020;MinHeight=650;
+        Title="SK Rejoin 0.15.6";Width=1220;Height=786;MinWidth=1020;MinHeight=650;
         WindowStartupLocation=WindowStartupLocation.CenterScreen;Background=B("#0E101A");FontFamily=new FontFamily("Segoe UI");
         UseLayoutRounding=true;TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
         LoadVisual();if(!preview)LoadLocal();selected=accounts.FirstOrDefault();if(preview)
@@ -132,10 +132,10 @@ partial class Rejoin : Window {
             dot.MouseLeftButtonUp+=(sender,e)=>{int f=filter;string q=search.Text;theme=id;Build(active);if(active==0){filter=f;search.Text=q;Refresh();}};
             dots.Children.Add(Space(dot,0,0,5));
         }
-        var bottom=Stack(false,Text("TEMA  /  "+themes[theme].ToUpper(),11,Muted,true),Space(dots,0,12,0,23),Text("SK Rejoin • 0.15.5",12,Muted));
+        var bottom=Stack(false,Text("TEMA  /  "+themes[theme].ToUpper(),11,Muted,true),Space(dots,0,12,0,23),Text("SK Rejoin • 0.15.6",12,Muted));
         DockPanel.SetDock(bottom,Dock.Bottom);rail.Children.Add(bottom);rail.Children.Add(nav);
         var layout=new DockPanel();heading=Text("",28,White,true);
-        var head=Row("* Auto",Stack(false,heading,Space(Text("SK Rejoin   /   Espaço local",12,Muted),0,3)),Btn("Adicionar perfil",Add,true,0xE710));
+        var head=Row("* Auto Auto",Stack(false,heading,Space(Text("SK Rejoin   /   Espaço local",12,Muted),0,3)),Space(Btn("Login no Roblox",Login,false,0xE77B),0,0,10),Btn("Adicionar perfil",Add,true,0xE710));
         DockPanel.SetDock(head,Dock.Top);layout.Children.Add(Space(head,0,0,0,24));layout.Children.Add(page);
         Frame(Row("207 *",Box(Space(rail,17,26,15,24),Panel,0,0,Panel),Space(layout,24,23,24,23)));Open(index);Save();
     }
@@ -156,7 +156,7 @@ partial class Rejoin : Window {
             Action<string> line=s=>body.Children.Add(Space(Text(s,15,Muted),0,18));
             if(index==1)Charts(body);if(index==1)foreach(var a in accounts)line(a.Name+"     /     "+states[a.State]+"     •     "+Reason(a));
             if(index==2)foreach(var e in events)line(e);
-            if(index==3){line("Versão instalada   •   "+VersionLabel);body.Children.Add(Space(Btn("Ver versão mais recente no GitHub",Releases,true),0,14));line("0.15.5   •   Avatares públicos, favoritos, métricas locais e cor HEX");line("Perfis salvos neste computador • links abertos no navegador");}
+            if(index==3){line("Versão instalada   •   "+VersionLabel);body.Children.Add(Space(Btn("Ver versão mais recente no GitHub",Releases,true),0,14));line("0.15.6   •   Login no navegador e reconexão manual com Ctrl + R");line("Perfis salvos neste computador • links abertos no navegador");}
             if(index==4){
                 var check=new CheckBox{Content="Usar linhas compactas na lista de contas",IsChecked=compact,Foreground=B(White),FontSize=15};
                 check.Click+=(s,e)=>{compact=check.IsChecked==true;Save();};body.Children.Add(Space(check,0,22));Settings(body);
@@ -173,7 +173,7 @@ partial class Rejoin : Window {
         table.Children.Add(new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         home.Children.Add(Row("* 264",Space(Box(table,Panel,0,16),0,0,16),details));page.Content=home;Refresh();
     }
-    string Reason(Account a){return a.State==0?"Destino configurado":a.State==1?"Informe o Place ID":"Revise o Place ID";}
+    string Reason(Account a){return a.State==0?"Destino configurado":a.State==1?"Informe o Place ID":"Revise o Place ID e o servidor";}
     Border Metric(int id,string title,int glyph,string color){
         int count=accounts.Count(a=>id<0||a.State==id);
 
@@ -200,9 +200,11 @@ partial class Rejoin : Window {
         place.KeyDown+=(s,e)=>{if(e.Key==Key.Enter){Persist();Refresh();}};
         var info=Stack(false,Profile(current),
             Space(Text("●  "+states[current.State],13,colors[current.State]),0,5,0,16),Text("Place ID   •   Enter para salvar",13,Muted),Space(place,0,6,0,12),
-            Btn("Abrir jogo no Roblox",()=>{Persist();Visit(current,true);Refresh();},true,0xE768),
-            Space(Btn("Ver perfil público",()=>Visit(current,false),false,0xE895),0,8,0,14),
-            Btn("Editar dados públicos",()=>Edit(current)),Space(Text("Usa a conta ativa no navegador",12,Muted),0,10),Space(Btn("Remover da lista",()=>Remove(current),false,0xE74D),0,17));
+            Btn("Reconectar agora",()=>Join(current),true,0xE895),
+            Space(Text(current.Instance==""?"Manual • servidor disponível":"Manual • servidor informado",12,Muted),0,6,0,9),
+            Btn("Abrir página do jogo",()=>Visit(current,true),false,0xE768),
+            Space(Btn("Ver perfil público",()=>Visit(current,false),false,0xE77B),0,8,0,14),
+            Btn("Editar perfil e servidor",()=>Edit(current)),Space(Text("Usa a conta ativa no navegador",12,Muted),0,10),Space(Btn("Remover da lista",()=>Remove(current),false,0xE74D),0,17));
         details.Child=new ScrollViewer{Content=info,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
     }
 
@@ -231,7 +233,7 @@ partial class Rejoin : Window {
     }
     [STAThread] static void Main(string[] args){
         preview=args.Length==1&&args[0]=="--preview";var app=new Application();if(args.Length==1&&args[0]=="--test"){try{TestLocal();}catch(Exception ex){File.WriteAllText("test-error.txt",ex.ToString());Environment.ExitCode=1;}return;}
-        if(args.Length==1 && args[0]=="--smoke"){folder=Path.Combine(Environment.CurrentDirectory,"SK-"+Guid.NewGuid());dataFile=Path.Combine(folder,"profiles.json");Pref=Path.Combine(folder,"visual.txt");}bool first=true;using(var gate=new System.Threading.Mutex(true,preview?null:@"Local\SKRejoinVisual03",out first)){if(!first){MessageBox.Show("O SK Rejoin já está aberto.");return;} Rejoin window;
+        if(args.Length==1 && args[0]=="--smoke"){folder=Path.Combine(Environment.CurrentDirectory,"SK-"+Guid.NewGuid());dataFile=Path.Combine(folder,"profiles.json");Pref=Path.Combine(folder,"visual.txt");}bool first=true;using(var gate=new System.Threading.Mutex(true,(preview || (args.Length==1 && args[0]=="--smoke"))?null:@"Local\SKRejoinVisual03",out first)){if(!first){MessageBox.Show("O SK Rejoin já está aberto.");return;} Rejoin window;
         try{window=new Rejoin();}catch(InvalidDataException){MessageBox.Show("Não foi possível ler os perfis. Arquivos preservados em "+folder);Environment.ExitCode=1;return;}
         if(args.Length==1&&args[0]=="--preview"){
             for(theme=0;theme<themes.Length;theme++){window.Build(0);
@@ -245,7 +247,4 @@ partial class Rejoin : Window {
         if(args.Length==1 && args[0]=="--smoke"){window.Opacity=0;window.ShowInTaskbar=false;window.ContentRendered+=(s,e)=>window.Close();}app.Run(window);}
     }
 }
-
-
-
 

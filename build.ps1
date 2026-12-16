@@ -10,7 +10,7 @@ foreach ($arg in '--test','--preview') {
 if ((Get-ChildItem SK-*.png).Count -lt 6) {throw 'Temas ausentes'}
 
 $exe=(Resolve-Path ./RejoinDesk.exe).Path
-if ((Get-Item $exe).VersionInfo.FileVersion -ne '0.15.5.0') { throw 'Versão incorreta' }
+if ((Get-Item $exe).VersionInfo.FileVersion -ne '0.15.6.0') { throw 'Versão incorreta' }
 $confirm=$exe+'.confirm-'+[guid]::NewGuid().ToString('N')
 $env:REJOIN_UPDATE_CONFIRM=$confirm
 try {
