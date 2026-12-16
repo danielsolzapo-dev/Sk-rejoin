@@ -37,7 +37,9 @@ jobs:
         shell: python
         run: |
           from pathlib import Path
-          import previous_update as old, hashlib
+          import sys, hashlib
+          sys.path.insert(0,str(Path.cwd()))
+          import previous_update as old
           old._read_limited=lambda url,*args: Path(url.split("/")[-1]).read_bytes()
           info,newer=old.manifest("danielsolzapo-dev/Sk-rejoin")
           assert newer and info["version"]=="0.15.5"
@@ -46,3 +48,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create v0.15.5 RejoinDesk.exe rejoin-manifest.json rejoin-manifest.sig SK-Violeta.png --target $env:GITHUB_SHA --latest --title "SK Rejoin v0.15.5" --notes-file RELEASE-0.15.5.md
+
