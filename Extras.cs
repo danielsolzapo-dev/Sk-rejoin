@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -70,7 +70,7 @@ partial class Rejoin {
         b.MouseLeftButtonUp+=(s,e)=>{e.Handled=true;action();};return b;
     }
     void Frame(Grid content){
-        var title=Row("* Auto Auto Auto",Space(Text("SK   /   REJOIN                                      PERFIS LOCAIS",10,Muted,true),18),
+        var title=Row("* Auto Auto Auto",Space(Text("SK   /   REJOIN                                      VERSÃO 0.15.5",10,Muted,true),18),
             Tool(0xE921,"Minimizar",()=>WindowState=WindowState.Minimized),Tool(0xE922,"Maximizar ou restaurar",Maximize),Tool(0xE8BB,"Fechar",Close));
         title.Background=B(Panel);title.MouseLeftButtonDown+=(s,e)=>{if(e.ClickCount==2)Maximize();else DragMove();};
         var dock=new DockPanel();DockPanel.SetDock(title,Dock.Top);dock.Children.Add(title);dock.Children.Add(content);
@@ -226,3 +226,4 @@ partial class Rejoin {
         p.Children.Add(Space(Text("Latência HTTPS do serviço de imagens Roblox a cada 10 s. O ping da partida não está disponível.",12,Muted),0,8));
     }
 }
+

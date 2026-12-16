@@ -1,8 +1,8 @@
-name: SK Rejoin 03 - Perfis locais
+name: SK Rejoin 0.15.5
 on:
   push:
-    branches: [visual/local-03]
-    paths: [RELEASE-local.1.md]
+    branches: [release/0.15.5]
+    paths: [RELEASE-0.15.5.md, .github/workflows/local.yml]
 permissions:
   contents: read
 jobs:
@@ -15,20 +15,34 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Compilar, testar perfis e renderizar os temas
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install cryptography==46.0.5
+      - name: Compilar e testar perfis, temas e confirmação de abertura
         shell: pwsh
         run: ./build.ps1
-      - name: Conferir arquivos e gerar SHA-256
-        shell: pwsh
+      - name: Criar manifesto
+        shell: python
         run: |
-          $assets = 'SK-Rejoin-03.exe','SK-Violeta.png'
-          foreach ($file in $assets) {
-            $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $file" | Add-Content SHA256SUMS.txt -Encoding ascii
-          }
-      - name: Publicar edição independente
-        shell: pwsh
+          import hashlib,json,pathlib
+          p=pathlib.Path("RejoinDesk.exe")
+          data=dict(app="RejoinDesk",version="0.15.5",size=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+          pathlib.Path("rejoin-manifest.json").write_text(json.dumps(data),encoding="ascii")
+      - name: Assinar manifesto
+        env:
+          REJOIN_RELEASE_SIGNING_KEY: ${{ secrets.REJOIN_RELEASE_SIGNING_KEY }}
+        run: python sign_release.py --manifest rejoin-manifest.json --signature rejoin-manifest.sig
+      - name: Validar atualização com o cliente 0.15.4
+        shell: python
+        run: |
+          from pathlib import Path
+          import previous_update as old, hashlib
+          old._read_limited=lambda url,*args: Path(url.split("/")[-1]).read_bytes()
+          info,newer=old.manifest("danielsolzapo-dev/Sk-rejoin")
+          assert newer and info["version"]=="0.15.5"
+          assert hashlib.sha256(Path("RejoinDesk.exe").read_bytes()).hexdigest()==info["sha256"]
+      - name: Publicar release estável
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create v0.16.0-local.1 SK-Rejoin-03.exe SK-Violeta.png SHA256SUMS.txt --target $env:GITHUB_SHA --prerelease --latest=false --title "SK Rejoin 03 · Perfis locais (v0.16.0-local.1)" --notes-file RELEASE-local.1.md
+        run: gh release create v0.15.5 RejoinDesk.exe rejoin-manifest.json rejoin-manifest.sig SK-Violeta.png --target $env:GITHUB_SHA --latest --title "SK Rejoin v0.15.5" --notes-file RELEASE-0.15.5.md
