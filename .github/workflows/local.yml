@@ -1,8 +1,8 @@
-name: SK Rejoin 0.15.6
+name: SK Rejoin 0.15.7
 on:
   push:
-    branches: [release/0.15.6]
-    paths: [RELEASE-0.15.6.md, .github/workflows/local.yml]
+    branches: [release/0.15.7]
+    paths: [RELEASE-0.15.7.md, .github/workflows/local.yml]
 permissions:
   contents: read
 jobs:
@@ -27,7 +27,7 @@ jobs:
         run: |
           import hashlib,json,pathlib
           p=pathlib.Path("RejoinDesk.exe")
-          data=dict(app="RejoinDesk",version="0.15.6",size=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+          data=dict(app="RejoinDesk",version="0.15.7",size=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
           pathlib.Path("rejoin-manifest.json").write_text(json.dumps(data),encoding="ascii")
       - name: Assinar manifesto
         env:
@@ -42,9 +42,9 @@ jobs:
           import previous_update as old
           old._read_limited=lambda url,*args: Path(url.split("/")[-1]).read_bytes()
           info,newer=old.manifest("danielsolzapo-dev/Sk-rejoin")
-          assert newer and info["version"]=="0.15.6"
+          assert newer and info["version"]=="0.15.7"
           assert hashlib.sha256(Path("RejoinDesk.exe").read_bytes()).hexdigest()==info["sha256"]
       - name: Publicar release estável
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create v0.15.6 RejoinDesk.exe rejoin-manifest.json rejoin-manifest.sig SK-Violeta.png --target $env:GITHUB_SHA --latest --title "SK Rejoin v0.15.6" --notes-file RELEASE-0.15.6.md
+        run: gh release create v0.15.7 RejoinDesk.exe rejoin-manifest.json rejoin-manifest.sig SK-Violeta.png --target $env:GITHUB_SHA --latest --title "SK Rejoin v0.15.7" --notes-file RELEASE-0.15.7.md

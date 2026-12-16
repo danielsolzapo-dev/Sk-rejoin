@@ -23,18 +23,18 @@ partial class Rejoin {
     static string Pref=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RejoinDesk","Visual03","visual.txt");
     void Save(){
         if(preview)return;
-        try{Directory.CreateDirectory(Path.GetDirectoryName(Pref));File.WriteAllLines(Pref,new[]{theme.ToString(),compact.ToString(),custom});}
+        try{Directory.CreateDirectory(Path.GetDirectoryName(Pref));File.WriteAllLines(Pref,new[]{theme.ToString(),compact.ToString(),custom,toTray.ToString()});}
         catch{Toast("Não foi possível salvar o tema.");}
     }
     static bool Valid(string h){return System.Text.RegularExpressions.Regex.IsMatch(h,"^#[0-9a-fA-F]{6}$");}
     void LoadVisual(){
         if(preview)return;
-        try{var p=File.ReadAllLines(Pref);int n=int.Parse(p[0]);if(n>=0&&n<6)theme=n;compact=p[1]=="True";if(Valid(p[2])){Custom(p[2]);theme=n;}}catch{}
+        try{var p=File.ReadAllLines(Pref);int n=int.Parse(p[0]);if(n>=0&&n<6)theme=n;compact=p[1]=="True";toTray=p.Length>3 && p[3]=="True";if(Valid(p[2])){Custom(p[2]);theme=n;}}catch{}
     }
     void Custom(string h){
         theme=0;custom=h;accent[0]=h;tint[0]=Ink()=="#FFFFFF"?"#DACFFF":h;themes[0]="Personalizado";
     }
-    void Settings(StackPanel panel){
+    void Settings(StackPanel panel){Preferences(panel);
         panel.Children.Add(Space(Text("Ctrl + L   Login no navegador      Ctrl + R   Reconectar perfil em foco",14,Muted),0,18));
         var hex=Field(accent[theme]);hex.MaxLength=7;
         var sample=Box(null,Panel,0,9);sample.Width=40;sample.Background=Raw(hex.Text);
@@ -71,7 +71,7 @@ partial class Rejoin {
         b.MouseLeftButtonUp+=(s,e)=>{e.Handled=true;action();};return b;
     }
     void Frame(Grid content){
-        var title=Row("* Auto Auto Auto",Space(Text("SK   /   REJOIN                                      VERSÃO 0.15.6",10,Muted,true),18),
+        var title=Row("* Auto Auto Auto",Space(Text("SK   /   REJOIN                                      VERSÃO 0.15.7",10,Muted,true),18),
             Tool(0xE921,"Minimizar",()=>WindowState=WindowState.Minimized),Tool(0xE922,"Maximizar ou restaurar",Maximize),Tool(0xE8BB,"Fechar",Close));
         title.Background=B(Panel);title.MouseLeftButtonDown+=(s,e)=>{if(e.ClickCount==2)Maximize();else DragMove();};
         var dock=new DockPanel();DockPanel.SetDock(title,Dock.Top);dock.Children.Add(title);dock.Children.Add(content);
@@ -92,9 +92,15 @@ partial class Rejoin {
     void Toggle(){compact=!compact;Save();Open(0);Toast(compact?"Modo compacto":"Modo grade");}
     void Keys(object sender,KeyEventArgs e){
         if(e.Key==Key.Escape){picked.Clear();if(active==0)Refresh();return;}
+        if(e.Key==Key.F5){if(active==0)Refresh();else Open(active);e.Handled=true;return;}
+        if(e.Key==Key.Delete && active==0 && selected!=null && !(Keyboard.FocusedElement is TextBox)){if(!e.IsRepeat)Remove(selected);e.Handled=true;return;}
         if(Keyboard.Modifiers!=ModifierKeys.Control)return;
         switch(e.Key){
             case Key.N:Add();break;
+            case Key.K:Palette();break;
+            case Key.OemComma:Open(4);break;
+            case Key.Enter:if(!e.IsRepeat && active==0 && selected!=null)Visit(selected,true);break;
+            case Key.Z:if(Keyboard.FocusedElement is TextBox)return;Undo();break;
             case Key.R:if(!e.IsRepeat && active==0)Join(selected);break;
             case Key.L:if(!e.IsRepeat)Login();break;
             case Key.G:Toggle();break;
@@ -182,7 +188,7 @@ partial class Rejoin {
         item.MouseEnter+=(s,e)=>{item.BorderBrush=B(Purple);item.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=10,ShadowDepth=2,Opacity=.22};Fade(item,.82,1,140);};
         item.MouseLeave+=(s,e)=>{item.BorderBrush=B(focus?"#6752AA":Line);item.Effect=null;};
         item.MouseLeftButtonUp+=(s,e)=>{if(Keyboard.Modifiers==ModifierKeys.Control){if(!picked.Add(a))picked.Remove(a);}else{picked.Clear();selected=a;}Refresh();};
-        item.MouseRightButtonUp+=(s,e)=>MenuFor(a,more);return item;
+        item.MouseLeftButtonDown+=(s,e)=>{if(e.ClickCount==2){e.Handled=true;Edit(a);}};item.MouseRightButtonUp+=(s,e)=>MenuFor(a,more);return item;
     }
     List<double> cpu=new List<double>(),ram=new List<double>();
     Canvas graph,mem;TextBlock status,webTime;
@@ -195,7 +201,7 @@ partial class Rejoin {
         var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
         timer.Tick+=(s,e)=>{
 
-            proc.Refresh();var now=DateTime.UtcNow;var cur=proc.TotalProcessorTime;
+            if(watched!=null)TickGame(PlayerCount(),DateTime.UtcNow);proc.Refresh();var now=DateTime.UtcNow;var cur=proc.TotalProcessorTime;
             cpu.Add(Math.Min(100,(cur-last).TotalMilliseconds*100/Math.Max(1,(now-lastAt).TotalMilliseconds)/Environment.ProcessorCount));
             ram.Add(proc.WorkingSet64/1048576.0);lastAt=now;last=cur;
             if(cpu.Count>60){cpu.RemoveAt(0);ram.RemoveAt(0);}

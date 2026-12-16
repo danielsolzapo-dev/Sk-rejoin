@@ -32,7 +32,7 @@ partial class Rejoin {
         try{
             openLink(LoginUrl);
             Toast("Conclua o login no navegador");
-            events.Insert(0,DateTime.Now.ToString("HH:mm")+"   •   Página de login solicitada");
+            Log("Página de login solicitada");
         }catch{Toast("Não foi possível abrir o navegador");}
     }
     void Join(Account a){
@@ -42,17 +42,18 @@ partial class Rejoin {
         Persist();
         try{
             openLink(link);
-            events.Insert(0,DateTime.Now.ToString("HH:mm")+"   "+a.Name+"   •   Reconexão solicitada");
+            recent.Remove(a.Place);recent.Insert(0,a.Place);if(recent.Count>10)recent.RemoveAt(10);
+            Log(a.Name+"   •   Reconexão solicitada");
             Toast("Confirme a abertura no Roblox");
         }catch{Toast("Tente abrir a página do jogo");}
-        Refresh();
+        if(active==0)Refresh();
     }
     void Visit(Account a,bool game){
         string link=Url(game?a.Place:a.User,game);
         if(link==null){Toast(game?"Informe um Place ID válido":"Edite o ID público do usuário");return;}
         try{
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(link){UseShellExecute=true});
-            events.Insert(0,DateTime.Now.ToString("HH:mm")+"   "+a.Name+(game?"   •   Página do jogo":"   •   Perfil público"));
+            Log(a.Name+(game?"   •   Página do jogo":"   •   Perfil público"));
             Toast("Link enviado ao navegador");
         }catch{Toast("Não foi possível abrir o navegador");}
     }
@@ -119,6 +120,20 @@ partial class Rejoin {
         w.selected.Instance=server;w.Join(w.selected);w.LoadLocal();
         if(w.accounts.Single().Instance!=server || links.Last()!=links[1]+"&gameInstanceId="+server)throw new Exception("Servidor");
         if(JoinUrl("123","abc")!=null || JoinUrl("123&x=2","")!=null || JoinUrl("0",server)!=null)throw new Exception("Validação");
+        w.LoadHistory();
+        if(w.recent.Single()!="123" || !w.events.Any(x=>x.Contains("Reconexão")))throw new Exception("Histórico");
+        TestSignature();
+        w.Open(0);var target=w.selected;var now=DateTime.UtcNow;
+        w.watched=target;w.watchedLink=JoinUrl(target.Place,target.Instance);
+        int before=links.Count;
+        w.TickGame(0,now);w.TickGame(1,now);w.TickGame(0,now);
+        w.TickGame(0,now.AddSeconds(14));
+        if(links.Count!=before)throw new Exception("Retorno antecipado");
+        w.TickGame(0,now.AddSeconds(15));w.TickGame(0,now.AddSeconds(45));
+        if(links.Count!=before+1 || w.watched!=null)throw new Exception("Retorno");
+        w.watched=target;w.watchedLink=JoinUrl(target.Place,target.Instance);w.TickGame(2,now);
+        if(w.watched!=null)throw new Exception("Vários clientes");
+        w.Forget(target);w.Undo();if(w.accounts.Single()!=target)throw new Exception("Desfazer");
         w.accounts.Clear();w.Refresh();if(w.selected!=null)throw new Exception("Vazio");
         
         

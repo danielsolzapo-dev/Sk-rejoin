@@ -3,11 +3,11 @@ using System.IO;
 using System.Windows;
 using System.Diagnostics;
 using System.Reflection;
-[assembly: AssemblyVersion("0.15.6.0")]
-[assembly: AssemblyFileVersion("0.15.6.0")]
+[assembly: AssemblyVersion("0.15.7.0")]
+[assembly: AssemblyFileVersion("0.15.7.0")]
 [assembly: AssemblyProduct("SK Rejoin")]
 partial class Rejoin {
-    const string VersionLabel = "0.15.6";
+    const string VersionLabel = "0.15.7";
     void StartupReady(object sender, EventArgs args) {
         ContentRendered -= StartupReady;
         string confirm = Environment.GetEnvironmentVariable("REJOIN_UPDATE_CONFIRM");
