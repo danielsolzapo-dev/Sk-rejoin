@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 0.15.5 — identidade visual SK Rejoin 03
+
+- Integra a barra lateral vertical com as seis áreas já existentes do aplicativo.
+- Adiciona seis paletas: Violeta, Azul, Menta, Rosa, Preto e Branco.
+- Permite aplicar uma cor de destaque HEX personalizada e salvá-la nas preferências visuais.
+- Amplia a janela inicial respeitando a área útil e a escala DPI do monitor.
+- Mantém a tabela real, seleção múltipla, filtros, ordenação, colunas, detalhes, menus, atalhos e integrações existentes.
+- Preserva contas, sessões, perfis, reconexão, Heartbeat, Discord, atualizações e bandeja sem copiar as ações simuladas da prévia WPF.
+
 ## 0.15.4 — painel nativo redesenhado e status Discord
 
 - Troca a navegação lateral pela barra horizontal e alinha métricas, contas e detalhes na mesma área compacta da janela nativa.
