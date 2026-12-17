@@ -41,7 +41,7 @@ class Desktop(WorkspaceUI):
         scale = theme.scale_for(root)
         self.ui_scale = scale
         area_x, area_y, area_width, area_height = theme.work_area(root)
-        requested_width, requested_height = (round(784 * scale), round(420 * scale))
+        requested_width, requested_height = (round(1220 * scale), round(786 * scale))
         width, height = requested_width, requested_height
         width = min(width, area_width - 40)
         height = min(height, area_height - 80)
@@ -49,7 +49,7 @@ class Desktop(WorkspaceUI):
         self.compact_layout = width <= round(1000 * scale)
         self.condensed_navigation = width < requested_width
         root.geometry(f'{width}x{height}{area_x + 20:+d}{area_y + 20:+d}')
-        root.minsize(min(round(720 * scale), area_width - 40), min(round(350 * scale), area_height - 80))
+        root.minsize(min(round(980 * scale), area_width - 40), min(round(650 * scale), area_height - 80))
         root.configure(bg=BG)
         root.option_add('*Font', ('Segoe UI', 9))
         style = ttk.Style(root)
@@ -67,20 +67,55 @@ class Desktop(WorkspaceUI):
             style.configure(direction + '.TScrollbar', background='#454545', troughcolor=BG, bordercolor=LINE, lightcolor=LINE, darkcolor=LINE, arrowsize=13, borderwidth=0)
         self.compact = True
         self.workspace = workspace = tk.Frame(root, bg=BG)
-        workspace.pack(fill='both', expand=True, padx=6, pady=4)
+        workspace.pack(fill='both', expand=True, padx=8, pady=8)
         workspace.grid_rowconfigure(0, weight=1)
         workspace.grid_columnconfigure(0, weight=1)
-        self.main_area = tk.Frame(workspace, bg=BG)
-        self.main_area.grid(row=0, column=0, sticky='nsew')
-        self.nav_bar = tk.Frame(self.main_area, bg=BG)
-        self.nav_bar.pack(fill='x', pady=(2, 5))
+        self.app_shell = tk.Frame(workspace, bg=BG)
+        self.app_shell.grid(row=0, column=0, sticky='nsew')
+        self.app_shell.grid_rowconfigure(0, weight=1)
+        self.app_shell.grid_columnconfigure(1, weight=1)
+        self.nav_bar = tk.Frame(self.app_shell, bg=PANEL, width=round(188*scale), padx=12, pady=18)
+        self.nav_bar.grid(row=0, column=0, sticky='ns', padx=(0, 10))
+        self.nav_bar.grid_propagate(False)
+        self.sidebar_brand = tk.Label(self.nav_bar, text='SK Rejoin', bg=PANEL, fg=TEXT,
+                                      font=('Segoe UI', 19, 'bold'), anchor='w')
+        self.sidebar_brand.pack(fill='x', pady=(5, 1))
+        self.sidebar_subtitle = tk.Label(self.nav_bar, text='ESPAÇO LOCAL', bg=PANEL, fg=MUTED,
+                                         font=('Segoe UI', 8, 'bold'), anchor='w')
+        self.sidebar_subtitle.pack(fill='x', pady=(0, 30))
+        tk.Label(self.nav_bar, text='NAVEGAÇÃO', bg=PANEL, fg=MUTED,
+                 font=('Segoe UI', 8, 'bold'), anchor='w').pack(fill='x', pady=(0, 10))
         self.sidebar_nav = {}
-        for title, glyph, action in [('Contas', '⌂', lambda: self.navigate('Contas')), ('Diagnóstico', '▥', lambda: self.navigate_action('Diagnóstico', self.diagnostic)), ('Atividade', '◷', lambda: self.navigate_action('Atividade', self.history)), ('Atualizações', '◴', lambda: self.navigate_action('Atualizações', self.updates)), ('Configurações', '⚙', lambda: self.navigate_action('Configurações', self.show_config)), ('Sobre', 'ⓘ', lambda: self.navigate_action('Sobre', self.show_about))]:
-            nav = self.rounded_button(self.nav_bar, f'{glyph}  {title}', action, nav=True,
-                                      height=round(31*scale))
+        for title, glyph, action in [('Contas', '⌂', lambda: self.navigate('Contas')),
+                                     ('Diagnóstico', '▥', lambda: self.navigate_action('Diagnóstico', self.diagnostic)),
+                                     ('Atividade', '◷', lambda: self.navigate_action('Atividade', self.history)),
+                                     ('Atualizações', '◴', lambda: self.navigate_action('Atualizações', self.updates)),
+                                     ('Configurações', '⚙', lambda: self.navigate_action('Configurações', self.show_config)),
+                                     ('Sobre', 'ⓘ', lambda: self.navigate_action('Sobre', self.show_about))]:
+            nav = self.rounded_button(self.nav_bar, f'{glyph}   {title}', action, nav=True,
+                                      height=round(43*scale))
             nav._sk_nav_title = title
-            nav.pack(side='left', padx=(0, 4))
+            nav.pack(fill='x', pady=3)
             self.sidebar_nav[title] = nav
+        theme_area = tk.Frame(self.nav_bar, bg=PANEL)
+        theme_area.pack(side='bottom', fill='x', pady=(14, 2))
+        self.sidebar_theme_label = tk.Label(theme_area, text='TEMA  /  VIOLETA', bg=PANEL, fg=MUTED,
+                                            font=('Segoe UI', 8, 'bold'), anchor='w')
+        self.sidebar_theme_label.pack(fill='x', pady=(0, 10))
+        dots = tk.Frame(theme_area, bg=PANEL)
+        dots.pack(fill='x')
+        self.theme_dots = []
+        for mode, title in [('violet','Violeta'),('blue','Azul'),('mint','Menta'),
+                            ('pink','Rosa'),('black','Preto'),('white','Branco')]:
+            dot = tk.Button(dots, text='●', font=('Segoe UI Symbol', 13), width=2, padx=0, pady=0,
+                            bd=0, relief='flat', cursor='hand2', bg=PANEL,
+                            command=lambda m=mode: self.choose_theme(m))
+            dot._sk_theme_mode = mode
+            dot.pack(side='left', padx=(0, 3))
+            self.theme_dots.append(dot)
+            self.install_tooltip(dot, title)
+        self.main_area = tk.Frame(self.app_shell, bg=BG)
+        self.main_area.grid(row=0, column=1, sticky='nsew')
         menubar = tk.Menu(root, tearoff=False, bg=PANEL, fg=TEXT, activebackground='#3b587b', activeforeground='white')
         accounts_menu = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
         for title, action in ((tr('ui_9e77511a41de'), self.password_dialog), (tr('ui_3b85b826d713'), self.import_dialog), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_b6ae7ef07df1'), self.remove)):
