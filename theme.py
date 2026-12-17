@@ -21,10 +21,45 @@ MIDNIGHT_AURORA = dict(bg='#101018', surface='#191927', border='#34344A', text='
                        warning='#FFC66D', error='#FF7185', info='#00D4C7', field='#141421',
                        button='#24243A', primary='#00D4C7', selection='#10282F', alternate='#191927',
                        hover='#30304A', elevated='#24243A', primary_text='#101018', row_height=46)
+
+# Six accent identities adapted from the native Windows visual preview.
+VIOLET = dict(bg='#0E101A', surface='#171A27', border='#2A2F42', text='#F3F4FF',
+              muted='#B6BAD0', accent='#B99DFF', secondary='#B99DFF', success='#49E1B1',
+              warning='#FFCF78', error='#FF8DA1', info='#B99DFF', field='#101320',
+              button='#222637', primary='#845AFF', selection='#2A2347', alternate='#121521',
+              hover='#34394F', elevated='#211E38', primary_text='#000000', row_height=46)
+BLUE = dict(bg='#0B1422', surface='#142238', border='#29415F', text='#EFF6FF',
+            muted='#B5C7DD', accent='#83BFFF', secondary='#83BFFF', success='#6BE0B5',
+            warning='#FFD080', error='#FF9AA7', info='#83BFFF', field='#0D1B2D',
+            button='#203653', primary='#2563EB', selection='#1B3150', alternate='#112038',
+            hover='#2B4668', elevated='#1C304B', primary_text='#FFFFFF', row_height=46)
+MINT = dict(bg='#0C1717', surface='#142522', border='#29463E', text='#F0FFF9',
+            muted='#B3D4C8', accent='#5FEEC3', secondary='#5FEEC3', success='#5FEEC3',
+            warning='#FFD17A', error='#FF9AA7', info='#7EE8D0', field='#0E201C',
+            button='#203A32', primary='#138D71', selection='#1A3B31', alternate='#11201D',
+            hover='#315348', elevated='#1B302A', primary_text='#FFFFFF', row_height=46)
+ROSE = dict(bg='#1B1018', surface='#291725', border='#513047', text='#FFF2F8',
+            muted='#D7B8CA', accent='#FF97C7', secondary='#FF97C7', success='#70DDB6',
+            warning='#FFD080', error='#FF9AA7', info='#FF97C7', field='#21121D',
+            button='#3A2334', primary='#B92C70', selection='#48243A', alternate='#241520',
+            hover='#56364C', elevated='#342033', primary_text='#FFFFFF', row_height=46)
+MONO_DARK = dict(bg='#000000', surface='#101010', border='#343434', text='#FFFFFF',
+                 muted='#D0D0D0', accent='#FFFFFF', secondary='#FFFFFF', success='#D5D5D5',
+                 warning='#FFFFFF', error='#EEEEEE', info='#FFFFFF', field='#080808',
+                 button='#222222', primary='#F0F0F0', selection='#333333', alternate='#141414',
+                 hover='#444444', elevated='#242424', primary_text='#000000', row_height=46)
+MONO_LIGHT = dict(bg='#F4F4F4', surface='#FFFFFF', border='#DADADA', text='#111111',
+                  muted='#555555', accent='#111111', secondary='#111111', success='#245B43',
+                  warning='#805500', error='#A32222', info='#111111', field='#F7F7F7',
+                  button='#EAEAEA', primary='#222222', selection='#E0E0E0', alternate='#F3F3F3',
+                  hover='#DDDDDD', elevated='#FFFFFF', primary_text='#FFFFFF', row_height=46)
+
 # Compatibility aliases for existing call sites and saved preferences.
 DARK = DARK_PREMIUM
 LIGHT = CLASSIC
 PALETTES = {'classic': CLASSIC, 'dark_premium': DARK_PREMIUM, 'midnight_aurora': MIDNIGHT_AURORA,
+            'violet': VIOLET, 'blue': BLUE, 'mint': MINT, 'rose': ROSE,
+            'mono_dark': MONO_DARK, 'mono_light': MONO_LIGHT,
             'dark': DARK_PREMIUM, 'light': CLASSIC, 'system': DARK_PREMIUM}
 # Original colors are aliases so existing dialogs can migrate incrementally.
 ALIASES = {'#242424':'bg', '#2d2d2d':'surface', '#505050':'border', '#eeeeee':'text',
@@ -58,6 +93,22 @@ def resolve(color, palette):
         for name, value in source.items():
             if str(color).lower() == value: return palette[name]
     return color
+
+
+
+def with_accent(palette, color):
+    """Return a palette copy with a user-selected accent, without mutating presets."""
+    import re
+    if not isinstance(color, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', color):
+        return dict(palette)
+    result = dict(palette)
+    color = color.upper()
+    result.update(accent=color, secondary=color, info=color, primary=color)
+    rgb = [int(color[i:i+2], 16) / 255 for i in (1, 3, 5)]
+    linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in rgb]
+    luminance = .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2]
+    result['primary_text'] = '#000000' if luminance > .179 else '#FFFFFF'
+    return result
 
 
 def apply(root, palette, scale=1.0, effects_enabled=True, animation_intensity='suave', compact_layout=False):

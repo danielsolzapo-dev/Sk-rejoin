@@ -49,7 +49,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
                 if shortcut:
                     menu.entryconfigure(index, accelerator=shortcut)
         view = self.root.nametowidget(self.menubar.entrycget(2, 'menu'))
-        for label, mode in [('Classic', 'classic'), ('Dark Premium', 'dark_premium'), ('Midnight Aurora', 'midnight_aurora')]:
+        for label, mode in [('Classic', 'classic'), ('Dark Premium', 'dark_premium'), ('Midnight Aurora', 'midnight_aurora'), ('Violeta', 'violet'), ('Azul', 'blue'), ('Menta', 'mint'), ('Rosa', 'rose'), ('Preto', 'mono_dark'), ('Branco', 'mono_light')]:
             view.add_radiobutton(label=label, variable=self.theme_choice, value=mode, command=lambda m=mode: self.choose_theme(m))
         view.add_command(label=tr('ui_b489c2383f34'), command=self.column_dialog)
         view.add_command(label=tr('ui_318f59b9332a'), command=self.first_run)
@@ -122,7 +122,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.notify_option.set(bool(prefs.get('notifications', False)))
         stored_theme = {'dark':'dark_premium','light':'classic'}.get(prefs.get('theme'), prefs.get('theme', 'dark_premium'))
         if stored_theme == 'system': stored_theme = 'classic' if system == 'light' else 'dark_premium'
-        if stored_theme not in ('classic','dark_premium','midnight_aurora'): stored_theme='dark_premium'
+        if stored_theme not in theme.PALETTES: stored_theme='dark_premium'
         self.theme_choice.set(stored_theme)
         self.apply_theme(stored_theme)
         columns = [c for c in prefs.get('columns', []) if c in self.table['columns']]
@@ -159,7 +159,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         Thread(target=worker, daemon=True).start()
 
     def choose_theme(self, mode):
-        if mode not in ('classic', 'dark_premium', 'midnight_aurora'):
+        if mode not in theme.PALETTES:
             mode = 'dark_premium'
         self.ui_prefs['theme'] = mode
         self.theme_choice.set(mode)
@@ -170,7 +170,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         mode = {'dark':'dark_premium','light':'classic'}.get(mode, mode)
         if mode in ('classic','dark_premium','midnight_aurora') and hasattr(self, 'theme_choice'):
             self.theme_choice.set(mode)
-        self.palette = dict(theme.PALETTES.get(mode, theme.DARK_PREMIUM))
+        self.palette = theme.with_accent(theme.PALETTES.get(mode, theme.DARK_PREMIUM), self.ui_prefs.get('customAccent', ''))
         theme.apply(self.root, self.palette, getattr(self, 'ui_scale', 1.0),
                     bool(self.ui_prefs.get('effectsEnabled', True)), self.ui_prefs.get('animationIntensity', 'suave'),
                     getattr(self, 'compact_layout', False))
@@ -459,7 +459,13 @@ class WorkspaceUI(RefinedUI, MuMuUI):
         self.label(appearance, 'Escolha uma identidade visual. A mudança é aplicada e salva imediatamente.', color=self.palette['muted'], wrap=630).pack(anchor='w', padx=16, pady=(0, 8))
         self.theme_cards = {}
         for mode, title, description in (
-            ('classic', 'Classic', 'Visual original do SK Rejoin, com cores e organização clássicas.'),
+            ('violet', 'Violeta', 'A identidade roxa da prévia nativa, com superfícies profundas.'),
+            ('blue', 'Azul', 'Azul elétrico com superfícies azul-noite.'),
+            ('mint', 'Menta', 'Verde menta e tons escuros de alto contraste.'),
+            ('rose', 'Rosa', 'Rosa vibrante com superfícies ameixa.'),
+            ('mono_dark', 'Preto', 'Monocromático escuro, sem cores decorativas.'),
+            ('mono_light', 'Branco', 'Monocromático claro e minimalista.'),
+            ('classic', 'Classic', 'Visual clássico do SK Rejoin.'),
             ('dark_premium', 'Dark Premium', 'Superfícies azul-noite com acentos violeta e azul.'),
             ('midnight_aurora', 'Midnight Aurora', 'Tema futurista com acentos turquesa e violeta.'),
         ):
@@ -482,6 +488,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
             select = self.settings_button(card, 'Aplicar', lambda m=mode: self.choose_theme(m), True)
             select.pack(side='right', padx=(8, 0))
             self.theme_cards[mode] = (card, preview, title_label, desc_label, select)
+        self.settings_button(appearance, 'Cor de destaque personalizada…', self.choose_custom_accent).pack(anchor='w', padx=16, pady=(8, 2))
         self.effects_option = tk.BooleanVar(value=self.ui_prefs.get('effectsEnabled', True))
         tk.Checkbutton(appearance, text='Ativar efeitos visuais e feedback hover', variable=self.effects_option,
                        command=self.save_visual_options).pack(anchor='w', padx=16, pady=(10, 2))
@@ -504,14 +511,24 @@ class WorkspaceUI(RefinedUI, MuMuUI):
     def refresh_appearance_cards(self):
         for mode, card_data in getattr(self, 'theme_cards', {}).items():
             card, preview, title, description, button = card_data
-            palette = theme.PALETTES[mode]
             selected = self.theme_choice.get() == mode
+            palette = theme.with_accent(theme.PALETTES[mode], self.ui_prefs.get('customAccent', '') if selected else '')
             card.config(bg=self.palette['elevated'], highlightbackground=self.palette['primary'] if selected else self.palette['border'])
             for swatch, token in preview:
                 swatch.config(bg=palette[token])
             title.config(bg=self.palette['elevated'], fg=self.palette['text'])
             description.config(bg=self.palette['elevated'], fg=self.palette['muted'])
             button.config(text='Selecionado' if selected else 'Aplicar')
+
+    def choose_custom_accent(self):
+        from tkinter import colorchooser
+        initial = self.ui_prefs.get('customAccent') or self.palette.get('accent', '#845AFF')
+        result = colorchooser.askcolor(color=initial, parent=self.settings_window, title='Cor de destaque')
+        if not result or not result[1]:
+            return
+        self.ui_prefs['customAccent'] = result[1].upper()
+        self.apply_theme(self.theme_choice.get())
+        self.persist_ui()
 
     def save_visual_options(self):
         self.ui_prefs['effectsEnabled'] = bool(self.effects_option.get())
@@ -522,7 +539,7 @@ class WorkspaceUI(RefinedUI, MuMuUI):
     def reset_visual_options(self):
         self.effects_option.set(True)
         self.animation_choice.set('Suave')
-        self.ui_prefs.update(effectsEnabled=True, animationIntensity='suave')
+        self.ui_prefs.update(effectsEnabled=True, animationIntensity='suave', customAccent='')
         self.choose_theme('dark_premium')
         self.persist_ui()
 
