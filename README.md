@@ -1,6 +1,6 @@
 # SK Rejoin
 
-Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões por Heartbeat. A versão 0.15.5 usa o painel nativo do Windows e permite selecionar várias contas no painel do Discord.
+Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões por Heartbeat. A versão 0.15.8 usa o painel nativo do Windows e permite selecionar várias contas no painel do Discord.
 
 ### Interface nativa (0.15.2)
 
