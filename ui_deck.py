@@ -406,4 +406,3 @@ class Deck:
         c.configure(scrollregion=(0,0,w,height),yscrollincrement=24)
         if height>c.winfo_height():self.scroll.place(relx=1,anchor='ne',relheight=1)
         else:self.scroll.place_forget()
-

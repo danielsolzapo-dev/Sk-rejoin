@@ -111,4 +111,3 @@ diálogo. Cada exportação é de uma única conta, e a área de transferência 
 após 30 segundos se você ainda não tiver copiado outro texto. Isso não apaga
 históricos ou cópias já mantidas por outros aplicativos. Fechar o Rejoin antes do
 prazo interrompe o timer; limpe a área de transferência manualmente nesse caso.
-
