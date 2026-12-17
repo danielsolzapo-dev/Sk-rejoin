@@ -39,3 +39,11 @@ A tabela real foi mantida em vez de substituída pelos cartões fictícios do pr
 ## Testes
 
 A suíte Windows do workflow `.github/workflows/release.yml` continua sendo a validação de referência: compilação, contratos de Heartbeat, autenticação, cofre, reconexão, sessão, integração externa, interface, captura visual e empacotamento PyInstaller. O teste de UI foi ampliado para validar as seis paletas, a barra lateral e a cor personalizada.
+
+## Validação final da versão 0.15.8
+
+- Base validada: tag estável `v0.15.4`, sem recuperar a linha 0.15.7.
+- Testes automatizados: compilação Python, compilação Heartbeat/Luau, contratos de sessão/autenticação/cofre/reconexão/integrações, tokens visuais, refinamento da UI, workspace, visual e atualização — todos aprovados no Windows CI.
+- Capturas antes/depois geradas com sucesso em 100% e 150% de escala.
+- Build Windows PyInstaller concluído; artefato `RejoinDesk-Windows` gerado.
+- As ações de demonstração da prévia WPF não foram incorporadas.
