@@ -16,8 +16,8 @@ CLASSIC = dict(bg='#242424', surface='#2d2d2d', border='#505050', text='#eeeeee'
 def _visual_palette(accent, tint, light=False, monochrome=False):
     if light:
         return dict(bg='#F4F4F8', surface='#FFFFFF', border='#DADCE5', text='#171923',
-                    muted='#656A7B', accent=accent, success='#138A62', warning='#A66A12',
-                    error='#C83F55', info=accent, field='#F0F1F6', button='#E9EAF1',
+                    muted='#656A7B', accent=accent, success='#08734F', warning='#805000',
+                    error='#B4233B', info=accent, field='#F0F1F6', button='#E9EAF1',
                     primary=accent, selection='#EAE4FF', alternate='#F6F6FA',
                     hover='#E1E2EB', elevated='#FFFFFF', secondary=accent,
                     primary_text='#FFFFFF', row_height=34)
@@ -29,11 +29,11 @@ def _visual_palette(accent, tint, light=False, monochrome=False):
                     hover='#343434', elevated='#202020', secondary=accent,
                     primary_text='#111111' if accent == '#FFFFFF' else '#FFFFFF', row_height=34)
     return dict(bg='#0E101A', surface='#171A27', border='#2A2F42', text='#F3F4FF',
-                muted='#A1A6BE', accent=accent, success='#49E1B1', warning='#FFBF68',
-                error='#FF788E', info=accent, field='#101320', button='#222637',
+                muted='#A1A6BE', accent=tint, success='#49E1B1', warning='#FFBF68',
+                error='#FF788E', info=tint, field='#101320', button='#222637',
                 primary=accent, selection='#211E38', alternate='#191D2B',
                 hover='#34394F', elevated='#202438', secondary=tint,
-                primary_text='#FFFFFF', row_height=34)
+                primary_text='#000000', row_height=34)
 
 
 VIOLET = _visual_palette('#845AFF', '#B99DFF')
