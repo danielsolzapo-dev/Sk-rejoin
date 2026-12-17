@@ -1,6 +1,7 @@
 """Presentation-only extensions. Workers do I/O; Tk callbacks only render and dispatch."""
 from ui_text import tr
 import json
+import re
 import time
 from threading import Thread
 import tkinter as tk
@@ -48,8 +49,10 @@ class WorkspaceUI(RefinedUI):
                 if shortcut:
                     menu.entryconfigure(index, accelerator=shortcut)
         view = self.root.nametowidget(self.menubar.entrycget(2, 'menu'))
-        for label, mode in [('Classic', 'classic'), ('Dark Premium', 'dark_premium'), ('Midnight Aurora', 'midnight_aurora')]:
-            view.add_radiobutton(label=label, variable=self.theme_choice, value=mode, command=lambda m=mode: self.choose_theme(m))
+        for label, mode in [('Violeta', 'violet'), ('Azul', 'blue'), ('Menta', 'mint'),
+                            ('Rosa', 'pink'), ('Preto', 'black'), ('Branco', 'white')]:
+            view.add_radiobutton(label=label, variable=self.theme_choice, value=mode,
+                                 command=lambda m=mode: self.choose_theme(m))
         view.add_command(label=tr('ui_b489c2383f34'), command=self.column_dialog)
         view.add_command(label=tr('ui_318f59b9332a'), command=self.first_run)
         self.table.bind('<Control-a>', lambda e: (self.select_all(), 'break')[-1])
@@ -118,8 +121,11 @@ class WorkspaceUI(RefinedUI):
         self.minimize_option.set(bool(prefs.get('minimizeToTray', True)))
         self.notify_option.set(bool(prefs.get('notifications', False)))
         stored_theme = {'dark':'dark_premium','light':'classic'}.get(prefs.get('theme'), prefs.get('theme', 'dark_premium'))
-        if stored_theme == 'system': stored_theme = 'classic' if system == 'light' else 'dark_premium'
-        if stored_theme not in ('classic','dark_premium','midnight_aurora'): stored_theme='dark_premium'
+        if stored_theme == 'system': stored_theme = 'white' if system == 'light' else 'violet'
+        legacy = {'dark_premium':'violet', 'midnight_aurora':'mint'}
+        stored_theme = legacy.get(stored_theme, stored_theme)
+        if stored_theme not in ('classic','violet','blue','mint','pink','black','white','custom'):
+            stored_theme='violet'
         self.theme_choice.set(stored_theme)
         self.apply_theme(stored_theme)
         columns = [c for c in prefs.get('columns', []) if c in self.table['columns']]
@@ -156,23 +162,48 @@ class WorkspaceUI(RefinedUI):
         Thread(target=worker, daemon=True).start()
 
     def choose_theme(self, mode):
-        if mode not in ('classic', 'dark_premium', 'midnight_aurora'):
-            mode = 'dark_premium'
+        if mode not in ('classic', 'violet', 'blue', 'mint', 'pink', 'black', 'white', 'custom'):
+            mode = 'violet'
         self.ui_prefs['theme'] = mode
         self.theme_choice.set(mode)
         self.apply_theme(mode)
         self.persist_ui()
 
+    def apply_custom_accent(self):
+        value = self.custom_accent.get().strip()
+        if not re.fullmatch(r'#[0-9a-fA-F]{6}', value):
+            messagebox.showerror('Cor personalizada', 'Informe uma cor hexadecimal válida, por exemplo #845AFF.', parent=self.settings_window)
+            return
+        self.ui_prefs['customAccent'] = value.upper()
+        self.choose_theme('custom')
+
     def apply_theme(self, mode):
-        mode = {'dark':'dark_premium','light':'classic'}.get(mode, mode)
-        if mode in ('classic','dark_premium','midnight_aurora') and hasattr(self, 'theme_choice'):
+        mode = {'dark':'violet','dark_premium':'violet','midnight_aurora':'mint',
+                'light':'classic'}.get(mode, mode)
+        if mode in ('classic','violet','blue','mint','pink','black','white','custom') and hasattr(self, 'theme_choice'):
             self.theme_choice.set(mode)
-        self.palette = dict(theme.PALETTES.get(mode, theme.DARK_PREMIUM))
+        self.palette = dict(theme.PALETTES.get(mode, theme.VIOLET))
+        if mode == 'custom':
+            accent = str(self.ui_prefs.get('customAccent', '#845AFF'))
+            if re.fullmatch(r'#[0-9a-fA-F]{6}', accent):
+                self.palette.update(accent=accent, primary=accent, secondary=accent)
+                red, green, blue = (int(accent[i:i+2], 16) for i in (1, 3, 5))
+                self.palette['primary_text'] = '#000000' if .299*red+.587*green+.114*blue > 151 else '#FFFFFF'
         theme.apply(self.root, self.palette, getattr(self, 'ui_scale', 1.0),
                     bool(self.ui_prefs.get('effectsEnabled', True)), self.ui_prefs.get('animationIntensity', 'suave'),
                     getattr(self, 'compact_layout', False))
         if hasattr(self, 'nav_bar'):
-            self.nav_bar.config(bg=self.palette['bg'])
+            self.nav_bar.config(bg=self.palette['surface'])
+            if hasattr(self, 'sidebar_brand'):
+                self.sidebar_brand.config(bg=self.palette['surface'], fg=self.palette['text'])
+            if hasattr(self, 'sidebar_subtitle'):
+                self.sidebar_subtitle.config(bg=self.palette['surface'], fg=self.palette['muted'])
+            if hasattr(self, 'sidebar_theme_label'):
+                self.sidebar_theme_label.config(bg=self.palette['surface'], fg=self.palette['muted'])
+            for index, dot in enumerate(getattr(self, 'theme_dots', [])):
+                mode = ('violet','blue','mint','pink','black','white')[index]
+                color = theme.PALETTES[mode]['primary']
+                dot.config(bg=color, highlightbackground=self.palette['accent'] if self.theme_choice.get()==mode else self.palette['border'])
             for title, button in self.sidebar_nav.items():
                 active = title == getattr(self, 'current_page', 'Contas')
                 if getattr(button, '_rounded_button', False):
@@ -451,12 +482,15 @@ class WorkspaceUI(RefinedUI):
         self.label(reconnection, tr('ui_8cc542df4c1a'), wrap=630).pack(anchor='w', padx=16, pady=8)
         self.settings_button(reconnection, tr('ui_ffb6856e5ba3'), self.toggle_controls, True).pack(anchor='w', padx=16, pady=8)
         self.label(appearance, 'Aparência', size=14, bold=True).pack(anchor='w', padx=16, pady=(12, 4))
-        self.label(appearance, 'Escolha uma identidade visual. A mudança é aplicada e salva imediatamente.', color=self.palette['muted'], wrap=630).pack(anchor='w', padx=16, pady=(0, 8))
+        self.label(appearance, 'Escolha uma das seis paletas da identidade SK Rejoin 03. A mudança é aplicada e salva imediatamente.', color=self.palette['muted'], wrap=630).pack(anchor='w', padx=16, pady=(0, 8))
         self.theme_cards = {}
         for mode, title, description in (
-            ('classic', 'Classic', 'Visual original do SK Rejoin, com cores e organização clássicas.'),
-            ('dark_premium', 'Dark Premium', 'Superfícies azul-noite com acentos violeta e azul.'),
-            ('midnight_aurora', 'Midnight Aurora', 'Tema futurista com acentos turquesa e violeta.'),
+            ('violet', 'Violeta', 'A identidade principal: fundo noturno e destaque violeta.'),
+            ('blue', 'Azul', 'Destaques azuis sobre superfícies escuras.'),
+            ('mint', 'Menta', 'Destaques verde-menta e contraste suave.'),
+            ('pink', 'Rosa', 'Destaques rosa com cartões escuros.'),
+            ('black', 'Preto', 'Tema monocromático de alto contraste.'),
+            ('white', 'Branco', 'Tema claro com superfícies limpas.'),
         ):
             card = tk.Frame(appearance, padx=12, pady=9, highlightthickness=1)
             card.pack(fill='x', padx=16, pady=5)
@@ -477,6 +511,13 @@ class WorkspaceUI(RefinedUI):
             select = self.settings_button(card, 'Aplicar', lambda m=mode: self.choose_theme(m), True)
             select.pack(side='right', padx=(8, 0))
             self.theme_cards[mode] = (card, preview, title_label, desc_label, select)
+        custom_row = tk.Frame(appearance)
+        custom_row.pack(fill='x', padx=16, pady=(10, 4))
+        self.label(custom_row, 'Cor personalizada  •  #RRGGBB', color=self.palette['muted']).pack(side='left')
+        self.custom_accent = tk.Entry(custom_row, width=10)
+        self.custom_accent.insert(0, self.ui_prefs.get('customAccent', '#845AFF'))
+        self.custom_accent.pack(side='left', padx=(10, 6), ipady=4)
+        self.settings_button(custom_row, 'Aplicar', self.apply_custom_accent, True).pack(side='left')
         self.effects_option = tk.BooleanVar(value=self.ui_prefs.get('effectsEnabled', True))
         tk.Checkbutton(appearance, text='Ativar efeitos visuais e feedback hover', variable=self.effects_option,
                        command=self.save_visual_options).pack(anchor='w', padx=16, pady=(10, 2))
@@ -517,7 +558,7 @@ class WorkspaceUI(RefinedUI):
         self.effects_option.set(True)
         self.animation_choice.set('Suave')
         self.ui_prefs.update(effectsEnabled=True, animationIntensity='suave')
-        self.choose_theme('dark_premium')
+        self.choose_theme('violet')
         self.persist_ui()
 
     def find_setting(self, query):
