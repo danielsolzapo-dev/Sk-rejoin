@@ -114,6 +114,9 @@ class WorkspaceUI(RefinedUI):
         prefs, system = value
         self.ui_prefs = prefs
         self.system_theme = system
+        if hasattr(self, 'custom_accent'):
+            self.custom_accent.delete(0, 'end')
+            self.custom_accent.insert(0, prefs.get('customAccent', '#845AFF'))
         if hasattr(self, 'effects_option'):
             self.effects_option.set(bool(prefs.get('effectsEnabled', True)))
         if hasattr(self, 'animation_choice'):
@@ -563,7 +566,10 @@ class WorkspaceUI(RefinedUI):
     def reset_visual_options(self):
         self.effects_option.set(True)
         self.animation_choice.set('Suave')
-        self.ui_prefs.update(effectsEnabled=True, animationIntensity='suave')
+        self.ui_prefs.update(effectsEnabled=True, animationIntensity='suave', customAccent='#845AFF')
+        if hasattr(self, 'custom_accent'):
+            self.custom_accent.delete(0, 'end')
+            self.custom_accent.insert(0, '#845AFF')
         self.choose_theme('violet')
         self.persist_ui()
 
