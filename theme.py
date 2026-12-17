@@ -11,28 +11,56 @@ CLASSIC = dict(bg='#242424', surface='#2d2d2d', border='#505050', text='#eeeeee'
                error='#ffa0a0', info='#82b5f2', field='#202020', button='#383838',
                primary='#47698f', selection='#3b587b', alternate='#292929', hover='#464646',
                elevated='#303030', secondary='#739fce', primary_text='#ffffff', row_height=24)
-DARK_PREMIUM = dict(bg='#090D14', surface='#111827', border='#263449', text='#E8EEF6',
-                    muted='#9CA3AF', accent='#548CFF', secondary='#548CFF', success='#35D69A',
-                    warning='#F4BD50', error='#F16B78', info='#548CFF', field='#0D1420',
-                    button='#192334', primary='#7955FF', selection='#241A46', alternate='#111827',
-                    hover='#263449', elevated='#192334', primary_text='#ffffff', row_height=46)
-MIDNIGHT_AURORA = dict(bg='#101018', surface='#191927', border='#34344A', text='#F4F3FF',
-                       muted='#A6A5BC', accent='#8B7CFF', secondary='#8B7CFF', success='#45D6A5',
-                       warning='#FFC66D', error='#FF7185', info='#00D4C7', field='#141421',
-                       button='#24243A', primary='#00D4C7', selection='#10282F', alternate='#191927',
-                       hover='#30304A', elevated='#24243A', primary_text='#101018', row_height=46)
-# Compatibility aliases for existing call sites and saved preferences.
+
+
+def _visual_palette(accent, tint, light=False, monochrome=False):
+    if light:
+        return dict(bg='#F4F4F8', surface='#FFFFFF', border='#DADCE5', text='#171923',
+                    muted='#656A7B', accent=accent, success='#138A62', warning='#A66A12',
+                    error='#C83F55', info=accent, field='#F0F1F6', button='#E9EAF1',
+                    primary=accent, selection='#EAE4FF', alternate='#F6F6FA',
+                    hover='#E1E2EB', elevated='#FFFFFF', secondary=accent,
+                    primary_text='#FFFFFF', row_height=34)
+    if monochrome:
+        return dict(bg='#080808', surface='#141414', border='#343434', text='#F4F4F4',
+                    muted='#B7B7B7', accent=accent, success='#65D6A6', warning='#E6BD70',
+                    error='#FF788E', info=accent, field='#101010', button='#242424',
+                    primary=accent, selection='#303030', alternate='#191919',
+                    hover='#343434', elevated='#202020', secondary=accent,
+                    primary_text='#111111' if accent == '#FFFFFF' else '#FFFFFF', row_height=34)
+    return dict(bg='#0E101A', surface='#171A27', border='#2A2F42', text='#F3F4FF',
+                muted='#A1A6BE', accent=accent, success='#49E1B1', warning='#FFBF68',
+                error='#FF788E', info=accent, field='#101320', button='#222637',
+                primary=accent, selection='#211E38', alternate='#191D2B',
+                hover='#34394F', elevated='#202438', secondary=tint,
+                primary_text='#FFFFFF', row_height=34)
+
+
+VIOLET = _visual_palette('#845AFF', '#B99DFF')
+BLUE = _visual_palette('#338BFF', '#83BFFF')
+MINT = _visual_palette('#20C49A', '#5FEEC3')
+PINK = _visual_palette('#ED5297', '#FF97C7')
+BLACK = _visual_palette('#FFFFFF', '#DDDDDD', monochrome=True)
+WHITE = _visual_palette('#000000', '#333333', light=True)
+DARK_PREMIUM = VIOLET
+MIDNIGHT_AURORA = MINT
 DARK = DARK_PREMIUM
 LIGHT = CLASSIC
-PALETTES = {'classic': CLASSIC, 'dark_premium': DARK_PREMIUM, 'midnight_aurora': MIDNIGHT_AURORA,
-            'dark': DARK_PREMIUM, 'light': CLASSIC, 'system': DARK_PREMIUM}
+PALETTES = {
+    'violet': VIOLET, 'blue': BLUE, 'mint': MINT, 'pink': PINK,
+    'black': BLACK, 'white': WHITE, 'custom': VIOLET,
+    'classic': CLASSIC, 'dark_premium': VIOLET, 'midnight_aurora': MINT,
+    'dark': VIOLET, 'light': CLASSIC, 'system': VIOLET,
+}
 # Original colors are aliases so existing dialogs can migrate incrementally.
 ALIASES = {'#242424':'bg', '#2d2d2d':'surface', '#505050':'border', '#eeeeee':'text',
            '#bcbcbc':'muted', '#82b5f2':'accent', '#383838':'button', '#3b587b':'selection',
            '#303030':'button', '#464646':'hover', '#202020':'field', '#454545':'button',
            '#414141':'button', '#555555':'hover', '#292929':'alternate', '#b4dbb6':'success',
            '#bbbbbb':'muted', '#ffa0a0':'error', '#e9ce8d':'warning', '#47698f':'primary',
-           '#739fce':'hover', '#ffffff':'surface'}
+           '#739fce':'hover', '#ffffff':'surface', '#0e101a':'bg', '#171a27':'surface',
+           '#2a2f42':'border', '#f3f4ff':'text', '#a1a6be':'muted', '#845aff':'accent',
+           '#222637':'button', '#101320':'field', '#211e38':'selection'}
 
 
 def windows_theme():
