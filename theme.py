@@ -58,7 +58,7 @@ ALIASES = {'#242424':'bg', '#2d2d2d':'surface', '#505050':'border', '#eeeeee':'t
            '#303030':'button', '#464646':'hover', '#202020':'field', '#454545':'button',
            '#414141':'button', '#555555':'hover', '#292929':'alternate', '#b4dbb6':'success',
            '#bbbbbb':'muted', '#ffa0a0':'error', '#e9ce8d':'warning', '#47698f':'primary',
-           '#739fce':'hover', '#ffffff':'surface', '#0e101a':'bg', '#171a27':'surface',
+           '#739fce':'hover', '#ffffff':'text', '#0e101a':'bg', '#171a27':'surface',
            '#2a2f42':'border', '#f3f4ff':'text', '#a1a6be':'muted', '#845aff':'accent',
            '#222637':'button', '#101320':'field', '#211e38':'selection'}
 
