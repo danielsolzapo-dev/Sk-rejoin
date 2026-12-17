@@ -85,8 +85,6 @@ class WorkspaceUI(RefinedUI):
         for button in (self.open_button, self.reconnect_button):
             self.install_tooltip(button, lambda b=button: getattr(b, '_sk_reason', '') or b.cget('text'))
         self.install_tooltip(self.place, tr('ui_c7d0f2b4503e'))
-        for variable in (self.start_windows, self.companion_enabled, self.start_weblauncher, self.start_accounts):
-            variable.trace_add('write', lambda *args: setattr(self, 'ui_config_dirty', True))
         self.statusbar = tk.Frame(self.main_area)
         self.statusbar.pack(before=self.tabs, side='bottom', fill='x', pady=(2, 0))
         self.version_chip = self.label(self.statusbar, tr('ui_4176882510c1'), size=8, color=self.palette['muted'])
@@ -775,14 +773,10 @@ class WorkspaceUI(RefinedUI):
         return {279: tr('ui_ef352caf7fcf'), 773: tr('ui_81afd13aac1e'), 403: tr('ui_f7ddd2bce342'), 415: tr('ui_8abf7910dd15'), 429: tr('ui_7f74710ed8f2')}.get(code, '')
 
     def reset_section(self, name):
-        fields = {tr('ui_227221a807e9'): [(self.companion_path, ''), *((field, '10' if key == 'webLauncherDelay' else '20') for key, field in self.start_delays.items())], tr('ui_6291b22cc048'): [(self.rejoin_delay, '20'), (self.max_attempts, '3'), (self.profile_fps, '10'), (self.dimensions['limit'], '2'), (self.dimensions['width'], '320'), (self.dimensions['height'], '240')], tr('ui_fe22d91274fc'): [(self.opt_fps, '10'), (self.opt_folder, '')]}
+        fields = {tr('ui_6291b22cc048'): [(self.rejoin_delay, '20'), (self.max_attempts, '3'), (self.profile_fps, '10'), (self.dimensions['limit'], '2'), (self.dimensions['width'], '320'), (self.dimensions['height'], '240')], tr('ui_fe22d91274fc'): [(self.opt_fps, '10'), (self.opt_folder, '')]}
         for field, value in fields.get(name, []):
             field.delete(0, 'end')
             field.insert(0, value)
-        if name == tr('ui_227221a807e9'):
-            for variable in (self.start_windows, self.companion_enabled, self.start_accounts):
-                variable.set(False)
-            self.start_weblauncher.set(True)
         if name == tr('ui_8ecb9f1828bd'):
             self.choose_theme('dark')
         if name == tr('ui_b6748d4ef8da'):

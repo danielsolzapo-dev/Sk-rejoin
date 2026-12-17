@@ -86,8 +86,8 @@ with tempfile.TemporaryDirectory() as folder:
             ui.show_search()
             window.update_idletasks()
             assert ui.search_field.winfo_viewable()
-            assert len(ui.config_sections.tabs()) == 6
-            assert ui.config_sections.tab(2, 'text') == 'Roblox'
+            assert len(ui.config_sections.tabs()) == 4
+            assert ui.config_sections.tab(1, 'text') == 'Roblox'
             assert not any(ui.config_sections.tab(i, 'text') == 'Reconexão' for i in range(len(ui.config_sections.tabs())))
             for tab in range(len(ui.config_sections.tabs())):
                 ui.select_config_section(tab)

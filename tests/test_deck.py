@@ -78,7 +78,15 @@ def check():
                 for widget in set(root.winfo_children())-old:
                     if isinstance(widget,tk.Toplevel):widget.destroy()
                 ui.pending=False
+            ui.show_optimization()
+            root.update()
+            assert ui.optimization_window.winfo_viewable()
+            ui.optimization_window.withdraw()
             ui.show_config()
+            assert [ui.config_sections.tab(tab,'text') for tab in ui.config_sections.tabs()] == ['Geral','Roblox','Aparência','Avançado']
+            assert not hasattr(ui,'bootstrap_status')
+            assert ui.config_multi.winfo_exists() and hasattr(ui,'block_acc')
+            assert len(ui.config_nav_buttons)==len(ui.config_page_scroll)==4
             for i in range(len(ui.config_sections.tabs())):
                 ui.select_config_section(i)
                 root.update()

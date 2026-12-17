@@ -396,9 +396,7 @@ class Desktop(WorkspaceUI):
             self.config_page_scroll.append((shell, canvas, scrollbar))
             return body
         general = scroll_page(tr('ui_b6748d4ef8da'))
-        boot = scroll_page(tr('ui_227221a807e9'))
         roblox = scroll_page('Roblox')
-        performance = scroll_page(tr('ui_fe22d91274fc'))
         appearance = scroll_page(tr('ui_8ecb9f1828bd'))
         advanced = scroll_page(tr('ui_e0e8ba9a498d'))
         self.build_ui_sections(general, general, appearance, advanced)
@@ -408,7 +406,7 @@ class Desktop(WorkspaceUI):
         heading = tk.Frame(title_row, bg=self.palette['bg'])
         heading.pack(side='left', fill='x', expand=True)
         self.label(heading, 'Preferências do aplicativo', size=15, bold=True).pack(anchor='w')
-        self.label(heading, 'Ajuste aparência, inicialização e comportamento.', size=8, color=self.palette['muted']).pack(anchor='w', pady=(1, 0))
+        self.label(heading, 'Ajuste a aparência e o comportamento.', size=8, color=self.palette['muted']).pack(anchor='w', pady=(1, 0))
         search_bar = tk.Frame(title_row, bg=self.palette['surface'], padx=8, pady=4,
                               highlightthickness=1, highlightbackground=self.palette['border'])
         search_bar.pack(side='right', padx=(10, 0))
@@ -422,9 +420,7 @@ class Desktop(WorkspaceUI):
         options.pack(fill='both', expand=True)
         section_specs = [
             ('⌂', tr('ui_b6748d4ef8da'), general),
-            ('↗', tr('ui_227221a807e9'), boot),
             ('♧', 'Roblox', roblox),
-            ('ϟ', tr('ui_fe22d91274fc'), performance),
             ('◐', tr('ui_8ecb9f1828bd'), appearance),
             ('⋯', tr('ui_e0e8ba9a498d'), advanced),
         ]
@@ -435,7 +431,12 @@ class Desktop(WorkspaceUI):
             button.pack(fill='x', pady=3)
             self.config_nav_buttons.append(button)
         options.bind('<<NotebookTabChanged>>', lambda _event: (self.refresh_config_nav(), self.reset_config_scroll()), add='+')
-        self.build_startup(boot, settings)
+        # Keep the existing utility available outside the settings notebook.
+        performance = self.optimization_window = tk.Toplevel(self.root)
+        performance.withdraw()
+        performance.title(tr('ui_05744e4e7ae0'))
+        performance.transient(self.root)
+        performance.protocol('WM_DELETE_WINDOW',performance.withdraw)
         panel = tk.Frame(performance, bg=PANEL, padx=20, pady=16)
         panel.pack(fill='x', padx=18, pady=12)
         self.label(panel, tr('ui_2ef676178ad2'), size=15, bold=True).pack(anchor='w')
@@ -468,20 +469,7 @@ class Desktop(WorkspaceUI):
         self.config_multi = self.label(box, tr('ui_2c2c1c5e3323'), color=MINT, wrap=850)
         self.config_multi.pack(anchor='w', pady=8)
         self.label(box, tr('ui_2b470c6caaf2'), color=MUTED, wrap=850).pack(anchor='w')
-        tools = tk.Frame(roblox, bg=PANEL, padx=20, pady=18)
-        tools.pack(fill='x', padx=22, pady=(0, 15))
-        self.label(tools, tr('ui_91f29ee1f7cd'), size=16, bold=True).pack(anchor='w')
-        self.label(tools, tr('ui_8610e376d94b'), color=MUTED, wrap=850).pack(anchor='w', pady=8)
-        self.label(tools, tr('ui_38cba4d41c55'), color=MUTED).pack(anchor='w')
-        self.bootstrap_status = self.label(tools, tr('ui_74b3a5ebfb93'), wrap=850)
-        self.bootstrap_status.pack(anchor='w', pady=8)
-        actions = tk.Frame(tools, bg=PANEL)
-        actions.pack(fill='x')
-        for title, action in ((tr('ui_68a37a2c2e3a'), 'check'), (tr('ui_9a6cd8b26236'), 'download'), (tr('ui_cb745b1b35bd'), 'open')):
-            self.settings_button(actions, title, lambda a=action: self.bootstrap_action(a), action == 'open').pack(side='left', padx=(0, 8))
-        self.settings_button(actions, tr('ui_ab71f8e40f0e'), self.choose_bootstrapper).pack(side='left')
-        self.label(tools, tr('ui_96a9579f63aa'), color=MUTED, wrap=850).pack(anchor='w', pady=(10, 0))
-        for name, page in [(tr('ui_b6748d4ef8da'), general), (tr('ui_227221a807e9'), boot), (tr('ui_fe22d91274fc'), performance), (tr('ui_8ecb9f1828bd'), appearance)]:
+        for name, page in [(tr('ui_b6748d4ef8da'), general), (tr('ui_fe22d91274fc'), performance), (tr('ui_8ecb9f1828bd'), appearance)]:
             self.settings_button(page, tr('ui_fb9e88ee4bdb'), lambda n=name: self.reset_section(n)).pack(anchor='w', padx=16, pady=12)
 
     def select_config_section(self, index):
@@ -509,8 +497,8 @@ class Desktop(WorkspaceUI):
             button.set_palette(self.palette, active=index == current)
 
     def show_optimization(self):
-        self.show_config()
-        self.config_sections.select(3)
+        self.optimization_window.deiconify()
+        self.optimization_window.lift()
 
     def choose_optimization_folder(self):
         folder = filedialog.askdirectory(parent=self.root, title=tr('ui_1f8e83c8058b'))
