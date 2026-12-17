@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.13.8 — identidade visual SK Rejoin 03
+
+- Adiciona seis temas: Violeta, Azul, Menta, Rosa, Preto e Branco, mantendo os três temas anteriores.
+- Permite escolher uma cor de destaque personalizada e salva a preferência em arquivo visual separado dos dados de contas e sessões.
+- Preserva a interface funcional do aplicativo; o pacote de referência é usado somente como fonte de identidade visual, sem importar os dados e as conexões simuladas da prévia.
+
+
 ## 0.13.7 — métricas compactas
 
 - Reduz a altura dos cartões de Contas, Ativas e Erros, colocando título e valor na mesma linha.
