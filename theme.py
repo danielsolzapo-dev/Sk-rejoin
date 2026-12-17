@@ -130,6 +130,8 @@ def apply(root, palette, scale=1.0, effects_enabled=True, animation_intensity='s
         kind=widget.winfo_class()
         if kind in ('Entry','Checkbutton','Radiobutton','Scale'):
             widget.config(bg=palette['field' if kind=='Entry' else 'surface'],fg=palette['text'])
+        if kind=='Label' and widget.cget('text')=='SK REJOIN':
+            widget.config(fg=palette['accent'])
         if kind=='Scale':
             widget.config(troughcolor=palette['button'],activebackground=palette['accent'])
         if kind in ('Frame','Canvas','Label','Checkbutton','Radiobutton'):
@@ -209,3 +211,10 @@ def style_button(widget, palette, effects_enabled=True, animation_intensity='sua
         widget.bind('<Leave>',leave,add='+')
         widget.bind('<ButtonPress-1>',lambda event:widget.config(relief='sunken') if str(widget.cget('state'))!='disabled' else None,add='+')
         widget.bind('<ButtonRelease-1>',lambda event:widget.config(relief='flat'),add='+')
+
+
+def readable_ink(color):
+    channels=[int(color[i:i+2],16)/255 for i in (1,3,5)]
+    luminance=sum(w*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4)
+                  for w,v in zip((.2126,.7152,.0722),channels))
+    return '#000000' if luminance>.179 else '#FFFFFF'

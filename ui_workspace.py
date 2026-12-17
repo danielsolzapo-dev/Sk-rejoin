@@ -199,9 +199,11 @@ class WorkspaceUI(RefinedUI):
         if mode == 'custom':
             accent = str(self.ui_prefs.get('customAccent', '#8B5CF6'))
             if re.fullmatch(r'#[0-9a-fA-F]{6}', accent):
-                self.palette.update(accent=accent, primary=accent, secondary=accent)
-                red, green, blue = (int(accent[i:i+2], 16) for i in (1, 3, 5))
-                self.palette['primary_text'] = '#000000' if .299*red+.587*green+.114*blue > 151 else '#FFFFFF'
+                from ui_deck import mix
+                tint=mix(accent,'#FFFFFF',.48)
+                self.palette.update(accent=tint,primary=accent,secondary=tint,
+                                    primary_text=theme.readable_ink(accent),
+                                    selection=mix(self.palette['surface'],accent,.23))
         theme.apply(self.root, self.palette, getattr(self, 'ui_scale', 1.0),
                     bool(self.ui_prefs.get('effectsEnabled', True)), self.ui_prefs.get('animationIntensity', 'suave'),
                     getattr(self, 'compact_layout', False))
@@ -597,9 +599,7 @@ class WorkspaceUI(RefinedUI):
         c.create_oval(164,28,172,36,fill=p['success'],outline='')
         label(c,182,32,'Conta de exemplo',p['text'],12)
         rounded(c,width-150,12,134,40,color,color)
-        rgb=[int(color[i:i+2],16)/255 for i in (1,3,5)]
-        lum=sum(w*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for w,v in zip((.2126,.7152,.0722),rgb))
-        label(c,width-83,32,'Entrar no jogo','#000000' if lum>.179 else '#FFFFFF',13,True,'center')
+        label(c,width-83,32,'Entrar no jogo',theme.readable_ink(color),13,True,'center')
 
     def refresh_appearance_cards(self):
         if hasattr(self,'sample_color'): self.draw_sample()

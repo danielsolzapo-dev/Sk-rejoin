@@ -1,0 +1,97 @@
+"""Desktop regression tests using only fabricated state, with services mocked."""
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import tkinter as tk
+from unittest.mock import patch
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from desktop import Desktop
+
+
+def dispatch(ui,path,data,callback):
+    responses={
+        '/history': {'entries':[]},
+        '/diagnostic': {'checks':['Teste local']},
+        '/script': {'script':'-- texto de teste'},
+        '/check': {'available':'0.15.8','newer':False,'installable':False},
+    }
+    callback(responses.get(path,{'ok':True}),None)
+
+
+def check():
+    root=tk.Tk()
+    errors=[]
+    root.report_callback_exception=lambda *exc:errors.append(exc)
+    try:
+        with patch.object(Desktop,'refresh'), patch.object(Desktop,'dispatch',dispatch), patch.object(Desktop,'check_startup_update'):
+            ui=Desktop(root,49327,'fixture',ROOT,{'place':123})
+            rows=[dict(userId=i,username='Demo%02d'%i,status='Online',connection='Conectado',
+                       age=1,connected=60,attempts=0,maxAttempts=3,rejoin=False,
+                       jobId='',profile={'place':123}) for i in range(1,7)]
+            ui.refresh_done(dict(accounts=rows,version='0.15.8',waiting=0,busy=False,multi='',rejoin=0,startupStatus='',repo=''),None)
+            for _ in range(15):
+                time.sleep(.02)
+                root.update()
+            deck=ui.deck
+            deck.switch('Grade')
+            root.update()
+            assert len(deck.hit)==6
+            def click(i,dx=90,state=0):
+                x,y,end,_,_=deck.hit[i]
+                deck.cards.event_generate('<Button-1>',x=int(end-dx),y=int(y+17),state=state)
+                root.update()
+            click(0)
+            click(1,state=4)
+            assert len(ui.ids())==2
+            click(0,45)
+            deck.only_favorites()
+            root.update()
+            assert len(ui.table.get_children())==len(ui.ids())==1
+            deck.only_favorites()
+            root.update()
+            assert len(deck.hit)==6
+            click(1)
+            x,y,_,_,dest=deck.hit[2]
+            deck.cards.event_generate('<ButtonRelease-1>',x=int(x+8),y=int(y+10))
+            root.update()
+            assert deck.hit[1][-1]==dest
+            for mode in ('Lista','Compacto','Grade'):
+                deck.switch(mode)
+                root.update()
+                assert deck.cards.winfo_ismapped()==(mode!='Compacto')
+            for palette in ('white','black','pink','red','orange','mint','blue','violet'):
+                ui.choose_theme(palette)
+                root.update()
+                assert ui.theme_choice.get()==palette
+            ui.custom_accent.delete(0,'end')
+            ui.custom_accent.insert(0,'#3bc')
+            ui.apply_custom_accent()
+            assert ui.palette['primary']=='#33BBCC'
+            for name in ('diagnostic','history','heartbeat','updates','column_dialog','command_palette','first_run','connection_details','fps_dialog'):
+                old=set(root.winfo_children())
+                getattr(ui,name)()
+                root.update()
+                for widget in set(root.winfo_children())-old:
+                    if isinstance(widget,tk.Toplevel):widget.destroy()
+                ui.pending=False
+            ui.show_config()
+            for i in range(len(ui.config_sections.tabs())):
+                ui.select_config_section(i)
+                root.update()
+            ui.settings_window.withdraw()
+            ui.toggle_controls()
+            root.update()
+            assert ui.profile_window.winfo_viewable()
+            assert not errors,errors
+            print('PASS grade, seleção, favoritos, arraste, modos, cores, janelas e configurações')
+    finally:
+        root.destroy()
+
+
+if __name__=='__main__':
+    with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ,{'LOCALAPPDATA':temp}):
+        check()
