@@ -81,7 +81,7 @@ class RefinedUI:
         self.chip_diagnostic = self.make_chip(self.footer_line, tr('ui_040835e837a6'), self.diagnostic)
         self.chip_diagnostic.grid(row=0,column=1,padx=(6,0))
         self.header = tk.Frame(self.main_area, pady=2)
-        self.header.pack(before=self.nav_bar, fill='x')
+        self.header.pack(before=self.tabs, fill='x')
         self.brand_art = tk.Label(self.header)
         self.brand_art.pack(side='left', padx=(0, 5))
         self.header_title = tk.Label(self.header, text='SK Rejoin', font=(theme.FONT, 12, 'bold'), anchor='w')
