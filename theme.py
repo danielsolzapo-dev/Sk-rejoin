@@ -82,7 +82,7 @@ def enable_dpi():
 def resolve(color, palette):
     key = ALIASES.get(str(color).lower())
     if key: return palette[key]
-    for source in (CLASSIC, DARK_PREMIUM, MIDNIGHT_AURORA):
+    for source in (CLASSIC, VIOLET, BLUE, MINT, PINK, BLACK, WHITE):
         for name, value in source.items():
             if str(color).lower() == value: return palette[name]
     return color
