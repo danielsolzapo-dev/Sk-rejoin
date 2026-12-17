@@ -83,9 +83,9 @@ def enable_dpi():
 def resolve(color, palette):
     key = ALIASES.get(str(color).lower())
     if key: return palette[key]
-    for source in (CLASSIC, VIOLET, BLUE, MINT, PINK, BLACK, WHITE):
+    for source in PALETTES.values():
         for name, value in source.items():
-            if str(color).lower() == value: return palette[name]
+            if str(color).lower() == str(value).lower(): return palette[name]
     return color
 
 
@@ -127,6 +127,18 @@ def apply(root, palette, scale=1.0, effects_enabled=True, animation_intensity='s
                     mapped=palette['field'] if option=='background' and widget.winfo_class() in ('Entry','Text','Listbox') else palette['surface'] if option.endswith('background') or option in ('background','selectcolor') else palette['text']
                 if mapped != current: widget.configure(**{option:mapped})
             except Exception: pass  # ttk options differ by widget; no I/O or business exceptions here.
+        kind=widget.winfo_class()
+        if kind in ('Entry','Checkbutton','Radiobutton','Scale'):
+            widget.config(bg=palette['field' if kind=='Entry' else 'surface'],fg=palette['text'])
+        if kind=='Scale':
+            widget.config(troughcolor=palette['button'],activebackground=palette['accent'])
+        if kind in ('Frame','Canvas','Label','Checkbutton','Radiobutton'):
+            # Light palettes share white with foreground tokens. Resolve by role.
+            bg=str(widget.cget('background')).lower()
+            if bg in {palette['text'].lower(),palette['muted'].lower(),palette['accent'].lower()}:
+                widget.config(bg=palette['surface'])
+            if kind=='Label' and str(widget.cget('fg')).lower()==str(widget.cget('bg')).lower():
+                widget.config(fg=palette['text'])
         if widget.winfo_class() == 'Button':
             style_button(widget, palette, effects_enabled, animation_intensity)
         if widget.winfo_class() == 'Menu':

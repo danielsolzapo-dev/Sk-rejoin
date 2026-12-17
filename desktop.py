@@ -72,10 +72,10 @@ class Desktop(WorkspaceUI):
         workspace.grid_columnconfigure(0, weight=1)
         self.app_shell = tk.Frame(workspace, bg=BG)
         self.app_shell.grid(row=0, column=0, sticky='nsew')
-        self.app_shell.grid_rowconfigure(1, weight=1)
+        self.app_shell.grid_rowconfigure(2, weight=1)
         self.app_shell.grid_columnconfigure(0, weight=1)
         self.nav_bar = tk.Frame(self.app_shell, bg=PANEL, padx=4,pady=4)
-        self.nav_bar.grid(row=0,column=0,sticky='ew',pady=(0,8))
+        self.nav_bar.grid(row=1,column=0,sticky='ew',pady=(0,8))
         self.sidebar_brand = tk.Label(self.nav_bar)
         self.sidebar_subtitle = tk.Label(self.nav_bar)
         self.sidebar_nav = {}
@@ -108,7 +108,7 @@ class Desktop(WorkspaceUI):
             self.theme_dots.append(dot)
             self.install_tooltip(dot, title)
         self.main_area = tk.Frame(self.app_shell, bg=BG)
-        self.main_area.grid(row=1, column=0, sticky='nsew')
+        self.main_area.grid(row=2, column=0, sticky='nsew')
         menubar = tk.Menu(root, tearoff=False, bg=PANEL, fg=TEXT, activebackground='#3b587b', activeforeground='white')
         accounts_menu = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
         for title, action in ((tr('ui_9e77511a41de'), self.password_dialog), (tr('ui_3b85b826d713'), self.import_dialog), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_b6ae7ef07df1'), self.remove)):
@@ -688,6 +688,8 @@ class Desktop(WorkspaceUI):
                         if icon:
                             self.table.item(identity, image=icon)
             self.rows = rows
+            if hasattr(self,'deck'):
+                self.deck.sample()
             if hasattr(self, 'search'):
                 self.filter_accounts()
             for label, value in zip(self.metrics, (len(rows), sum((r['age'] is not None and r['age'] < 20 for r in rows.values())), sum(self.row_has_error(row) for row in rows.values()))):
@@ -816,6 +818,8 @@ class Desktop(WorkspaceUI):
             fresh = row.get('age') is not None and row['age'] < 20
             match = query in (row.get('username', '') + ' ' + identity).casefold()
             match = match and (category == tr('ui_8a3c3440366a') or (category == tr('ui_0c661608c587') and fresh and (row.get('connection') == tr('ui_ef40dbe45178'))) or (category == tr('ui_b419880b4c70') and fresh and (row.get('connection') == tr('ui_b419880b4c70'))) or (category == tr('ui_09763d9fa8a7') and (not fresh)) or (category == tr('ui_0748e2f5bdcf') and self.row_has_error(row)) or (category == tr('ui_ead8eeb4740e') and row.get('status', '').startswith(tr('ui_ead8eeb4740e'))))
+            if getattr(getattr(self, 'deck', None), 'favorite_filter', False):
+                match = match and identity in self.ui_prefs.get('favoritesV1', [])
             if match:
                 if identity not in self.table.get_children() or self.table.index(identity) != visible:
                     self.table.move(identity, '', visible)

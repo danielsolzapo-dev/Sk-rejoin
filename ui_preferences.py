@@ -7,7 +7,7 @@ import threading
 
 LOCK = threading.Lock()
 _LAST_SAVED = 0
-DEFAULTS = {'theme':'violet','customAccent':'#845AFF','effectsEnabled':True,'animationIntensity':'suave',
+DEFAULTS = {'theme':'violet','customAccent':'#8B5CF6','effectsEnabled':True,'animationIntensity':'suave',
             'columns':['account','status','age'], 'widths':{},
             'destinations':[], 'minimizeToTray':True, 'onboarded':False, 'compact':True}
 

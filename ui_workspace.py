@@ -112,11 +112,19 @@ class WorkspaceUI(RefinedUI):
 
     def preferences_loaded(self, value, error):
         prefs, system = value
+        for key in ('favoritesV1','orderV1'):
+            if not isinstance(prefs.get(key),list):prefs[key]=[]
+            prefs[key]=[v for v in prefs[key] if isinstance(v,str) and v.isdecimal()]
         self.ui_prefs = prefs
         self.system_theme = system
+        options=prefs.get('cardsV1',{})
+        if not isinstance(options,dict):options={}
+        for key,(widget,default) in self.visual_scales.items():
+            val=options.get(key,default)
+            widget.set(val if type(val)==int else default)
         if hasattr(self, 'custom_accent'):
             self.custom_accent.delete(0, 'end')
-            self.custom_accent.insert(0, prefs.get('customAccent', '#845AFF'))
+            self.custom_accent.insert(0, prefs.get('customAccent', '#8B5CF6'))
         if hasattr(self, 'effects_option'):
             self.effects_option.set(bool(prefs.get('effectsEnabled', True)))
         if hasattr(self, 'animation_choice'):
@@ -177,7 +185,7 @@ class WorkspaceUI(RefinedUI):
         if re.fullmatch(r'#[0-9a-fA-F]{3}', value):
             value = '#' + ''.join(c*2 for c in value[1:])
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', value):
-            messagebox.showerror('Cor personalizada', 'Informe uma cor hexadecimal válida, por exemplo #845AFF.', parent=self.settings_window)
+            messagebox.showerror('Cor personalizada', 'Informe uma cor hexadecimal válida, por exemplo #8B5CF6.', parent=self.settings_window)
             return
         self.ui_prefs['customAccent'] = value.upper()
         self.choose_theme('custom')
@@ -189,7 +197,7 @@ class WorkspaceUI(RefinedUI):
             self.theme_choice.set(mode)
         self.palette = dict(theme.PALETTES.get(mode, theme.VIOLET))
         if mode == 'custom':
-            accent = str(self.ui_prefs.get('customAccent', '#845AFF'))
+            accent = str(self.ui_prefs.get('customAccent', '#8B5CF6'))
             if re.fullmatch(r'#[0-9a-fA-F]{6}', accent):
                 self.palette.update(accent=accent, primary=accent, secondary=accent)
                 red, green, blue = (int(accent[i:i+2], 16) for i in (1, 3, 5))
@@ -495,6 +503,9 @@ class WorkspaceUI(RefinedUI):
         self.settings_button(reconnection, tr('ui_ffb6856e5ba3'), self.toggle_controls, True).pack(anchor='w', padx=16, pady=8)
         self.label(appearance, 'Aparência', size=14, bold=True).pack(anchor='w', padx=16, pady=(12, 4))
         self.label(appearance, 'Selecione um tema para aplicar e salvar imediatamente.', color=self.palette['muted'], wrap=630).pack(anchor='w', padx=16, pady=(0, 8))
+        self.preview_strip = tk.Canvas(appearance, height=64, highlightthickness=0)
+        self.preview_strip.pack(fill='x',padx=16,pady=4)
+        self.preview_strip.bind('<Configure>',lambda e:self.draw_sample())
         tiles = tk.Frame(appearance)
         tiles.pack(fill='x', padx=12)
         for col in range(4):
@@ -526,7 +537,7 @@ class WorkspaceUI(RefinedUI):
         custom_row.pack(fill='x', padx=16, pady=(10, 4))
         self.label(custom_row, 'Cor personalizada  •  #RRGGBB', color=self.palette['muted']).pack(side='left')
         self.custom_accent = tk.Entry(custom_row, width=10)
-        self.custom_accent.insert(0, self.ui_prefs.get('customAccent', '#845AFF'))
+        self.custom_accent.insert(0, self.ui_prefs.get('customAccent', '#8B5CF6'))
         self.custom_accent.pack(side='left', padx=(10, 6), ipady=4)
         self.settings_button(custom_row, 'Aplicar', self.apply_custom_accent, True).pack(side='left')
         from tkinter import colorchooser
@@ -538,11 +549,13 @@ class WorkspaceUI(RefinedUI):
             value=self.custom_accent.get().strip()
             if re.fullmatch(r'#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})',value):
                 sample.config(bg=value)
+                self.draw_sample(value)
         def picker():
             chosen=colorchooser.askcolor(parent=self.settings_window,initialcolor=sample.cget('bg'))[1]
             if chosen: draft(chosen)
         sample=tk.Button(custom_row,width=3,relief='flat',command=picker)
         sample.pack(side='left',padx=6)
+        self.sample_color=sample
         self.custom_accent.bind('<KeyRelease>',preview_hex)
         sample.bind('<Map>',preview_hex)
         self.settings_button(custom_row,'Cancelar',lambda:draft(self.ui_prefs.get('customAccent','#8B5CF6'))).pack(side='left')
@@ -556,15 +569,40 @@ class WorkspaceUI(RefinedUI):
             self.animation_choice.set('Suave')
         intensity.pack(anchor='w', padx=16, pady=4)
         intensity.bind('<<ComboboxSelected>>', lambda event: self.save_visual_options())
-        self.label(appearance, 'Transparência por painel não é suportada de forma consistente pelo Tk no Windows.', size=8, color=self.palette['muted'], wrap=620).pack(anchor='w', padx=16, pady=5)
-        self.settings_button(appearance, 'Restaurar aparência padrão', self.reset_visual_options).pack(anchor='w', padx=16, pady=8)
+        self.add_card_options(appearance)
+        def confirm_reset():
+            if messagebox.askyesno('Aparência','Restaurar a aparência padrão?',parent=self.settings_window):
+                self.reset_visual_options()
+        self.settings_button(appearance, 'Restaurar aparência padrão', confirm_reset).pack(anchor='w', padx=16, pady=8)
         self.settings_button(appearance, tr('ui_faa03560c030'), self.column_dialog).pack(anchor='w', padx=16, pady=8)
         self.refresh_appearance_cards()
         self.label(advanced, tr('ui_d73dd1539db1'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         for title, action in [(tr('ui_41c95b03ecdf'), self.diagnostic), (tr('ui_7e96f97a3fbf'), self.auth_check), (tr('ui_fef9495ee515'), self.history), (tr('ui_cfeb11c07f77'), self.updates), (tr('ui_eb4d4196e7cc'), self.heartbeat)]:
             self.settings_button(advanced, title, action).pack(anchor='w', padx=16, pady=5)
 
+    def draw_sample(self, accent=None):
+        c=self.preview_strip
+        p=self.palette
+        color=accent or p['primary']
+        if len(color)==4:color='#'+''.join(ch*2 for ch in color[1:])
+        self.sample_color.config(bg=color)
+        c.config(bg=p['surface'])
+        c.delete('all')
+        width=c.winfo_width()
+        from ui_deck import rounded,label
+        label(c,14,19,'Prévia ao vivo',p['text'],14,True)
+        label(c,14,42,'Contas',p['muted'],12)
+        c.create_line(14,57,84,57,width=3,fill=color)
+        rounded(c,150,8,width-310,48,p['alternate'],color)
+        c.create_oval(164,28,172,36,fill=p['success'],outline='')
+        label(c,182,32,'Conta de exemplo',p['text'],12)
+        rounded(c,width-150,12,134,40,color,color)
+        rgb=[int(color[i:i+2],16)/255 for i in (1,3,5)]
+        lum=sum(w*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for w,v in zip((.2126,.7152,.0722),rgb))
+        label(c,width-83,32,'Entrar no jogo','#000000' if lum>.179 else '#FFFFFF',13,True,'center')
+
     def refresh_appearance_cards(self):
+        if hasattr(self,'sample_color'): self.draw_sample()
         for mode, card_data in getattr(self, 'theme_cards', {}).items():
             card, preview, title, description, button = card_data
             palette = theme.PALETTES[mode]
@@ -576,6 +614,31 @@ class WorkspaceUI(RefinedUI):
             description.config(bg=self.palette['elevated'], fg=self.palette['muted'])
             button.config(text='Selecionado' if selected else 'Aplicar')
 
+    def add_card_options(self,parent):
+        def background():
+            from tkinter import filedialog
+            path=filedialog.askopenfilename(parent=self.settings_window,filetypes=[('Imagem','*.png *.jpg *.jpeg *.webp')])
+            if path:
+                self.ui_prefs['backgroundV1']=path
+                self.save_cards()
+        self.settings_button(parent,'Escolher imagem de fundo da grade',background).pack(anchor='w',padx=16,pady=6)
+        self.visual_scales={}
+        for key,title,lo,hi,default in [('radius','Arredondamento',0,28,14),('density','Altura dos cartões',90,145,104),('font','Tamanho da fonte nos cartões',12,18,15),('shadow','Sombras',0,100,30),('glass','Transparência dos cartões',0,80,0),('blur','Desfoque do fundo',0,20,4),('dim','Escurecimento do fundo',0,90,40)]:
+            group=tk.Frame(parent)
+            group.pack(fill='x',padx=16,pady=3)
+            self.label(group,title).pack(side='left')
+            slider=tk.Scale(group,from_=lo,to=hi,orient='horizontal',length=220,bd=0,highlightthickness=0)
+            slider.set(default)
+            slider.pack(side='right')
+            self.visual_scales[key]=(slider,default)
+            slider.bind('<ButtonRelease-1>',lambda e:self.save_cards())
+            slider.bind('<KeyRelease>',lambda e:self.save_cards())
+
+    def save_cards(self):
+        self.ui_prefs['cardsV1']={key:widget.get() for key,(widget,_) in self.visual_scales.items()}
+        self.persist_ui()
+        self.deck.update()
+
     def save_visual_options(self):
         self.ui_prefs['effectsEnabled'] = bool(self.effects_option.get())
         self.ui_prefs['animationIntensity'] = 'reduzida' if self.animation_choice.get() == 'Reduzida' else 'suave'
@@ -583,12 +646,15 @@ class WorkspaceUI(RefinedUI):
         self.apply_theme(self.theme_choice.get())
 
     def reset_visual_options(self):
+        for widget,default in self.visual_scales.values():widget.set(default)
+        self.ui_prefs.pop('backgroundV1',None)
+        self.save_cards()
         self.effects_option.set(True)
         self.animation_choice.set('Suave')
-        self.ui_prefs.update(effectsEnabled=True, animationIntensity='suave', customAccent='#845AFF')
+        self.ui_prefs.update(effectsEnabled=True, animationIntensity='suave', customAccent='#8B5CF6')
         if hasattr(self, 'custom_accent'):
             self.custom_accent.delete(0, 'end')
-            self.custom_accent.insert(0, '#845AFF')
+            self.custom_accent.insert(0, '#8B5CF6')
         self.choose_theme('violet')
         self.persist_ui()
 

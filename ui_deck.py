@@ -33,6 +33,9 @@ class Deck:
         self.mode=None
         self.job=None
         self.anchor=None
+        self.image_key=None
+        self.image=None
+        self.drag=None
         self.history=deque(maxlen=60)
         self.last=-1
         self.favorite_filter=False
@@ -43,15 +46,27 @@ class Deck:
         self.cards.config(yscrollcommand=self.scroll.set)
         self.cards.bind('<MouseWheel>',lambda e:self.cards.yview_scroll(-int(e.delta/120),'units'))
         self.cards.bind('<Button-1>',self.select)
+        self.cards.bind('<B1-Motion>',self.motion)
+        self.cards.bind('<ButtonRelease-1>',self.drop)
         self.cards.bind('<Button-3>',self.context)
         self.cards.bind('<Double-Button-1>',lambda e:ui.connection_details())
         self.cards.bind('<Control-a>',lambda e:ui.select_all())
+        self.cards.bind('<Control-c>',lambda e:ui.copy_account('username'))
         self.cards.bind('<Delete>',lambda e:ui.remove())
         self.cards.bind('<Motion>',self.hover)
         self.cards.bind('<Leave>',lambda e:self.hover(None))
         self.chart=tk.Canvas(ui.metrics_frame,highlightthickness=0)
         self.chart.place(relwidth=1,relheight=1)
         self.chart.bind('<Button-1>',self.metric)
+        self.chart.config(cursor='hand2')
+        self.pills=tk.Frame(ui.filters_frame.master)
+        self.pills.pack(fill='x',after=ui.filters_frame,pady=(1,6))
+        self.pill_buttons=[]
+        for i,name in enumerate(('Todas','Conectadas','Aguardando','Com erro','Favoritas')):
+            b=tk.Button(self.pills,text=name,command=lambda n=i:self.filter(n),relief='flat',bd=0,padx=11,pady=3,cursor='hand2')
+            b.pack(side='left',padx=(0,6))
+            self.pill_buttons.append(b)
+        self.chooser=next(w for w in ui.filters_frame.winfo_children() if isinstance(w,ttk.Combobox))
         self.panel=tk.Canvas(ui.compact_panel,height=100,highlightthickness=0,width=1)
         ui.current_account.grid_remove()
         self.panel.grid(row=0,column=0,sticky='ew',pady=6)
@@ -65,14 +80,17 @@ class Deck:
                         bd=0,relief='flat',padx=8,pady=4,cursor='hand2')
             b.pack(side='right',padx=2)
             self.buttons.append(b)
-        self.star=tk.Button(ui.filters_frame,text='☆',bd=0,command=self.only_favorites,cursor='hand2')
-        self.star.pack(side='right',padx=2)
+        self.star=self.pill_buttons[-1]
+
         ui.install_tooltip(self.star,'Mostrar favoritas na grade')
         for w in (self.cards,self.chart,self.panel,ui.table.master.master):
             w.bind('<Configure>',lambda e:self.update(),add='+')
         self.update()
 
     def switch(self,mode):
+        if mode!='Grade' and self.favorite_filter:
+            self.favorite_filter=False
+            self.ui.filter_accounts()
         self.mode=mode
         self.ui.ui_prefs['viewV1']=mode
         self.ui.persist_ui()
@@ -80,12 +98,20 @@ class Deck:
 
     def only_favorites(self):
         self.favorite_filter=not self.favorite_filter
+        self.ui.filter_accounts()
         self.switch('Grade')
 
     def metric(self,e):
         if e.y>62:return
         i=min(3,int(4*e.x/max(1,self.chart.winfo_width())))
-        chooser=next(w for w in self.ui.filters_frame.winfo_children() if isinstance(w,ttk.Combobox))
+        self.filter(i)
+
+    def filter(self,i):
+        if i==4:
+            self.only_favorites()
+            return
+        self.favorite_filter=False
+        chooser=self.chooser
         idx=(0,1,2,4)[i]
         chooser.current(0 if chooser.current()==idx else idx)
         self.ui.filter_accounts()
@@ -114,8 +140,17 @@ class Deck:
         if hit:self.ui.account_context(e,hit[1])
 
     def select(self,e):
+        self.drag=None
         hit=self.locate(e)
-        if not hit:return
+        if not hit:
+            if self.mode=='Lista' and self.cards.canvasy(e.y)<34:
+                fraction=e.x/max(1,self.cards.winfo_width()-15)
+                for start,column in reversed([(0,'account'),(.31,'server'),(.52,'connected'),(.67,'status')]):
+                    if fraction>=start:
+                        self.ui.sort_by(column)
+                        self.update()
+                        break
+            return
         i,key,right,top=hit
         ui=self.ui
         if top<40 and right<33:return self.context(e)
@@ -124,8 +159,10 @@ class Deck:
             if key in fav:fav.remove(key)
             else:fav.append(key)
             ui.persist_ui()
+            ui.filter_accounts()
             self.update()
             return
+        if self.mode=='Grade' and not e.state&5:self.drag=key
         self.cards.focus_set()
         keys=[item[-1] for item in self.hit]
         if e.state&1 and self.anchor in keys:
@@ -133,10 +170,30 @@ class Deck:
             ui.table.selection_set(keys[a:b+1])
         else:
             self.anchor=key
-            if e.state&4:ui.table.selection_toggle(key)
+            if e.state&4 or (self.mode=='Lista' and e.x<36):ui.table.selection_toggle(key)
             else:ui.table.selection_set(key)
         ui.table.focus(key)
         ui.table.see(key)
+        self.update()
+
+    def motion(self,e):
+        self.cards.delete('destination')
+        hit=self.locate(e)
+        if self.drag and hit and hit[1]!=self.drag:
+            x,y,_,y1,_=self.hit[hit[0]]
+            self.cards.create_line(x,y,x,y1,width=3,fill=self.ui.palette['accent'],tags='destination')
+
+    def drop(self,e):
+        self.cards.delete('destination')
+        hit=self.locate(e)
+        key,self.drag=self.drag,None
+        keys=[item[-1] for item in self.hit]
+        if key not in keys or not hit or key==hit[1]:return
+        keys.remove(key)
+        keys.insert(hit[0],key)
+        saved=self.ui.ui_prefs.get('orderV1',[])
+        self.ui.ui_prefs['orderV1']=keys+[k for k in saved if k not in keys]
+        self.ui.persist_ui()
         self.update()
 
     def draw(self):
@@ -147,26 +204,40 @@ class Deck:
         if mode not in MODES:mode='Grade'
         if self.mode!=mode or getattr(self,'last_palette',None)!=p or getattr(self,'shown',None)!=mode:
             self.mode=self.shown=mode
+            self.cards.yview_moveto(0)
             self.last_palette=p.copy()
             ttk.Style(ui.root).configure(ui.table.cget('style') or 'Treeview',rowheight=round((21 if mode=='Compacto' else 39)*ui.ui_scale))
         for b in self.buttons:
             active=b.cget('text')==mode
             b.config(bg=p['selection' if active else 'surface'],fg=p['accent' if active else 'muted'],
                      activebackground=p['hover'],activeforeground=p['text'])
-        self.star.config(text='★' if self.favorite_filter else '☆',fg=p['warning'],bg=p['surface'])
+        self.pills.config(bg=p['bg'])
+        for i,b in enumerate(self.pill_buttons):
+            on=(self.favorite_filter and mode=='Grade') if i==4 else (not self.favorite_filter and self.chooser.current()==(0,1,2,4)[i])
+            b.config(bg=p['primary' if on else 'surface'],fg=p['primary_text' if on else 'text'],
+                     activebackground=p['hover'],activeforeground=p['text'])
+
+        self.ui.filters_frame.config(bg=p['bg'])
         self.remove.config(bg=mix(p['surface'],p['error'],.08),fg=p['error'])
         short=ui.table.master.master.winfo_height()<440
         ui.metrics_frame.grid_rowconfigure(0,minsize=60 if short else 136)
-        self.panel.config(height=62 if short else 117)
+        self.panel.config(height=54 if short else 120)
         self.summary()
         self.detail()
-        if mode!='Grade' or not ui.rows:
+        if mode=='Compacto' or not ui.rows:
             self.cards.place_forget()
             return
         if not self.cards.winfo_manager():
             self.cards.place(relwidth=1,relheight=1)
             self.cards.tk.call('raise',self.cards._w)
-        self.grid()
+        if mode=='Lista':self.list_view()
+        else:self.grid()
+
+    def sample(self):
+        now=int(time.monotonic())
+        if now!=self.last and self.ui.root.winfo_viewable():
+            self.history.append(sum(semantic_state(row)=='online' for row in self.ui.rows.values()))
+            self.last=now
 
     def summary(self):
         c=self.chart
@@ -178,7 +249,7 @@ class Deck:
         states=[semantic_state(r) for r in self.ui.rows.values()]
         online=states.count('online')
         counts=[len(states),online,states.count('loading'),states.count('error')]
-        for i,(name,token,icon) in enumerate([('Total de contas','accent','♙'),('Conectadas','success','✓'),('Aguardando','warning','◷'),('Com erro','error','!')]):
+        for i,(name,token,icon) in enumerate([('Total de contas','accent','♙'),('Conectadas','success','✓'),('Aguardando','warning','…'),('Com erro','error','!')]):
             x=i*w/4+2
             color=p[token]
             rounded(c,x,1,w/4-7,55,p['surface'],p['border'])
@@ -186,15 +257,14 @@ class Deck:
             label(c,x+27,28,icon,color,19,True,'center')
             label(c,x+54,18,counts[i],p['text'],22,True)
             label(c,x+54,40,name,p['muted'],12)
-        now=int(time.monotonic())
-        if self.ui.state and now!=self.last:
-            self.history.append(online)
-            self.last=now
         if h<110:return
         rounded(c,2,63,w-6,h-65,p['surface'],p['border'])
         label(c,16,80,'Contas conectadas',p['text'],13,True)
         label(c,w-18,80,'Últimas 60 amostras',p['muted'],11,False,'e')
-        if not self.history:return
+        if len(self.history)<2:
+            c.create_line(16,h-15,w-18,h-15,fill=p['muted'],dash=(3,5))
+            label(c,w/2,h-32,'Aguardando dados',p['muted'],12,False,'center')
+            return
         values=list(self.history)
         peak=max(1,len(states),max(values))
         pts=[(16+(w-34)*i/max(1,len(values)-1),h-11-v*(h-105)/peak) for i,v in enumerate(values)]
@@ -216,11 +286,16 @@ class Deck:
         for i in range(36):
             c.create_rectangle(0,i*h/36,w,(i+1)*h/36+1,fill=mix(p['primary'],p['surface'],.32+.68*i/36),outline='')
         if h>85:
+            c.create_oval(w-75,14,w-45,44,fill=mix(p['surface'],p['accent'],.85),outline='')
+            for i in range(30):
+                x=i*113%max(1,w)
+                y=(i*79)%32
+                c.create_oval(x,y,x+1,y+1,outline=p['muted'])
             for k in range(3):
                 pts=[(x,36+9*k+9*math.sin(x/31+k)+6*math.sin(x/13)) for x in range(0,w+10,8)]
-                c.create_polygon([(0,h)]+pts+[(w+9,h)],fill=mix(p['surface'],p['primary'],.42-k*.18))
+                c.create_polygon([(0,h)]+pts+[(w+9,h)],fill=mix(p['surface'],p['primary'],.42-k*.18),outline='')
         if not row:
-            label(c,w/2,h/2,'Selecione uma conta' if not chosen else f'{len(chosen)} selecionadas',p['text'],15,True,'center')
+            label(c,w/2,h*.77,'Selecione uma conta' if not chosen else f'{len(chosen)} selecionadas',p['text'],15,True,'center')
             return
         name=row.get('username') or chosen[0]
         color=p[STATES[semantic_state(row)][1]]
@@ -229,6 +304,62 @@ class Deck:
         label(c,73,h-43,name[:20],p['text'],16,True)
         label(c,73,h-21,'User ID   '+chosen[0],p['muted'],12)
 
+    def list_view(self):
+        ui=self.ui
+        c=self.cards
+        c.config(bg=ui.palette['bg'])
+        c.delete('all')
+        p=ui.palette
+        w=max(1,c.winfo_width()-15)
+        c.create_rectangle(0,0,w,34,fill=p['button'],outline='')
+        for anchor,title in [(32,'Usuário'),(.31*w,'Servidor'),(.52*w,'Tempo'),(.67*w,'Status'),(w-63,'Ações')]:
+            label(c,anchor,17,title,p['text'],12,True)
+        keys=ui.table.get_children()
+        self.hit=[]
+        selected=set(ui.table.selection())
+        fav=ui.ui_prefs.get('favoritesV1',[])
+        for i,key in enumerate(keys):
+            row=ui.rows[key]
+            name=row.get('username') or key
+            y=35+i*47
+            self.hit.append((1,y,w,y+46,key))
+            status,token=STATES[semantic_state(row)]
+            fill=p['selection' if key in selected else 'surface']
+            c.create_rectangle(1,y,w,y+46,fill=fill,outline=p['accent' if key in selected else 'border'],tags='tile'+key)
+            label(c,15,y+22,'☑' if key in selected else '☐',p['accent'],16,False,'center')
+            c.create_oval(31,y+7,63,y+39,fill=p['alternate'],outline=p[token],width=2)
+            label(c,47,y+23,name[:2].upper(),p['text'],12,True,'center')
+            label(c,72,y+22,name[:max(6,int((w*.31-78)/8))],p['text'],13,True)
+            label(c,.31*w,y+22,(row.get('jobId') or '—')[:10],p['muted'],12)
+            dur=row.get('connected')
+            label(c,.52*w,y+22,'—' if dur is None else f'{dur//3600}h {dur//60%60:02}m',p['text'],12)
+            label(c,.67*w,y+22,'● '+status,p[token],12)
+            label(c,w-45,y+22,'★' if key in fav else '☆',p['warning' if key in fav else 'muted'],17,False,'center')
+            label(c,w-16,y+22,'•••',p['muted'],12,True,'center')
+        height=36+len(keys)*47
+        c.configure(scrollregion=(0,0,w,height),yscrollincrement=24)
+        if height>c.winfo_height():self.scroll.place(relx=1,anchor='ne',relheight=1)
+        else:self.scroll.place_forget()
+
+    def backdrop(self,w,h,options):
+        path=self.ui.ui_prefs.get('backgroundV1')
+        if not isinstance(path,str) or not path or path.startswith(('\\','//')):return
+        key=(path,w,h,options['blur'],options['dim'])
+        if self.image_key!=key:
+            self.image_key=key
+            self.image=None
+            from PIL import Image, ImageFilter, ImageOps, ImageTk, ImageEnhance
+            try:
+                with Image.open(path) as src:
+                    if src.width*src.height>25000000:return
+                    img=ImageOps.fit(src.convert('RGB'),(w,h))
+                    img=img.filter(ImageFilter.GaussianBlur(options['blur']))
+                    img=ImageEnhance.Brightness(img).enhance(1-options['dim']/100)
+                    self.image=ImageTk.PhotoImage(img,master=self.cards)
+            except (OSError,ValueError,Image.DecompressionBombError):
+                self.ui.notice.config(text='Não foi possível abrir o fundo da grade.')
+        if self.image:self.cards.create_image(0,0,image=self.image,anchor='nw')
+
     def grid(self):
         c=self.cards
         ui=self.ui
@@ -236,35 +367,42 @@ class Deck:
         c.config(bg=p['bg'])
         c.delete('all')
         w=max(1,c.winfo_width()-15)
-        cols=max(1,w//282)
+        cols=max(1,w//320)
         width=w/cols
+        options={key:widget.get() for key,(widget,_) in ui.visual_scales.items()}
+        step=options['density']
+        radius=options['radius']
         fav=ui.ui_prefs.get('favoritesV1',[])
-        keys=sorted(ui.table.get_children(),key=lambda k:k not in fav)
+        order={key:i for i,key in enumerate(ui.ui_prefs.get('orderV1',[]))}
+        keys=sorted(ui.table.get_children(),key=lambda k:(k not in fav,order.get(k,len(order))))
+        self.backdrop(w,max(1,c.winfo_height()),options)
         if self.favorite_filter:keys=[k for k in keys if k in fav]
         self.hit=[]
         if not keys:label(c,w/2,45,'Nenhuma conta encontrada',p['muted'],14,False,'center')
         selected=set(ui.table.selection())
         for i,key in enumerate(keys):
             x=(i%cols)*width+3
-            y=(i//cols)*104+3
+            y=(i//cols)*step+3
             end=x+width-10
             row=ui.rows[key]
             status,token=STATES[semantic_state(row)]
             name=row.get('username') or key
-            self.hit.append((x,y,end,y+95,key))
-            rounded(c,x,y,width-10,95,p['selection' if key in selected else 'surface'],
-                    p['accent' if key in selected else 'border'],14,'tile'+key)
+            self.hit.append((x,y,end,y+step-9,key))
+            fill=mix(p['selection' if key in selected else 'surface'],p['bg'],options['glass']/100)
+            shade=mix(p['bg'],'#000000',options['shadow']/100)
+            if options['shadow']:rounded(c,x,y+3,width-10,step-9,shade,shade,radius)
+            rounded(c,x,y,width-10,step-9,fill,p['accent' if key in selected else 'border'],radius,'tile'+key)
             c.create_oval(x+12,y+13,x+58,y+59,outline=p[token],width=2,fill=p['alternate'])
             label(c,x+35,y+36,name[:2].upper(),p['accent'],15,True,'center')
-            label(c,x+70,y+22,name[:18],p['text'],15,True)
+            label(c,x+70,y+22,name[:max(8,int((width-152)/options['font']*1.65))],p['text'],options['font'],True)
             label(c,x+70,y+44,'●  '+status,p[token],12)
             label(c,end-45,y+20,'★' if key in fav else '☆',p['warning' if key in fav else 'muted'],18,False,'center')
             label(c,end-17,y+18,'•••',p['muted'],12,True,'center')
             place=(row.get('profile') or {}).get('place') or '—'
-            label(c,x+15,y+76,'Place ID   '+str(place)[:18],p['muted'],12)
+            label(c,x+15,y+step-25,'Place ID   '+str(place)[:18],p['muted'],12)
             dur=row.get('connected')
-            label(c,end-14,y+76,'—' if dur is None else f'{dur//3600}h {dur//60%60:02}m',p['text'],12,False,'e')
-        height=((len(keys)+cols-1)//cols)*104
+            label(c,end-14,y+step-25,'—' if dur is None else f'{dur//3600}h {dur//60%60:02}m',p['text'],12,False,'e')
+        height=((len(keys)+cols-1)//cols)*step
         c.configure(scrollregion=(0,0,w,height),yscrollincrement=24)
         if height>c.winfo_height():self.scroll.place(relx=1,anchor='ne',relheight=1)
         else:self.scroll.place_forget()

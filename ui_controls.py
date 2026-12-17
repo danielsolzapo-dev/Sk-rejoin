@@ -109,10 +109,22 @@ class RoundedButton(tk.Canvas):
                   x2,y2-radius, x2,y2, x2-radius,y2, x1+radius,y2,
                   x1,y2, x1,y2-radius, x1,y1+radius, x1,y1)
         outline = self.palette['accent'] if self.focus_get() is self else self.palette['border']
+        if self.nav:
+            self.config_nav(width,height)
+            return
         self.create_polygon(points, smooth=True, splinesteps=20, fill=fill,
                             outline=outline, width=max(1, round(self.scale)))
         self.create_text(width//2, height//2, text=self.text,
                          fill=foreground, font=('Segoe UI', 9), anchor='center')
+
+    def config_nav(self,width,height):
+        p=self.palette
+        active=self.active or self.focus_get() is self
+        color=p['accent'] if active else p['text']
+        self.create_rectangle(0,0,width,height,fill=p['hover' if getattr(self,'_hovering',False) else 'surface'],outline='')
+        if active:
+            self.create_line(10,height-2,width-10,height-2,fill=color,width=3)
+        self.create_text(width/2,height/2,text=self.text,fill=color,font=('Segoe UI',9,'bold' if active else 'normal'))
 
     def _hover_in(self, _event=None):
         self._hovering = True
