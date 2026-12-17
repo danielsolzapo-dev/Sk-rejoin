@@ -37,6 +37,28 @@ def check():
                 time.sleep(.02)
                 root.update()
             deck=ui.deck
+            for mode in ('Grade','Lista'):
+                deck.switch(mode)
+                for count in (0,1,100,1,0):
+                    items=[dict(rows[0],userId=i+1,username='Demo%03d'%i) for i in range(count)]
+                    ui.refresh_done(dict(ui.state,accounts=items),None)
+                    root.update()
+                    canvas=deck.cards
+                    if count==100:
+                        assert deck.scroll.winfo_ismapped()
+                        canvas.event_generate('<MouseWheel>',delta=-120)
+                        root.update()
+                        assert canvas.canvasy(0)>0
+                        ui.search.set('Demo043')
+                        root.update()
+                        assert len(deck.hit)==1
+                    for delta in (120,-120,120,120):
+                        canvas.event_generate('<MouseWheel>',delta=delta)
+                        root.update()
+                        assert canvas.canvasy(0)==0 and not deck.scroll.winfo_ismapped()
+                    ui.search.set('')
+                    root.update()
+            ui.refresh_done(dict(ui.state,accounts=rows),None)
             deck.switch('Grade')
             root.update()
             assert len(deck.hit)==6

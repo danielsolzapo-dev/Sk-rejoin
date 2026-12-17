@@ -44,7 +44,7 @@ class Deck:
         self.cards=tk.Canvas(ui.table.master,highlightthickness=0,takefocus=True)
         self.scroll=ttk.Scrollbar(self.cards,command=self.cards.yview)
         self.cards.config(yscrollcommand=self.scroll.set)
-        self.cards.bind('<MouseWheel>',lambda e:self.cards.yview_scroll(-int(e.delta/120),'units'))
+        self.cards.bind('<MouseWheel>',self.wheel)
         self.cards.bind('<Button-1>',self.select)
         self.cards.bind('<B1-Motion>',self.motion)
         self.cards.bind('<ButtonRelease-1>',self.drop)
@@ -196,6 +196,23 @@ class Deck:
         self.ui.persist_ui()
         self.update()
 
+    def wheel(self,event):
+        if self.cards.yview() != (0.0,1.0):
+            self.cards.yview_scroll(-int(event.delta/120),'units')
+        return 'break'
+
+    def fit_scroll(self,height):
+        # Tk can move a scroll region shorter than the viewport below the origin.
+        c=self.cards
+        viewport=max(1,c.winfo_height())
+        c.configure(scrollregion=(0,0,c.winfo_width(),max(height,viewport)),
+                    yscrollincrement=24 if height>viewport else 0)
+        if height>viewport:
+            self.scroll.place(relx=1,anchor='ne',relheight=1)
+        else:
+            c.yview_moveto(0)
+            self.scroll.place_forget()
+
     def draw(self):
         self.job=None
         ui=self.ui
@@ -225,6 +242,7 @@ class Deck:
         self.summary()
         self.detail()
         if mode=='Compacto' or not ui.rows:
+            self.fit_scroll(0)
             self.cards.place_forget()
             return
         if not self.cards.winfo_manager():
@@ -337,9 +355,7 @@ class Deck:
             label(c,w-45,y+22,'★' if key in fav else '☆',p['warning' if key in fav else 'muted'],17,False,'center')
             label(c,w-16,y+22,'•••',p['muted'],12,True,'center')
         height=36+len(keys)*47
-        c.configure(scrollregion=(0,0,w,height),yscrollincrement=24)
-        if height>c.winfo_height():self.scroll.place(relx=1,anchor='ne',relheight=1)
-        else:self.scroll.place_forget()
+        self.fit_scroll(height)
 
     def backdrop(self,w,h,options):
         path=self.ui.ui_prefs.get('backgroundV1')
@@ -403,6 +419,4 @@ class Deck:
             dur=row.get('connected')
             label(c,end-14,y+step-25,'—' if dur is None else f'{dur//3600}h {dur//60%60:02}m',p['text'],12,False,'e')
         height=((len(keys)+cols-1)//cols)*step
-        c.configure(scrollregion=(0,0,w,height),yscrollincrement=24)
-        if height>c.winfo_height():self.scroll.place(relx=1,anchor='ne',relheight=1)
-        else:self.scroll.place_forget()
+        self.fit_scroll(height)
