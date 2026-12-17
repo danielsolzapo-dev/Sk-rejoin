@@ -23,7 +23,7 @@ for name,palette in theme.PALETTES.items():
     assert contrast(palette['text'],palette['selection'])>=4.5
 with tempfile.TemporaryDirectory() as folder:
     os.environ['LOCALAPPDATA']=folder
-    assert ui_preferences.load()['theme']=='dark'
+    assert ui_preferences.load()['theme']=='violet'
     data={**ui_preferences.DEFAULTS,'theme':'light','columns':['account','age','status'],'manualWidths':{'account':130,'status':280}}
     ui_preferences.save(data)
     assert ui_preferences.load()==data
