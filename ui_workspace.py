@@ -622,7 +622,7 @@ class WorkspaceUI(RefinedUI):
         def load():
             from ui_icons import render_icon
             values = {}
-            for mode in ('classic','dark_premium','midnight_aurora'):
+            for mode in ('classic','violet','blue','mint','pink','black','white'):
                 for state in ('online','offline','busy','error','warning'):
                     values[mode,state]=render_icon(state,target_size,theme.PALETTES[mode])
             try:
@@ -640,7 +640,9 @@ class WorkspaceUI(RefinedUI):
         self.refinement_icons_ready()
 
     def refresh_icon_rows(self):
-        mode = self.theme_choice.get() if self.theme_choice.get() in ('classic','dark_premium','midnight_aurora') else 'dark_premium'
+        mode = self.theme_choice.get()
+        if mode == 'custom': mode = 'violet'
+        if mode not in ('classic','violet','blue','mint','pink','black','white'): mode = 'violet'
         for identity, row in self.rows.items():
             image = self.icons.get((mode, self.icon_key(row)))
             if image:
