@@ -36,7 +36,7 @@ BLUE = dict(bg='#0B1422', surface='#142238', border='#29415F', text='#EFF6FF',
 MINT = dict(bg='#0C1717', surface='#142522', border='#29463E', text='#F0FFF9',
             muted='#B3D4C8', accent='#5FEEC3', secondary='#5FEEC3', success='#5FEEC3',
             warning='#FFD17A', error='#FF9AA7', info='#7EE8D0', field='#0E201C',
-            button='#203A32', primary='#138D71', selection='#1A3B31', alternate='#11201D',
+            button='#203A32', primary='#0F765F', selection='#1A3B31', alternate='#11201D',
             hover='#315348', elevated='#1B302A', primary_text='#FFFFFF', row_height=46)
 ROSE = dict(bg='#1B1018', surface='#291725', border='#513047', text='#FFF2F8',
             muted='#D7B8CA', accent='#FF97C7', secondary='#FF97C7', success='#70DDB6',
@@ -103,11 +103,14 @@ def with_accent(palette, color):
         return dict(palette)
     result = dict(palette)
     color = color.upper()
-    result.update(accent=color, secondary=color, info=color, primary=color)
+    result.update(primary=color)
     rgb = [int(color[i:i+2], 16) / 255 for i in (1, 3, 5)]
     linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in rgb]
     luminance = .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2]
     result['primary_text'] = '#000000' if luminance > .179 else '#FFFFFF'
+    # Accent is also used as a text token; keep it readable on both app surfaces.
+    foreground = '#000000' if luminance > .179 else '#FFFFFF'
+    result.update(accent=foreground, secondary=foreground, info=foreground)
     return result
 
 
