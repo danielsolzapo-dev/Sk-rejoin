@@ -41,7 +41,7 @@ class Desktop(WorkspaceUI):
         scale = theme.scale_for(root)
         self.ui_scale = scale
         area_x, area_y, area_width, area_height = theme.work_area(root)
-        requested_width, requested_height = (round(1220 * scale), round(786 * scale))
+        requested_width, requested_height = (round(1280 * scale), round(760 * scale))
         width, height = requested_width, requested_height
         width = min(width, area_width - 40)
         height = min(height, area_height - 80)
@@ -49,7 +49,7 @@ class Desktop(WorkspaceUI):
         self.compact_layout = width <= round(1000 * scale)
         self.condensed_navigation = width < requested_width
         root.geometry(f'{width}x{height}{area_x + 20:+d}{area_y + 20:+d}')
-        root.minsize(min(round(980 * scale), area_width - 40), min(round(650 * scale), area_height - 80))
+        root.minsize(min(round(960 * scale), area_width - 40), min(round(600 * scale), area_height - 80))
         root.configure(bg=BG)
         root.option_add('*Font', ('Segoe UI', 9))
         style = ttk.Style(root)
@@ -72,19 +72,12 @@ class Desktop(WorkspaceUI):
         workspace.grid_columnconfigure(0, weight=1)
         self.app_shell = tk.Frame(workspace, bg=BG)
         self.app_shell.grid(row=0, column=0, sticky='nsew')
-        self.app_shell.grid_rowconfigure(0, weight=1)
-        self.app_shell.grid_columnconfigure(1, weight=1)
-        self.nav_bar = tk.Frame(self.app_shell, bg=PANEL, width=round(188*scale), padx=12, pady=18)
-        self.nav_bar.grid(row=0, column=0, sticky='ns', padx=(0, 10))
-        self.nav_bar.grid_propagate(False)
-        self.sidebar_brand = tk.Label(self.nav_bar, text='SK Rejoin', bg=PANEL, fg=TEXT,
-                                      font=('Segoe UI', 19, 'bold'), anchor='w')
-        self.sidebar_brand.pack(fill='x', pady=(5, 1))
-        self.sidebar_subtitle = tk.Label(self.nav_bar, text='ESPAÇO LOCAL', bg=PANEL, fg=MUTED,
-                                         font=('Segoe UI', 8, 'bold'), anchor='w')
-        self.sidebar_subtitle.pack(fill='x', pady=(0, 30))
-        tk.Label(self.nav_bar, text='NAVEGAÇÃO', bg=PANEL, fg=MUTED,
-                 font=('Segoe UI', 8, 'bold'), anchor='w').pack(fill='x', pady=(0, 10))
+        self.app_shell.grid_rowconfigure(1, weight=1)
+        self.app_shell.grid_columnconfigure(0, weight=1)
+        self.nav_bar = tk.Frame(self.app_shell, bg=PANEL, padx=4,pady=4)
+        self.nav_bar.grid(row=0,column=0,sticky='ew',pady=(0,8))
+        self.sidebar_brand = tk.Label(self.nav_bar)
+        self.sidebar_subtitle = tk.Label(self.nav_bar)
         self.sidebar_nav = {}
         for title, glyph, action in [('Contas', '⌂', lambda: self.navigate('Contas')),
                                      ('Diagnóstico', '▥', lambda: self.navigate_action('Diagnóstico', self.diagnostic)),
@@ -93,21 +86,21 @@ class Desktop(WorkspaceUI):
                                      ('Configurações', '⚙', lambda: self.navigate_action('Configurações', self.show_config)),
                                      ('Sobre', 'ⓘ', lambda: self.navigate_action('Sobre', self.show_about))]:
             nav = self.rounded_button(self.nav_bar, f'{glyph}   {title}', action, nav=True,
-                                      height=round(43*scale))
+                                      height=round(36*scale))
             nav._sk_nav_title = title
-            nav.pack(fill='x', pady=3)
+            nav.pack(side='left',fill='x',expand=True,padx=2)
             self.sidebar_nav[title] = nav
         theme_area = tk.Frame(self.nav_bar, bg=PANEL)
-        theme_area.pack(side='bottom', fill='x', pady=(14, 2))
+        theme_area.pack(side='right',padx=3)
         self.sidebar_theme_label = tk.Label(theme_area, text='TEMA  /  VIOLETA', bg=PANEL, fg=MUTED,
                                             font=('Segoe UI', 8, 'bold'), anchor='w')
-        self.sidebar_theme_label.pack(fill='x', pady=(0, 10))
+
         dots = tk.Frame(theme_area, bg=PANEL)
         dots.pack(fill='x')
         self.theme_dots = []
         for mode, title in [('violet','Violeta'),('blue','Azul'),('mint','Menta'),
                             ('pink','Rosa'),('black','Preto'),('white','Branco')]:
-            dot = tk.Button(dots, text='●', font=('Segoe UI Symbol', 13), width=2, padx=0, pady=0,
+            dot = tk.Button(dots, text='●', font=('Segoe UI Symbol', 10), width=1, padx=0, pady=0,
                             bd=0, relief='flat', cursor='hand2', bg=PANEL,
                             command=lambda m=mode: self.choose_theme(m))
             dot._sk_theme_mode = mode
@@ -115,7 +108,7 @@ class Desktop(WorkspaceUI):
             self.theme_dots.append(dot)
             self.install_tooltip(dot, title)
         self.main_area = tk.Frame(self.app_shell, bg=BG)
-        self.main_area.grid(row=0, column=1, sticky='nsew')
+        self.main_area.grid(row=1, column=0, sticky='nsew')
         menubar = tk.Menu(root, tearoff=False, bg=PANEL, fg=TEXT, activebackground='#3b587b', activeforeground='white')
         accounts_menu = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
         for title, action in ((tr('ui_9e77511a41de'), self.password_dialog), (tr('ui_3b85b826d713'), self.import_dialog), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_b6ae7ef07df1'), self.remove)):
@@ -174,7 +167,7 @@ class Desktop(WorkspaceUI):
         content = tk.Frame(sessions, bg=BG)
         content.pack(fill='both', expand=True)
         content.columnconfigure(0, weight=7, minsize=340 if self.compact_layout else 460)
-        content.columnconfigure(1, weight=3)
+        content.columnconfigure(1, weight=0)
         content.rowconfigure(0, weight=1)
         accounts_panel = tk.Frame(content, bg=BG)
         accounts_panel.grid(row=0, column=0, sticky='nsew', padx=(0, 8))
@@ -243,7 +236,7 @@ class Desktop(WorkspaceUI):
         self.table.bind('<Double-1>', lambda event: self.connection_details())
         self.table.bind('<Button-3>', self.account_context)
         self.table.bind('<Control-c>', lambda event: self.copy_account('username'))
-        detail_width = (170 if self.condensed_navigation else 210) * scale
+        detail_width = min(350 * scale, width * .29)
         compact_panel = tk.Frame(content, bg=PANEL, width=round(detail_width), padx=7, pady=2, highlightthickness=1, highlightbackground=LINE)
         compact_panel.grid(row=0, column=1, sticky='nsew')
         self.compact_panel = compact_panel
@@ -331,6 +324,8 @@ class Desktop(WorkspaceUI):
         self.rejoin_status.pack(anchor='w', pady=(12, 0))
         self.root.after(80, self.drain)
         self.init_workspace()
+        from ui_deck import Deck
+        self.deck = Deck(self)
         for title, nav in self.sidebar_nav.items():
             self.install_tooltip(nav, title)
         self.startup_update_checked = False
@@ -831,6 +826,7 @@ class Desktop(WorkspaceUI):
         self.search_hint.config(text=tr('ui_35f8518f4786', p0=visible, p1=len(self.rows)))
         self.selection_info.config(text=tr('ui_4a62e217880b', p0=len(self.table.selection())))
 
+        if hasattr(self,'deck'): self.deck.update()
         if getattr(self,'refined',False):self.schedule_fit()
 
     def account_selected(self, event=None):
@@ -854,6 +850,7 @@ class Desktop(WorkspaceUI):
             self.selected_summary.config(text=tr('ui_49a688b3c2ca', p0=len(self.ids())))
 
         self.render_refinement()
+        if hasattr(self,'deck'): self.deck.update()
 
     def select_all(self):
         self.table.selection_set(self.table.get_children())
@@ -991,8 +988,8 @@ class Desktop(WorkspaceUI):
         from session_export_ui import show_export
         return show_export(self, mode)
 
-    def account_context(self, event):
-        identity = self.table.identify_row(event.y)
+    def account_context(self, event, identity=None):
+        identity = identity or self.table.identify_row(event.y)
         if identity and identity not in self.table.selection():
             self.table.selection_set(identity)
         menu = tk.Menu(self.root, tearoff=False, bg=PANEL, fg=TEXT)

@@ -127,7 +127,7 @@ class WorkspaceUI(RefinedUI):
         if stored_theme == 'system': stored_theme = 'white' if system == 'light' else 'violet'
         legacy = {'dark_premium':'violet', 'midnight_aurora':'mint'}
         stored_theme = legacy.get(stored_theme, stored_theme)
-        if stored_theme not in ('classic','violet','blue','mint','pink','black','white','custom'):
+        if stored_theme not in ('classic','violet','blue','mint','pink','red','orange','black','white','custom'):
             stored_theme='violet'
         self.theme_choice.set(stored_theme)
         self.apply_theme(stored_theme)
@@ -165,7 +165,7 @@ class WorkspaceUI(RefinedUI):
         Thread(target=worker, daemon=True).start()
 
     def choose_theme(self, mode):
-        if mode not in ('classic', 'violet', 'blue', 'mint', 'pink', 'black', 'white', 'custom'):
+        if mode not in ('classic', 'violet', 'blue', 'mint', 'pink', 'red', 'orange', 'black', 'white', 'custom'):
             mode = 'violet'
         self.ui_prefs['theme'] = mode
         self.theme_choice.set(mode)
@@ -174,6 +174,8 @@ class WorkspaceUI(RefinedUI):
 
     def apply_custom_accent(self):
         value = self.custom_accent.get().strip()
+        if re.fullmatch(r'#[0-9a-fA-F]{3}', value):
+            value = '#' + ''.join(c*2 for c in value[1:])
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', value):
             messagebox.showerror('Cor personalizada', 'Informe uma cor hexadecimal válida, por exemplo #845AFF.', parent=self.settings_window)
             return
@@ -183,7 +185,7 @@ class WorkspaceUI(RefinedUI):
     def apply_theme(self, mode):
         mode = {'dark':'violet','dark_premium':'violet','midnight_aurora':'mint',
                 'light':'classic'}.get(mode, mode)
-        if mode in ('classic','violet','blue','mint','pink','black','white','custom') and hasattr(self, 'theme_choice'):
+        if mode in ('classic','violet','blue','mint','pink','red','orange','black','white','custom') and hasattr(self, 'theme_choice'):
             self.theme_choice.set(mode)
         self.palette = dict(theme.PALETTES.get(mode, theme.VIOLET))
         if mode == 'custom':
@@ -203,7 +205,7 @@ class WorkspaceUI(RefinedUI):
                 self.sidebar_subtitle.config(bg=self.palette['surface'], fg=self.palette['muted'])
             if hasattr(self, 'sidebar_theme_label'):
                 self.sidebar_theme_label.config(bg=self.palette['surface'], fg=self.palette['muted'])
-            theme_names = {'violet':'VIOLETA','blue':'AZUL','mint':'MENTA','pink':'ROSA',
+            theme_names = {'violet':'VIOLETA','blue':'AZUL','mint':'MENTA','pink':'ROSA','red':'VERMELHO','orange':'LARANJA',
                            'black':'PRETO','white':'BRANCO','custom':'PERSONALIZADO','classic':'CLÁSSICO'}
             if hasattr(self, 'sidebar_theme_label'):
                 self.sidebar_theme_label.config(text='TEMA  /  '+theme_names.get(self.theme_choice.get(), 'VIOLETA'))
@@ -245,6 +247,7 @@ class WorkspaceUI(RefinedUI):
             self.destination_error.config(fg=self.palette['error'])
         self.style_refinement()
         self.refresh_appearance_cards()
+        if hasattr(self, 'deck'): self.deck.update()
 
     def rounded_button(self, parent, text, action, primary=False, nav=False, width=None, height=None):
         buttons = getattr(self, 'settings_buttons', None)
@@ -491,34 +494,33 @@ class WorkspaceUI(RefinedUI):
         self.label(reconnection, tr('ui_8cc542df4c1a'), wrap=630).pack(anchor='w', padx=16, pady=8)
         self.settings_button(reconnection, tr('ui_ffb6856e5ba3'), self.toggle_controls, True).pack(anchor='w', padx=16, pady=8)
         self.label(appearance, 'Aparência', size=14, bold=True).pack(anchor='w', padx=16, pady=(12, 4))
-        self.label(appearance, 'Escolha uma das seis paletas da identidade SK Rejoin 03. A mudança é aplicada e salva imediatamente.', color=self.palette['muted'], wrap=630).pack(anchor='w', padx=16, pady=(0, 8))
+        self.label(appearance, 'Selecione um tema para aplicar e salvar imediatamente.', color=self.palette['muted'], wrap=630).pack(anchor='w', padx=16, pady=(0, 8))
+        tiles = tk.Frame(appearance)
+        tiles.pack(fill='x', padx=12)
+        for col in range(4):
+            tiles.columnconfigure(col, weight=1, uniform='palette')
         self.theme_cards = {}
         for mode, title, description in (
             ('violet', 'Violeta', 'A identidade principal: fundo noturno e destaque violeta.'),
             ('blue', 'Azul', 'Destaques azuis sobre superfícies escuras.'),
             ('mint', 'Menta', 'Destaques verde-menta e contraste suave.'),
             ('pink', 'Rosa', 'Destaques rosa com cartões escuros.'),
-            ('black', 'Preto', 'Tema monocromático de alto contraste.'),
-            ('white', 'Branco', 'Tema claro com superfícies limpas.'),
+            ('red','Vermelho',''), ('orange','Laranja',''),
+            ('black', 'Preto e branco', 'Tema monocromático de alto contraste.'),
+            ('white', 'Branco e preto', 'Tema claro com superfícies limpas.'),
         ):
-            card = tk.Frame(appearance, padx=12, pady=9, highlightthickness=1)
-            card.pack(fill='x', padx=16, pady=5)
-            swatches = tk.Frame(card)
-            swatches.pack(side='left', padx=(0, 12))
-            preview = []
-            for token in ('bg', 'surface', 'primary', 'secondary', 'success'):
-                swatch = tk.Frame(swatches, width=22, height=36)
-                swatch.pack(side='left', padx=1)
-                swatch.pack_propagate(False)
-                preview.append((swatch, token))
-            copy = tk.Frame(card)
-            copy.pack(side='left', fill='x', expand=True)
-            title_label = tk.Label(copy, text=title, anchor='w', font=('Segoe UI', 10, 'bold'))
-            title_label.pack(anchor='w')
-            desc_label = tk.Label(copy, text=description, anchor='w', justify='left', wraplength=430, font=('Segoe UI', 9))
-            desc_label.pack(anchor='w', pady=(2, 0))
-            select = self.settings_button(card, 'Aplicar', lambda m=mode: self.choose_theme(m), True)
-            select.pack(side='right', padx=(8, 0))
+            card = tk.Frame(tiles, padx=5, pady=5, highlightthickness=1)
+            i = len(self.theme_cards)
+            card.grid(row=i//4,column=i%4,padx=4,pady=4,sticky='ew')
+            swatch = tk.Frame(card,height=26,cursor='hand2')
+            swatch.pack(fill='x')
+            swatch.bind('<Button-1>', lambda e,m=mode:self.choose_theme(m))
+            preview = [(swatch,'surface' if mode in ('black','white') else 'primary')]
+            title_label = tk.Label(card,text=title,font=('Segoe UI',9,'bold'))
+            title_label.pack()
+            desc_label = tk.Label(card,text=description)
+            select = self.settings_button(card,'Aplicar',lambda m=mode:self.choose_theme(m))
+            select.pack(fill='x')
             self.theme_cards[mode] = (card, preview, title_label, desc_label, select)
         custom_row = tk.Frame(appearance)
         custom_row.pack(fill='x', padx=16, pady=(10, 4))
@@ -527,6 +529,23 @@ class WorkspaceUI(RefinedUI):
         self.custom_accent.insert(0, self.ui_prefs.get('customAccent', '#845AFF'))
         self.custom_accent.pack(side='left', padx=(10, 6), ipady=4)
         self.settings_button(custom_row, 'Aplicar', self.apply_custom_accent, True).pack(side='left')
+        from tkinter import colorchooser
+        def draft(value):
+            self.custom_accent.delete(0,'end')
+            self.custom_accent.insert(0,value)
+            preview_hex()
+        def preview_hex(event=None):
+            value=self.custom_accent.get().strip()
+            if re.fullmatch(r'#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})',value):
+                sample.config(bg=value)
+        def picker():
+            chosen=colorchooser.askcolor(parent=self.settings_window,initialcolor=sample.cget('bg'))[1]
+            if chosen: draft(chosen)
+        sample=tk.Button(custom_row,width=3,relief='flat',command=picker)
+        sample.pack(side='left',padx=6)
+        self.custom_accent.bind('<KeyRelease>',preview_hex)
+        sample.bind('<Map>',preview_hex)
+        self.settings_button(custom_row,'Cancelar',lambda:draft(self.ui_prefs.get('customAccent','#8B5CF6'))).pack(side='left')
         self.effects_option = tk.BooleanVar(value=self.ui_prefs.get('effectsEnabled', True))
         tk.Checkbutton(appearance, text='Ativar efeitos visuais e feedback hover', variable=self.effects_option,
                        command=self.save_visual_options).pack(anchor='w', padx=16, pady=(10, 2))
@@ -628,7 +647,7 @@ class WorkspaceUI(RefinedUI):
         def load():
             from ui_icons import render_icon
             values = {}
-            for mode in ('classic','violet','blue','mint','pink','black','white'):
+            for mode in ('classic','violet','blue','mint','pink','red','orange','black','white'):
                 for state in ('online','offline','busy','error','warning'):
                     values[mode,state]=render_icon(state,target_size,theme.PALETTES[mode])
             try:
@@ -648,7 +667,7 @@ class WorkspaceUI(RefinedUI):
     def refresh_icon_rows(self):
         mode = self.theme_choice.get()
         if mode == 'custom': mode = 'violet'
-        if mode not in ('classic','violet','blue','mint','pink','black','white'): mode = 'violet'
+        if mode not in ('classic','violet','blue','mint','pink','red','orange','black','white'): mode = 'violet'
         for identity, row in self.rows.items():
             image = self.icons.get((mode, self.icon_key(row)))
             if image:

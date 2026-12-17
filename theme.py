@@ -28,18 +28,18 @@ def _visual_palette(accent, tint, light=False, monochrome=False):
                     primary=accent, selection='#303030', alternate='#191919',
                     hover='#343434', elevated='#202020', secondary=accent,
                     primary_text='#111111' if accent == '#FFFFFF' else '#FFFFFF', row_height=34)
-    return dict(bg='#0E101A', surface='#171A27', border='#2A2F42', text='#F3F4FF',
+    return dict(bg='#0B0B12', surface='#191824', border='#343142', text='#F3F4FF',
                 muted='#A1A6BE', accent=tint, success='#49E1B1', warning='#FFBF68',
                 error='#FF788E', info=tint, field='#101320', button='#222637',
-                primary=accent, selection='#211E38', alternate='#191D2B',
+                primary=accent, selection='#2B2048', alternate='#191D2B',
                 hover='#34394F', elevated='#202438', secondary=tint,
                 primary_text='#000000', row_height=34)
 
 
-VIOLET = _visual_palette('#845AFF', '#B99DFF')
-BLUE = _visual_palette('#338BFF', '#83BFFF')
-MINT = _visual_palette('#20C49A', '#5FEEC3')
-PINK = _visual_palette('#ED5297', '#FF97C7')
+VIOLET = _visual_palette('#8B5CF6', '#A78BFA')
+BLUE = _visual_palette('#3B82F6', '#83BFFF')
+MINT = _visual_palette('#34D399', '#5FEEC3')
+PINK = _visual_palette('#EC4899', '#FF97C7')
 BLACK = _visual_palette('#FFFFFF', '#DDDDDD', monochrome=True)
 WHITE = _visual_palette('#000000', '#333333', light=True)
 DARK_PREMIUM = VIOLET
@@ -47,6 +47,7 @@ MIDNIGHT_AURORA = MINT
 DARK = DARK_PREMIUM
 LIGHT = CLASSIC
 PALETTES = {
+    'red': _visual_palette('#EF4444','#FF9999'), 'orange': _visual_palette('#F97316','#FFB780'),
     'violet': VIOLET, 'blue': BLUE, 'mint': MINT, 'pink': PINK,
     'black': BLACK, 'white': WHITE, 'custom': VIOLET,
     'classic': CLASSIC, 'dark_premium': VIOLET, 'midnight_aurora': MINT,
