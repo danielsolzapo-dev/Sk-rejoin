@@ -136,6 +136,7 @@ class Desktop(WorkspaceUI):
         self.tabs.pack(fill='both', expand=True)
         sessions = tk.Frame(self.tabs, bg=BG)
         self.settings_window = tk.Toplevel(root, bg=BG)
+        self.bind_open_fade(self.settings_window)
         self.settings_window.withdraw()
         self.settings_window.title(tr('ui_825308c10694'))
         self.settings_window.geometry(f'{min(round(900 * scale), area_width - 60)}x{min(round(640 * scale), area_height - 100)}{area_x + 24:+d}{area_y + 24:+d}')
@@ -274,6 +275,7 @@ class Desktop(WorkspaceUI):
         tools.pack(side='left', fill='x', expand=True)
         root.bind('<Control-f>', lambda event: self.show_search())
         self.profile_window = tk.Toplevel(root, bg=PANEL)
+        self.bind_open_fade(self.profile_window)
         self.profile_window.withdraw()
         self.profile_window.title(tr('ui_2feea7cfc5eb'))
         self.profile_window.geometry(f'{min(round(420 * scale), area_width - 60)}x{min(round(600 * scale), area_height - 100)}{area_x + 24:+d}{area_y + 24:+d}')
@@ -433,6 +435,7 @@ class Desktop(WorkspaceUI):
         options.bind('<<NotebookTabChanged>>', lambda _event: (self.refresh_config_nav(), self.reset_config_scroll()), add='+')
         # Keep the existing utility available outside the settings notebook.
         performance = self.optimization_window = tk.Toplevel(self.root)
+        self.bind_open_fade(performance)
         performance.withdraw()
         performance.title(tr('ui_05744e4e7ae0'))
         performance.transient(self.root)
@@ -572,6 +575,7 @@ class Desktop(WorkspaceUI):
 
     def dialog(self, title):
         window = tk.Toplevel(self.root, bg=PANEL)
+        self.bind_open_fade(window)
         window.bind('<Destroy>', lambda event: self._temporary_dialog_closed() if event.widget is window else None, add='+')
         window.title(title)
         scale = getattr(self, 'ui_scale', 1.0)

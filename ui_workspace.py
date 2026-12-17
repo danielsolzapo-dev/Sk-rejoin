@@ -369,6 +369,45 @@ class WorkspaceUI(RefinedUI):
         self.banner.pack(before=self.tabs, fill='x', pady=(0, 4))
         self.apply_theme(self.theme_choice.get())
 
+    def bind_open_fade(self, window):
+        """Fade on each opening, including windows hidden and reused by Tk."""
+        pending = None
+
+        def stop(event):
+            nonlocal pending
+            if event.widget is window and pending is not None:
+                window.after_cancel(pending)
+                pending = None
+
+        def opened(event):
+            nonlocal pending
+            if event.widget is not window:
+                return
+            stop(event)
+            reduced = self.ui_prefs.get('animationIntensity') == 'reduzida'
+            duration = .090 if reduced else .175
+            start_alpha = .78 if reduced else .32
+            start = time.perf_counter()
+
+            def frame():
+                nonlocal pending
+                pending = None
+                t = min(1.0, (time.perf_counter() - start) / duration)
+                if not self.ui_prefs.get('effectsEnabled', True):
+                    t = 1.0
+                try:
+                    window.attributes('-alpha', 1.0 - (1.0-start_alpha)*(1.0-t)**3)
+                except tk.TclError:
+                    return
+                if t < 1.0:
+                    pending = window.after(15, frame)
+
+            frame()
+
+        window.bind('<Map>', opened, add='+')
+        window.bind('<Unmap>', stop, add='+')
+        window.bind('<Destroy>', stop, add='+')
+
     def navigate(self, page):
         self.current_page = page
         for title, button in getattr(self, 'sidebar_nav', {}).items():
