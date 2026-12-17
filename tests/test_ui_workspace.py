@@ -42,9 +42,17 @@ with tempfile.TemporaryDirectory() as directory:
             ui.sort_by('account');assert ui.table.get_children()[0]=='100'
             ui.search.set('fixture_050');assert ui.table.get_children()==('50',)
             ui.search.set('');ui.select_all();assert len(ui.ids())==100
-            for mode in ('dark','light'):
+            assert len(ui.sidebar_nav)==6
+            assert len(ui.theme_dots)==6
+            assert ui.nav_bar.master is ui.app_shell
+            for mode in ('violet','blue','mint','pink','black','white'):
                 ui.apply_theme(mode);root.update_idletasks()
                 assert ui.palette==theme.PALETTES[mode]
+            ui.custom_accent.delete(0,'end');ui.custom_accent.insert(0,'#12DEAB')
+            ui.apply_custom_accent();root.update_idletasks()
+            assert ui.theme_choice.get()=='custom'
+            assert ui.palette['primary']=='#12DEAB'
+            ui.choose_theme('violet')
             ui.place.delete(0,'end');ui.place.insert(0,'invalid')
             assert not ui.validate_destination()
             assert ui.open_button['state']=='disabled'
@@ -73,7 +81,7 @@ with tempfile.TemporaryDirectory() as directory:
             ui.column_dialog();ui.command_palette();ui.first_run();root.update()
             assert (root.winfo_width(),root.winfo_height())==ui.initial_content_size
             assert not list(ui_preferences.location().parent.glob('native-sessions*'))
-            print('PASS theme switching, identical snapshots, selection, 100 rows, ordering, validation and undo.')
+            print('PASS sidebar navigation, six palettes, custom accent, identical snapshots, selection, 100 rows, ordering, validation and undo.')
     finally:
         for callback in root.tk.call('after','info'):
             root.after_cancel(callback)
