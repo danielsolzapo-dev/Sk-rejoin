@@ -172,7 +172,7 @@ class RefinedUI:
         self.footer_line.config(bg=p['alternate'])
         self.footer_summary.config(bg=p['alternate'], fg=p['muted'])
         self.header.config(bg=p['bg'])
-        self.nav_bar.config(bg=p['bg'])
+        self.nav_bar.config(bg=p['surface'])
         self.brand_art.config(bg=p['bg'])
         self.header_title.config(bg=p['bg'], fg=p['text'])
         self.version_chip.config(bg=p['selection'], fg=p['accent'])
