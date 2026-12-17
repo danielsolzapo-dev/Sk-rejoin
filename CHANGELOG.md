@@ -1,6 +1,6 @@
 # Histórico de versões
 
-## 0.15.5 — identidade visual SK Rejoin 03
+## 0.15.8 — identidade visual SK Rejoin 03
 
 - Integra a barra lateral vertical com as seis áreas já existentes do aplicativo.
 - Adiciona seis paletas: Violeta, Azul, Menta, Rosa, Preto e Branco.
