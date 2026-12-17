@@ -200,10 +200,16 @@ class WorkspaceUI(RefinedUI):
                 self.sidebar_subtitle.config(bg=self.palette['surface'], fg=self.palette['muted'])
             if hasattr(self, 'sidebar_theme_label'):
                 self.sidebar_theme_label.config(bg=self.palette['surface'], fg=self.palette['muted'])
-            for index, dot in enumerate(getattr(self, 'theme_dots', [])):
-                mode = ('violet','blue','mint','pink','black','white')[index]
+            theme_names = {'violet':'VIOLETA','blue':'AZUL','mint':'MENTA','pink':'ROSA',
+                           'black':'PRETO','white':'BRANCO','custom':'PERSONALIZADO','classic':'CLÁSSICO'}
+            if hasattr(self, 'sidebar_theme_label'):
+                self.sidebar_theme_label.config(text='TEMA  /  '+theme_names.get(self.theme_choice.get(), 'VIOLETA'))
+            for dot in getattr(self, 'theme_dots', []):
+                mode = dot._sk_theme_mode
                 color = theme.PALETTES[mode]['primary']
-                dot.config(bg=color, highlightbackground=self.palette['accent'] if self.theme_choice.get()==mode else self.palette['border'])
+                dot.config(bg=self.palette['surface'], fg=color, activebackground=self.palette['surface'],
+                           activeforeground=color, highlightthickness=1,
+                           highlightbackground=self.palette['accent'] if self.theme_choice.get()==mode else self.palette['border'])
             for title, button in self.sidebar_nav.items():
                 active = title == getattr(self, 'current_page', 'Contas')
                 if getattr(button, '_rounded_button', False):
