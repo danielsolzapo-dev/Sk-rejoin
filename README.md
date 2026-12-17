@@ -1,6 +1,6 @@
 # SK Rejoin
 
-Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões por Heartbeat. A versão 0.15.3 usa o painel nativo do Windows e permite selecionar várias contas no painel do Discord.
+Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões por Heartbeat. A versão 0.15.5 usa o painel nativo do Windows e permite selecionar várias contas no painel do Discord.
 
 ### Interface nativa (0.15.2)
 
@@ -20,7 +20,7 @@ Escolha entre Violeta, Azul, Menta, Rosa, Preto e Branco pela barra lateral ou e
 
 ![Depois: tema claro](docs/screenshots/after-light-100-main.png)
 
-As imagens mostram contas fictícias. [Matriz completa](docs/screenshots/) · [Inventário anterior](docs/INVENTARIO_UI.md) · [Validação visual](docs/VALIDACAO_VISUAL.md) · [Histórico](CHANGELOG.md).
+As imagens mostram contas fictícias. [Matriz completa](docs/screenshots/) · [Inventário anterior](docs/INVENTARIO_UI.md) · [Validação visual](docs/VALIDACAO_VISUAL.md) · [Histórico](CHANGELOG.md) · [Mapa da integração SK Rejoin 03](docs/SK-REJOIN-03-MAP.md).
 
 A interface refinada tem rodapé em duas linhas, chips acessíveis, colunas automáticas, estados semânticos e destinos recentes. [Comparação completa](docs/screenshots/comparison.png). As larguras ajustadas manualmente são mantidas nas preferências visuais; a coluna Estado absorve a área restante.
 
