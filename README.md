@@ -1,3 +1,29 @@
+# SK Rejoin • Interface violeta
+
+Esta cópia usa Python com Tk no Windows. Base local da branch ui/grade-violeta, derivada de ui/visual-03-on-0.15.4 no commit 68d905d (0.15.8). A documentação abaixo descreve a interface anterior.
+
+## Como executar
+
+No PowerShell, entre na pasta extraída que contém app.py. Com Python para Windows e Tk instalados, execute
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe app.py
+```
+
+Para conferir a interface com contas fictícias, use `.\.venv\Scripts\python.exe tests/test_deck.py`. As janelas desse teste fecham automaticamente. O aplicativo normal utiliza o armazenamento existente. Não use contas reais para testar operações destrutivas.
+
+## Organização
+
+- desktop.py e ui_refinement.py montam a janela e reutilizam controles do aplicativo.
+- ui_deck.py desenha a grade, a lista, os indicadores, o gráfico e o cabeçalho do perfil. Compacto mantém a tabela original e a configuração de colunas.
+- ui_workspace.py, ui_controls.py e theme.py tratam da navegação e da aparência. O seletor nas configurações oferece oito temas. As seis cores rápidas permanecem no topo.
+- ui_preferences.py mantém sk-ui.json. As chaves viewV1, favoritesV1, orderV1, cardsV1 e backgroundV1 guardam só informações visuais. A imagem de fundo é referenciada localmente.
+- docs/INVENTARIO-GRADE.md enumera funções da base. docs/VERIFICACAO.md descreve cobertura e diferenças em relação às imagens.
+
+---
+
 # SK Rejoin
 
 Aplicativo Windows x64 para organizar suas contas Roblox e acompanhar sessões por Heartbeat. A versão 0.15.8 usa o painel nativo do Windows e permite selecionar várias contas no painel do Discord.
@@ -85,3 +111,4 @@ diálogo. Cada exportação é de uma única conta, e a área de transferência 
 após 30 segundos se você ainda não tiver copiado outro texto. Isso não apaga
 históricos ou cópias já mantidas por outros aplicativos. Fechar o Rejoin antes do
 prazo interrompe o timer; limpe a área de transferência manualmente nesse caso.
+
