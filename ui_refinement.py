@@ -174,6 +174,12 @@ class RefinedUI:
         self.header.config(bg=p['bg'])
         self.nav_bar.config(bg=p['surface'])
         self.brand_art.config(bg=p['bg'])
+        for dot in getattr(self, 'theme_dots', []):
+            mode = dot._sk_theme_mode
+            color = theme.PALETTES[mode]['primary']
+            dot.config(bg=p['surface'], fg=color, activebackground=p['surface'],
+                       activeforeground=color, highlightthickness=1,
+                       highlightbackground=p['accent'] if self.theme_choice.get()==mode else p['border'])
         self.header_title.config(bg=p['bg'], fg=p['text'])
         self.version_chip.config(bg=p['selection'], fg=p['accent'])
         self.header_tools.config(bg=p['bg'])
