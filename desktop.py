@@ -684,7 +684,9 @@ class Desktop(WorkspaceUI):
                     self.table.insert('', 'end', iid=identity, values=values, tags=tags)
             self.row_cache = next_cache
             if getattr(self, 'icons', None):
-                mode = self.theme_choice.get() if self.theme_choice.get() in ('classic','dark_premium','midnight_aurora') else 'dark_premium'
+                mode = self.theme_choice.get()
+                if mode == 'custom': mode = 'violet'
+                if mode not in ('classic','violet','blue','mint','pink','black','white'): mode = 'violet'
                 for identity, row in rows.items():
                     if cache.get(identity) != next_cache.get(identity):
                         icon = self.icons.get((mode, self.icon_key(row)))
