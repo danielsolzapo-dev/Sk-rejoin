@@ -70,6 +70,18 @@ class States(unittest.TestCase):
                 tick.assert_called_once()
             a.STARTUP_CANCEL.clear()
             self.assertEqual(post(a,beat(),mime='application/x-www-form-urlencoded')[0],200)
+            from pathlib import Path
+            import os
+            folder=Path(os.environ['LOCALAPPDATA'])/'Roblox'
+            assert a.GLOBAL_FPS.folder==folder
+            folder.mkdir()
+            (folder/'GlobalBasicSettings_13.xml').write_bytes(b'<Properties><int name="FramerateCap">999</int></Properties>')
+            a.GLOBAL_FPS.apply(20)
+            h.profiles.update({'90':{'fps':120},'91':{'fps':10}})
+            self.assertEqual(post(a,beat(90))[1]['fps'],20)
+            self.assertEqual(post(a,beat(91))[1]['fps'],10)
+            a.GLOBAL_FPS.restore()
+            self.assertEqual(post(a,beat(90))[1]['fps'],120)
             self.assertEqual(post(a,beat(2,seq=2))[0],200)
             self.assertEqual(post(a,beat(2,seq=1))[0],409)
             for obj in [b'x',b'x'*4097,{},beat(seq=-1),beat(interval=0),beat(jobId='invalid!')]:

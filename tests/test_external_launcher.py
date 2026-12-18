@@ -17,12 +17,21 @@ with tempfile.TemporaryDirectory() as temporary:
 
     app.accounts.accounts = lambda: [{'userId': 1, 'username': 'first'}, {'userId': 2, 'username': 'second'}]
     app.MULTI_HANDLE = None
+    player=Path(temporary)/'Roblox'
+    assert app.GLOBAL_FPS.folder==player
+    player.mkdir()
+    xml=player/'GlobalBasicSettings_13.xml'
+    original=b'<Properties><int name="FramerateCap">999</int></Properties>'
+    xml.write_bytes(original)
+    app.GLOBAL_FPS.apply('20')
     running = {99}
     launches = []
     active = {}
 
     def launch(name, place, job="", before_open=None):
+        xml.write_bytes(original)  # simulate the last player overwriting settings
         assert before_open()
+        assert xml.read_bytes()==original.replace(b'999',b'20')
         assert job == "", "Initial launch must use normal matchmaking even with BLOCK ACC"
         pid = 100 + len(launches)
         identity = 1 if name == 'first' else 2
@@ -51,6 +60,20 @@ with tempfile.TemporaryDirectory() as temporary:
     assert launches == ['first', 'second']
     assert len(running) == 3 and app.MULTI_OBSERVED and not app.BUSY and app.WAITING == 0
     assert all(app.STATUS[identity] == 'Online' for identity in (1, 2))
+
+    # A transient failure must not stop a simulated automatic reconnect.
+    attempts=[]
+    def unavailable(name,place,job='',before_open=None):
+        assert before_open()
+        attempts.append(name)
+        raise ValueError('Simulated client unavailable')
+    app.BINDINGS.pop(1,None)
+    xml.write_bytes(original)
+    with patch.object(app.threading,'Thread',InlineThread),patch.object(app.windows,'running',return_value=set()),patch.object(app.accounts,'launch',unavailable),patch('features.global_fps.replace_checked',side_effect=PermissionError()):
+        app.start_job({'ids':[1],'place':10},remember_place=False)
+    assert attempts==['first'] and not app.BUSY
+    assert any('Falha ao reaplicar' in r['event'] for r in app.accounts.read(app.HISTORY,[]))
+    app.GLOBAL_FPS.restore()
 
     with patch.object(app, 'block_enabled', lambda: True):
         assert app.server_confirmed(1, app.LIVE[1])

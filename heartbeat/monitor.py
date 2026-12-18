@@ -186,7 +186,8 @@ class Monitor:
                 self.tasks.submit(self.save_profiles)
             self.seen[str(uid)]={'time':time.time(),'state':s.state}
             self.dirty=True
-            reply=dict(ok=True,fps=self.profiles.get(str(uid),{}).get('fps'))
+            profile_fps=self.profiles.get(str(uid),{}).get('fps')
+            reply=dict(ok=True,fps=a.GLOBAL_FPS.ceiling(profile_fps))
             if self.block and job and beat['readyForBlock'] and not beat['retryIn']:
                 move=self.moves.pop(uid,None)
                 if move and move[0]==(v['session'],job,v['placeId']) and now-move[1]<15:

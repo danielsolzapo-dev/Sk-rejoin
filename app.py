@@ -17,6 +17,7 @@ import server_picker
 import startup
 import bridge_commands
 import discord_control
+from features.global_fps import Limiter
 
 ASSETS = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 KEY = accounts.read(accounts.ROOT / "heartbeat-key.json", None) or secrets.token_urlsafe(32)
@@ -183,6 +184,9 @@ def record(identity, event):
             entries=[e for e in entries if e.get('unix',0)>=cutoff]
             if FEATURES.logger:FEATURES.logger.info('%s',safe(category))
         accounts.write(HISTORY, entries[-500:])
+
+GLOBAL_FPS = Limiter(accounts.ROOT, accounts.ROOT.parent / 'Roblox',
+                     lambda text: record('FPS global',text))
 
 def save_profiles():
     profiles = accounts.read(PROFILES, {})
@@ -422,6 +426,8 @@ def start_job(value, *, remember_place=True):
                     and not (FEATURES and FEATURES.on('internet') and FEATURES.link.blocked()))
         def before_open():
             nonlocal dispatched
+            if QUEUE_CANCEL.is_set() or not eligible(identity):return False
+            GLOBAL_FPS.before_open()
             with LOCK:
                 if QUEUE_CANCEL.is_set() or not eligible(identity):return False
                 if HB and HB.c['new']:
