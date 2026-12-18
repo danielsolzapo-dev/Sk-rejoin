@@ -419,7 +419,8 @@ class Deck:
         if self.image_key!=key:
             self.image_key=key
             self.image=None
-            from PIL import Image, ImageFilter, ImageOps, ImageTk, ImageEnhance
+            try:from PIL import Image, ImageFilter, ImageOps, ImageTk, ImageEnhance
+            except ImportError:return
             try:
                 with Image.open(path) as src:
                     if src.width*src.height>25000000:return

@@ -22,6 +22,7 @@ class Media:
         self.wake=None
         self.clearing=False
         self.compact={}
+        self.fonts={}
         self.targets={False:set(),True:set()}
         self.keep=[]
 
@@ -102,9 +103,10 @@ class Media:
                 if face is not None:
                     img.alpha_composite(face.resize((size-4,size-4)),(2,2))
                 else:
-                    try:font=ImageFont.truetype('segoeuib.ttf',max(7,size//2-1))
-                    except OSError:font=ImageFont.load_default()
-                    pen.text((size/2,size/2),initials,font=font,anchor='mm',fill=color)
+                    if size not in self.fonts:
+                        try:self.fonts[size]=ImageFont.truetype('segoeuib.ttf',max(7,size//2-1))
+                        except OSError:self.fonts[size]=ImageFont.load_default()
+                    pen.text((size/2,size/2),initials,font=self.fonts[size],anchor='mm',fill=color)
                 icon=self.photo(token,img,dims)
             else:
                 self.images.move_to_end((token,dims))
