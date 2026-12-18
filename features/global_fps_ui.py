@@ -35,10 +35,7 @@ class Section:
         self.restore_button.pack(side='left',padx=4)
         self.info=ui.label(box,'',bold=True)
         self.info.pack(anchor='w',pady=(10,3))
-        self.file=ui.label(box,'',wrap=520)
-        self.file.pack(anchor='w')
         self.feedback=ui.label(box,'',wrap=520)
-        self.feedback.pack(anchor='w',pady=4)
         help_text=('O valor é um teto. Seu PC pode render menos. O limite fica no Roblox mesmo após fechar '
                    'o SK Rejoin e também vale para aberturas externas. Reinicie as instâncias abertas para aplicar. '
                    'Um perfil ou ajuste de Otimizar pode limitar mais.')
@@ -50,7 +47,7 @@ class Section:
                     ui.ui_prefs.get('animationIntensity','suave'))
 
     def resize(self,event):
-        for label in (self.file,self.feedback,self.help,self.info):
+        for label in (self.feedback,self.help,self.info):
             label.configure(wraplength=max(180,event.width-48))
 
     @staticmethod
@@ -63,6 +60,8 @@ class Section:
         self.entry.focus_set()
 
     def notify(self,message,error=False):
+        if not self.feedback.winfo_manager():
+            self.feedback.pack(anchor='w',pady=4,before=self.help)
         self.feedback.configure(text=message,fg=self.ui.palette['error' if error else 'success'])
         self.ui.notice.configure(text=message)
 
@@ -125,13 +124,9 @@ class Section:
             current=state['current'] if state['current'] is not None else '—'
             original=state['original'] if state['original'] is not None else '—'
             self.info.config(text=f'{name}    ·    Atual no arquivo: {current}    ·    Original: {original}')
-            path=state['path']
-            if self.ui.features.hidden_data and path:
-                path='%LOCALAPPDATA%\\Roblox\\'+path.split('\\')[-1]
-            self.file.config(text=path)
             if state.get('error'):self.notify(state['error'],True)
             elif message:self.notify(message,failed)
-            else:self.feedback.config(text='')
+            else:self.feedback.pack_forget()
 
         def failed(_):
             done((dict(enabled=limit.data['enabled'],path='',current=None,original=None),

@@ -41,6 +41,8 @@ def run():
             section.open()
             wait()
             assert not section.enabled.get() and not section.entry.get()
+            assert not section.feedback.winfo_manager()
+            assert all(path.name not in w.cget('text') for w in section.box.winfo_children() if isinstance(w,tk.Label))
             section.switch.invoke()
             assert 'Digite um valor' in section.feedback.cget('text') and not section.enabled.get()
             section.entry.insert(0,'abc23!')
@@ -56,7 +58,7 @@ def run():
             wait()
             assert section.enabled.get() and '>20<' in path.read_text()
             assert 'reiniciadas' in section.feedback.cget('text')
-            assert str(path) in section.file.cget('text')
+            assert section.feedback.winfo_ismapped()
             assert '999' in section.info.cget('text')
             for name in ('violet','blue','mint','pink','red','orange','black','white'):
                 for effects in (False,True):
