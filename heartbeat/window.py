@@ -151,6 +151,12 @@ def show(ui):
         button(bar,title,lambda op=op:pair(op))
     button(bar,'Ocultar',conceal)
     options={}
+    def dispose(event):
+        if event.widget is win:
+            options.clear()
+            snapshot.clear()
+            cache.clear()
+    win.bind('<Destroy>',dispose,add='+')
     bar=line(config)
     for key,title in [('new','Modo Novo'),('adaptive','Adaptativo'),('confirm','Confirmação em duas etapas')]:
         options[key]=tk.BooleanVar(config,hb.c[key])

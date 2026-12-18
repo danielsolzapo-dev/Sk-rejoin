@@ -117,6 +117,7 @@ BINDINGS = {}
 SERVER_TARGETS = {}
 BLOCK_DIAG = {}
 STARTUP_CANCEL = threading.Event()
+MONITOR_STOP = threading.Event()
 STARTUP_STATUS = ""
 APP_EXIT = None
 DISCORD_CONTROL = None
@@ -407,6 +408,24 @@ def start_job(value, *, remember_place=True):
 
     def run():
         global BUSY, WAITING, MULTI_OBSERVED
+        dispatched=False
+        def eligible(uid):
+            if guard is None:return True
+            with LOCK:
+                signal=HB.signals.get(uid)
+                return bool(signal and signal.state==LOST and signal.total==guard and not signal.good
+                    and uid in REJOIN and uid not in HB.paused and uid not in HB.invalid and not signal.conflict
+                    and time.monotonic()>=max(signal.safe,HB.safe) and HB.c['new'] and HB.service.running
+                    and not (FEATURES and FEATURES.on('internet') and FEATURES.link.blocked()))
+        def before_open():
+            nonlocal dispatched
+            with LOCK:
+                if QUEUE_CANCEL.is_set() or not eligible(identity):return False
+                if HB and HB.c['new']:
+                    HB.signals[identity]=Signal(time.monotonic())
+                    HB.paused.discard(identity)
+                dispatched=True
+                return True
         try:
             for row in targets:
                 identity = row["userId"]
@@ -437,6 +456,7 @@ def start_job(value, *, remember_place=True):
                     record(row["username"], "Rejoin da janela vinculada solicitado")
                 limit = settings["limit"]
                 while len(windows.running()) >= limit:
+                    if not eligible(identity):return
                     with LOCK:
                         STATUS[identity] = f"Limite configurado atingido ({limit} instâncias)"
                     if QUEUE_CANCEL.wait(1):
@@ -457,24 +477,8 @@ def start_job(value, *, remember_place=True):
                 target_place = profile.get("place", place) if remember_place and value.get("use_profiles") else place
                 if type(target_place) is not int or not 0 < target_place < 10**16:
                     raise ValueError("Destino salvo inválido. Reconfigure a conta.")
-                if guard is not None:
-                    with LOCK:
-                        current=HB.signals.get(identity)
-                        policy=REJOIN.get(identity)
-                        if (not current or current.state!=LOST or current.total!=guard or not policy
-                                or identity in HB.paused or identity in HB.invalid or current.conflict
-                                or time.monotonic()<HB.safe or not HB.c['new'] or not HB.service.running):
-                            if policy and policy['attempts']:
-                                policy['attempts']-=1
-                                policy['next']=0
-                                save_profiles()
-                            HB.event(identity,'Reconexão cancelada após reavaliar o sinal')
-                            continue
+                if not eligible(identity):continue
                 sent_at = time.monotonic()
-                if HB and HB.c['new']:
-                    with LOCK:
-                        HB.signals[identity]=Signal(sent_at)
-                        HB.paused.discard(identity)
                 record(row["username"], "Abertura solicitada")
                 try:
                     # Use normal matchmaking for the installed client.
@@ -482,7 +486,7 @@ def start_job(value, *, remember_place=True):
                     with LOCK:
                         SERVER_TARGETS.pop(identity, None)
                     job = ""
-                    accounts.launch(row["username"], target_place, job=job, before_open=lambda: not QUEUE_CANCEL.is_set())
+                    accounts.launch(row["username"], target_place, job=job, before_open=before_open)
                     pid = wait_new_pid(before)
                     BINDINGS[identity] = (pid, windows.process_stamp(pid))
                     if before:
@@ -545,7 +549,13 @@ def start_job(value, *, remember_place=True):
                 if not remember_place:
                     for row in targets:
                         policy = REJOIN.get(row["userId"])
-                        if policy:
+                        if policy and guard is not None and not dispatched:
+                            policy['attempts']=max(0,policy['attempts']-1)
+                            policy['next']=time.monotonic()+policy['delay']
+                            HB.event(row['userId'],'Abertura não iniciada · tentativa devolvida')
+                            try:save_profiles()
+                            except (ValueError,OSError):HB.event(None,'Falha ao salvar tentativas')
+                        elif policy:
                             policy["next"] = time.monotonic() + min(3600, policy["delay"] * 2 ** min(max(0, policy["attempts"] - 1), 10))
                 WAITING = 0
                 if FEATURES:FEATURES.queue=[]
@@ -970,7 +980,7 @@ class Handler(BaseHTTPRequestHandler):
                 def close_for_update():
                     if APP_EXIT:
                         APP_EXIT()
-                    self.server.shutdown()
+                    else:self.server.shutdown()
                 threading.Timer(.8, close_for_update).start()
                 return
             if self.path == "/discord/config":
@@ -983,7 +993,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, DISCORD_CONTROL.status())
             if self.path == "/exit":
                 self.reply(200, {"ok": True})
-                threading.Timer(.2, self.server.shutdown).start()
+                threading.Timer(.2, APP_EXIT or self.server.shutdown).start()
                 return
             self.reply(404, {"error": "Rota indisponível."})
         except (ValueError, TypeError, AttributeError, OSError):
@@ -1012,7 +1022,7 @@ def watch_once():
                 alive=windows.same_process(*binding) if binding else None
                 waiting=signal.confirm_at is None
                 if not signal.allowed(now,HB.c,alive):
-                    if waiting:HB.event(identity,'Confirmação · aguardando segunda janela')
+                    if waiting and signal.confirm_at is not None:HB.event(identity,'Confirmação · aguardando segunda janela')
                     continue
                 if alive:
                     if signal.confirm_at!=float('inf'):
@@ -1055,7 +1065,7 @@ def watch_once():
 
 
 def watch():
-    while not STARTUP_CANCEL.wait(1 if HB and HB.c['new'] else 2):
+    while not MONITOR_STOP.wait(1 if HB and HB.c['new'] else 2):
         try:
             watch_once()
         except (ValueError, OSError) as error:
@@ -1140,7 +1150,9 @@ def main():
         Thread = threading.Thread
         HB.service.start()
         if not FEATURES or not FEATURES.pending:restore_profiles()
-        Thread(target=watch, daemon=True).start()
+        MONITOR_STOP.clear()
+        watcher=Thread(target=watch, daemon=True)
+        watcher.start()
         settings = accounts.read(SETTINGS, {})
         if settings.get("startWithWindows"):
             try:
@@ -1204,6 +1216,8 @@ def main():
             root.mainloop()
         finally:
             STARTUP_CANCEL.set()
+            MONITOR_STOP.set()
+            watcher.join(2)
             if DISCORD_CONTROL is not None:
                 DISCORD_CONTROL.stop()
             HB.service.close()

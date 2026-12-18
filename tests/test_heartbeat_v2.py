@@ -50,6 +50,11 @@ class States(unittest.TestCase):
         with fixture(100) as a:
             h=a.HB
             self.assertFalse(h.c['new'])
+            a.STARTUP_CANCEL.set()
+            with patch.object(a.MONITOR_STOP,'wait',side_effect=[False,True]),patch.object(a,'watch_once') as tick:
+                a.watch()
+                tick.assert_called_once()
+            a.STARTUP_CANCEL.clear()
             self.assertEqual(post(a,beat(),mime='application/x-www-form-urlencoded')[0],200)
             self.assertEqual(post(a,beat(2,seq=2))[0],200)
             self.assertEqual(post(a,beat(2,seq=1))[0],409)
@@ -113,6 +118,21 @@ class States(unittest.TestCase):
                 a.watch_once()
                 launch.assert_called_once()
                 self.assertEqual(p['attempts'],1)
+            # Simulate a signal returning after admission, just before dispatch.
+            p.update(attempts=0,next=0)
+            a.BINDINGS.clear()
+            refused=[]
+            def pending_open(*args,**kwargs):
+                self.assertEqual(h.accept(beat(uid))[0],200)
+                refused.append(not kwargs['before_open']())
+                raise a.accounts.LaunchCancelled('fixture')
+            with patch.object(a.accounts,'launch',pending_open),patch.object(a.windows,'running',return_value=set()):
+                s.confirm_at=0
+                a.watch_once()
+                until=time.monotonic()+3
+                while a.BUSY and time.monotonic()<until:time.sleep(.01)
+                self.assertEqual(refused,[True])
+                self.assertEqual(p['attempts'],0)
             h.pair(9,'generate')
             h.flush()
             reloaded=a.heartbeat_monitor.Monitor(a)

@@ -66,7 +66,12 @@ def test():
                         yield w
                         yield from widgets(w)
                 tables=[w for w in widgets(ui.hb_window) if w.winfo_class()=='Treeview']
-                assert len(tables)==1 and len(tables[0].get_children())==110,errors
+                assert len(tables)==1,errors
+                # Wait for the asynchronously populated table, not a fixed rendering duration.
+                deadline=time.monotonic()+4
+                while len(tables[0].get_children())!=110 and time.monotonic()<deadline and not errors:
+                    spin(root,.05)
+                assert len(tables[0].get_children())==110,errors
                 assert not errors,errors
                 ui.hb_window.destroy()
                 print(mode,'OK',flush=True)
