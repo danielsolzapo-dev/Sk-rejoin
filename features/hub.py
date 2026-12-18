@@ -33,6 +33,11 @@ class Hub(Security, Organizer, Monitor):
             ui.deck.scroll.set(first,last)
             if self.on('avatars') or self.on('games'):self.media.request()
         ui.deck.cards.configure(yscrollcommand=scrolled)
+        original=ui.table.cget('yscrollcommand')
+        def table_scroll(first,last):
+            if original:ui.root.tk.call(original,first,last)
+            if ui.deck.mode=='Compacto':self.media.request()
+        ui.table.configure(yscrollcommand=table_scroll)
         self.locked=False
         self.last_input=time.monotonic()
         self.hidden_data=self.on('privacy') and self.options.get('hidden',False)
@@ -194,6 +199,7 @@ class Hub(Security, Organizer, Monitor):
                 check.grid(row=i//2,column=i%2,sticky='ew')
                 if key=='resources' and not __import__('features.resources',fromlist=['psutil']).psutil:
                     check.grid_remove()
+        self.button(box,'Limpar cache de avatares',self.media.clear).grid(row=(len(keys)+1)//2,column=0,sticky='w',pady=5)
         from heartbeat.window import attach
         attach(self)
         self.button(ui.advanced_page,'Preferências de alertas e registros',self.options_form).pack(anchor='w',padx=16,pady=6)

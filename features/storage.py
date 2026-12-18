@@ -54,7 +54,7 @@ class Store:
                 self.data[key]={}
         for key in NAMES:
             if not isinstance(self.data['features'].get(key),dict):
-                self.data['features'][key]={'enabled':False}
+                self.data['features'][key]={'enabled':key=='avatars'}
         self.options=self.data['settings']
 
     def on(self,key):

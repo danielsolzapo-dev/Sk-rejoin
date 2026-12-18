@@ -23,7 +23,7 @@ def test():
         rows=[dict(userId=i,username='DemoUser%03d'%i,status='Online',connection='Conectado',
                    age=1,connected=60,attempts=0,maxAttempts=3,rejoin=True,place=123456,
                    jobId='example',profile={'place':123456}) for i in range(10001,10111)]
-        with patch.object(Desktop,'refresh'),patch.object(Desktop,'check_startup_update'),patch.object(Desktop,'dispatch',dispatch),patch.object(media.avatars,'batch',lambda _,ids:{i:Image.new('RGB',(96,96)) for i in ids}),patch.object(media.games,'names',lambda _,ids:{i:'Demo' for i in ids}),patch.object(media.games,'game',lambda *_:('Game',None)),patch.object(engine,'note'):
+        with patch.object(Desktop,'refresh'),patch.object(Desktop,'check_startup_update'),patch.object(Desktop,'dispatch',dispatch),patch.object(media.avatars,'batch',lambda _,ids,body,cancelled:{i:(Image.new('RGBA',(96,96),'cyan'),86400) for i in ids}),patch.object(media.games,'names',lambda _,ids:{i:'Demo' for i in ids}),patch.object(media.games,'game',lambda *_:('Game',None)),patch.object(engine,'note'):
             ui=Desktop(root,49327,'fixture',ROOT,{'place':123456})
             from heartbeat.monitor import Monitor
             with patch.object(app.accounts,'accounts',return_value=rows):
@@ -35,7 +35,7 @@ def test():
             state=dict(accounts=rows,version='0.15.8',waiting=0,busy=False,multi='',rejoin=0,startupStatus='',repo='')
             ui.refresh_done(state,None)
             spin(root,.5)
-            assert not any(h.on(k) for k in NAMES)
+            assert [k for k in NAMES if h.on(k)]==['avatars']
             for k in NAMES:engine.store.set(k,True)
             h.options['silent']=True
             h.refresh_tools()

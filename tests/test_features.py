@@ -15,7 +15,7 @@ class Cases(unittest.TestCase):
     def test_storage(self):
         s=self.store
         self.assertEqual(24,len(NAMES))
-        self.assertFalse(any(s.on(k) for k in NAMES))
+        self.assertEqual([k for k in NAMES if s.on(k)],['avatars'])
         s.set('schedule',True)
         self.assertTrue(s.on('library') and s.on('groups'))
         s.save()

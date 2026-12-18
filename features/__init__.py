@@ -7,8 +7,8 @@ NAMES = {
     'undo':'Desfazer e refazer', 'stats':'Estatísticas', 'reports':'Relatórios',
     'resources':'Consumo por instância', 'support':'Pacote de suporte', 'logs':'Rotação de logs',
     'notifications':'Central de notificações', 'outage':'Queda em massa',
-    'daily':'Resumo diário', 'alerts':'Alertas do Discord', 'avatars':'Avatares públicos',
+    'daily':'Resumo diário', 'alerts':'Alertas do Discord', 'avatars':'Mostrar avatar real do Roblox',
     'games':'Nomes e jogos', 'dialogs':'Confirmações personalizadas', 'panel':'Painel e abertura'}
 REQUIRES={'causes':['internet'],'schedule':['groups','library'],'undo':['groups','notes'],
           'reports':['stats'],'support':['privacy'],'outage':['internet','notifications'],
-          'daily':['stats'],'alerts':['notifications'],'avatars':['privacy'],'games':['privacy']}
+          'daily':['stats'],'alerts':['notifications'],'games':['privacy']}

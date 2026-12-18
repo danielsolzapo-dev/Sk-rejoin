@@ -753,6 +753,8 @@ class WorkspaceUI(RefinedUI):
         target_size=round(16*self.ui_scale)
 
         def load():
+            try:import PIL.ImageDraw
+            except ImportError:return
             from ui_icons import render_icon
             values = {}
             for mode in ('classic','violet','blue','mint','pink','red','orange','black','white'):

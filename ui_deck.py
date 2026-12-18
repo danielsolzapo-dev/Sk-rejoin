@@ -254,7 +254,10 @@ class Deck:
         self.panel.config(height=54 if short else 120)
         if hasattr(ui,'features'):
             ui.features.media.keep.clear()
-            ui.features.media.request()
+            media=ui.features.media
+            if mode=='Compacto' or media.compact:
+                media.compact_rows(media.viewport() if mode=='Compacto' else set())
+            media.request()
         self.summary()
         self.detail()
         if mode=='Compacto' or not ui.rows:
@@ -334,8 +337,20 @@ class Deck:
         hub=getattr(self.ui,'features',None)
         name=hub.name(row) if hub else row.get('username') or chosen[0]
         color=p[STATES[semantic_state(row)][1]]
-        c.create_oval(11,h-57,61,h-7,tags='avatar_outline',fill=p['surface'],outline=color,width=2)
-        label(c,36,h-32,name[:2].upper(),p['accent'],17,True,'center')
+        size=min(h-6,round(104*self.ui.ui_scale),max(48,w-158))
+        if row.get('heartbeat') and h>82:size=min(size,h-28)
+        size=max(24,size)
+        center=8+size/2
+        cy=h-4-size/2
+        skin=hub and hub.media.face(chosen[0],True) is not None
+        if skin:
+            c.create_rectangle(7,h-size-5,size+9,h-3,tags='avatar_outline',outline='')
+            hub.media.draw(c,chosen[0],center,cy,size,True)
+        else:
+            cy=h-min(32,h/2)
+            c.create_oval(11,cy-24,59,cy+24,tags='avatar_outline',fill=p['surface'],outline=color,width=2)
+            label(c,35,cy,name[:2].upper(),p['accent'],17,True,'center')
+        left=size+16 if skin else 73
         if hub:
             hub.media.paint(c,chosen[0],row,36,h-32,46,None,None,(max(1,w),max(1,h)))
             if hub.on('causes') and row.get('cause'):
@@ -343,9 +358,9 @@ class Deck:
         if row.get('heartbeat') and h>82:
             from heartbeat.window import fmt
             r=row['heartbeat']
-            label(c,10,h-68,f"Sinal {fmt(r['age'],'s')}  ·  Média {fmt(r['mean'],'s')}  ·  Perda {fmt(r['loss'],'%')}",p['text'],11,True)
-        label(c,73,h-43,name[:20],p['text'],16,True)
-        label(c,73,h-21,'User ID   '+(hub.identifier(chosen[0]) if hub else chosen[0]),p['muted'],12)
+            label(c,10,12 if skin else h-68,f"Sinal {fmt(r['age'],'s')}  ·  Média {fmt(r['mean'],'s')}  ·  Perda {fmt(r['loss'],'%')}",p['text'],11,True)
+        label(c,left,h-43,name[:20],p['text'],16,True)
+        label(c,left,h-21,'User ID   '+(hub.identifier(chosen[0]) if hub else chosen[0]),p['muted'],12)
 
     def list_view(self):
         ui=self.ui
@@ -380,7 +395,8 @@ class Deck:
             c.create_rectangle(1,y,w,y+46,fill=fill,outline=p['accent' if key in selected else 'border'],tags='tile'+key)
             label(c,15,y+22,'☑' if key in selected else '☐',p['accent'],16,False,'center')
             c.create_oval(31,y+7,63,y+39,fill=p['alternate'],outline=p[token],width=2)
-            label(c,47,y+23,name[:2].upper(),p['text'],12,True,'center')
+            if not hub or not hub.media.draw(c,key,47,y+23,29):
+                label(c,47,y+23,name[:2].upper(),p['text'],12,True,'center')
             if hub:hub.media.paint(c,key,row,47,y+23,29,None,None)
             if alias:label(c,72,y+33,alias[:18],p['muted'],11)
             label(c,72,y+(14 if alias else 22),name[:max(6,int((w*.31-78)/8))],p['text'],13,True)
@@ -449,8 +465,11 @@ class Deck:
             shade=mix(p['bg'],'#000000',options['shadow']/100)
             if options['shadow']:rounded(c,x,y+3,width-10,step-9,shade,shade,radius)
             rounded(c,x,y,width-10,step-9,fill,p['accent' if key in selected else 'border'],radius,'tile'+key)
-            c.create_oval(x+12,y+13,x+58,y+59,outline=p[token],width=2,fill=p['alternate'])
-            label(c,x+35,y+36,name[:2].upper(),p['accent'],15,True,'center')
+            radius_face=min(27,max(19,round(23*ui.ui_scale*(step/100)**.5)))
+            cx,cy=x+35,y+36
+            c.create_oval(cx-radius_face,cy-radius_face,cx+radius_face,cy+radius_face,outline=p[token],width=2,fill=p['alternate'])
+            if not hub or not hub.media.draw(c,key,cx,cy,2*radius_face-4):
+                label(c,cx,cy,name[:2].upper(),p['accent'],15,True,'center')
             label(c,x+70,y+22,name[:max(8,int((width-152)/options['font']*1.65))],p['text'],options['font'],True)
             if alias:label(c,x+70,y+42,alias[:19],p['muted'],11)
             if hub and hub.on('causes') and row.get('cause'):status=row['cause']

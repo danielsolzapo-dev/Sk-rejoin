@@ -1,6 +1,9 @@
 import time
 from io import BytesIO
-from PIL import Image,ImageOps
+try:
+    from PIL import Image,ImageOps
+except ImportError:
+    Image=None
 from .network import get
 from .storage import load,write,atomic
 
@@ -15,6 +18,7 @@ def names(root,ids):
     return {uid:cache.get(str(uid),{}).get('name','') for uid in ids}
 
 def game(root,place):
+    if Image is None:return f'Place {place}',None
     path=root/'cache'/'games'/(str(int(place))+'.json')
     item=load(path)
     now=time.time()
