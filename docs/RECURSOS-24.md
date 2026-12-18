@@ -2,7 +2,7 @@
 
 A base é a edição nativa Python/Tkinter 0.15.8, branch feature/24-recursos, a partir de 72ae32e. Não houve atualização de dependências ou configuração de build. Use o ambiente Windows com as dependências de requirements.txt e execute python app.py na raiz. Feche outra instância antes de usar a mesma porta. A execução normal usa os perfis locais e pode reativar monitoramento configurado anteriormente. Para ensaios isolados, use os testes abaixo.
 
-Os recursos começam desligados em perfis novos. Em Configurações, marque a opção desejada e confirme as dependências quando solicitado. Abra as ferramentas em Utilitários → Recursos ou no cabeçalho. Os arquivos abaixo ficam em %LOCALAPPDATA%\RejoinDesk. Os interruptores, a organização e os ajustes ficam em features.json, com versão e cópia .bak. Os nomes entre parênteses identificam arquivos em features/.
+Em perfis novos, apenas os avatares começam ligados. O app respeita a opção salva nos perfis existentes. Em Configurações, marque a opção desejada e confirme as dependências quando solicitado. Abra as ferramentas em Utilitários → Recursos ou no cabeçalho. Os arquivos abaixo ficam em %LOCALAPPDATA%\RejoinDesk. Os interruptores, a organização e os ajustes ficam em features.json, com versão e cópia .bak. Os nomes entre parênteses identificam arquivos em features/.
 
 ## Lote 1 • Geral
 
@@ -38,7 +38,7 @@ Os recursos começam desligados em perfis novos. Em Configurações, marque a op
 
 ## Lote 5 • Aparência
 
-21. Avatares (avatars.py). Consultas públicas para cartões visíveis, cache/avatars e iniciais como alternativa.
+21. Avatares (avatars.py e media.py). Em Configurações → Aparência → Imagens e interface, use “Mostrar avatar real do Roblox”. A Grade, a Lista e o Compacto mostram a cabeça. Selecione uma conta para ver a skin no painel. As consultas usam somente IDs públicos das contas visíveis e da seleção individual com painel aberto. O Modo Privacidade oculta as imagens e mantém as iniciais. A mesma alternativa aparece se faltar Pillow ou a miniatura estiver indisponível. Os PNGs em cache/avatars valem por 24 horas. Para apagar os arquivos sem baixá-los de novo, desligue a opção antes de clicar em “Limpar cache de avatares”.
 22. Nomes e jogos (games.py). Cache local em cache, com ícones em cache/games. Depende dos serviços públicos do Roblox.
 23. Confirmações (dialogs.py). Em desktop.py, troca de perfil com edição pendente, remoção de contas e atualização/reparo. Em ui_workspace.py, HEX inválido, Sobre, fechamento de clientes, restauração da aparência e descarte de edições em Configurações e Perfil. Em app.py, solicitação do Discord. Erros de porta e inicialização anteriores à interface continuam nativos. Há alternativa nativa se o diálogo falhar.
 24. Painel e abertura (panel.py). Ctrl+B ou setas para recolher. Recolhimento automático abaixo de 1000 px. A abertura usa progresso condicional durante a construção da janela.

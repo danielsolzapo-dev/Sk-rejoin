@@ -36,6 +36,14 @@ def test():
             ui.refresh_done(state,None)
             spin(root,.5)
             assert [k for k in NAMES if h.on(k)]==['avatars']
+            assert 0<len(h.media.faces)<110
+            h.variables['avatars'].set(False)
+            h.change('avatars')
+            spin(root,.2)
+            assert not ui.deck.cards.find_withtag('headshot')
+            assert any(ui.deck.cards.itemcget(i,'text')=='DE' for i in ui.deck.cards.find_all() if ui.deck.cards.type(i)=='text')
+            h.variables['avatars'].set(True)
+            h.change('avatars')
             for k in NAMES:engine.store.set(k,True)
             h.options['silent']=True
             h.refresh_tools()
@@ -45,14 +53,37 @@ def test():
             spin(root)
             assert 'DemoUser' not in ui.table.set('10001','account')
             h.hide()
+            timings=[]
             for mode in ('violet','blue','mint','pink','red','orange','black','white'):
                 ui.choose_theme(mode)
                 for effects in (True,False):
                     ui.ui_prefs['effectsEnabled']=effects
                     for view in ('Grade','Lista','Compacto'):
                         ui.deck.switch(view)
-                        spin(root,.012)
+                        spin(root,.42)
+                        deck=ui.deck
                         assert len(ui.table.get_children())==110
+                        assert deck.panel.find_withtag('skin'),(mode,view,ui.table.selection(),h.media.targets,errors)
+                        if view=='Compacto':
+                            assert h.media.compact and all(h.media.face(k) for k in h.media.compact)
+                            assert all(str(icon) in str(ui.table.item(k,'image')) for k,icon in h.media.compact.items())
+                        else:
+                            assert deck.cards.find_withtag('headshot'),(view,h.media.targets,errors)
+                        widget=ui.table if view=='Compacto' else deck.cards
+                        for pos in (.12,.35,.65,.92,0):
+                            start=time.perf_counter()
+                            widget.yview_moveto(pos)
+                            root.update_idletasks()
+                            timings.append(1000*(time.perf_counter()-start))
+                            if pos==.65:assert widget.yview()[0]>.1
+                        h.hide()
+                        spin(root,.04)
+                        assert not deck.panel.find_withtag('skin')
+                        if view!='Compacto':assert not deck.cards.find_withtag('headshot')
+                        assert not h.media.face('10001')
+                        assert any(deck.panel.itemcget(i,'text')=='DE' for i in deck.panel.find_all() if deck.panel.type(i)=='text')
+                        h.hide()
+                        spin(root,.04)
                     ui.show_config()
                     for i in range(4):ui.select_config_section(i);root.update_idletasks()
                     ui.settings_window.withdraw()
@@ -75,6 +106,11 @@ def test():
                 assert not errors,errors
                 ui.hb_window.destroy()
                 print(mode,'OK',flush=True)
+            print('Scroll ms n,median,p95,max',len(timings),*[round(sorted(timings)[i],2) for i in (len(timings)//2,int(len(timings)*.95),-1)])
+            h.media.clear()
+            assert not h.media.faces
+            spin(root,.6)
+            assert h.media.faces
             for fn in (h.groups,h.library,h.add_place,h.notes,h.scheduler,h.statistics,h.performance,h.inbox,h.daily_options,h.discord_options,h.quiet_form,h.options_form,h.export_backup,lambda:mini.show(h)):
                 before=set(root.winfo_children())
                 fn()
