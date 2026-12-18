@@ -186,7 +186,7 @@ def record(identity, event):
         accounts.write(HISTORY, entries[-500:])
 
 GLOBAL_FPS = Limiter(accounts.ROOT, accounts.ROOT.parent / 'Roblox',
-                     lambda text: record('FPS global',text))
+                     lambda text: FEATURES.note(None,text) if FEATURES else record('FPS global',text))
 
 def save_profiles():
     profiles = accounts.read(PROFILES, {})

@@ -109,6 +109,34 @@ class Cases(unittest.TestCase):
         self.assertEqual(sum('reaplicado' in s for s in self.log),1)
         self.assertEqual(len(list(self.folder.glob('*.bak'))),1)
 
+    def test_rollback(self):
+        read=Path.read_bytes
+        def check(path):
+            result=read(path)
+            if path==self.file and b'>20<' in result and not failures:
+                failures.append('verification failed')
+                return b'bad read'
+            return result
+        failures=[]
+        with patch.object(Path,'read_bytes',check):
+            with self.assertRaises(ValueError):self.limit.apply(20)
+        self.assertEqual(self.file.read_bytes(),RAW)
+        self.assertFalse(self.make().data['enabled'])
+
+    def test_removed_version(self):
+        self.limit.apply(20)
+        self.file.unlink()
+        other=self.folder/'GlobalBasicSettings_14.xml'
+        other.write_bytes(RAW)
+        self.limit.before_open()
+        self.limit.restore()
+        self.assertEqual(other.read_bytes(),RAW)
+        self.assertFalse(self.file.exists())
+
+    def test_empty_sibling(self):
+        raw=RAW.replace(b'<roblox>',b'<roblox><Item><Properties/></Item>')
+        self.assertEqual(fps.document(raw)[1](60),raw.replace(b'>999<',b'>60<'))
+
     def test_lock_and_fallback(self):
         self.limit.apply('20')
         self.file.write_bytes(RAW)

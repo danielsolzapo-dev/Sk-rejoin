@@ -66,8 +66,8 @@ def document(raw):
         _, attrs, pos, parent = node
         stop = parser.CurrentByteIndex
         if tag == 'Properties':
-            if not data[stop:].startswith(b'</Properties'):reject()
-            blocks.append((parent, pos, stop))
+            if data.startswith(b'</Properties',stop):
+                blocks.append((parent, pos, stop))
         if attrs.get('name') == CAP:
             m = re.fullmatch(rb'<int\s+name\s*=\s*["\']FramerateCap["\']\s*>\s*(-?[0-9]{1,12})\s*', data[pos:stop])
             if not m:reject()
@@ -185,7 +185,7 @@ class Limiter:
 
     def report(self, text):
         try:self.event(text)
-        except (ValueError,OSError):pass
+        except (RuntimeError,ValueError,OSError):pass
 
     def save(self, **changes):
         state = {**self.data,**changes}
@@ -198,7 +198,8 @@ class Limiter:
             try:
                 path=locate(self.folder)
                 result['path']=str(path)
-                result['original']=self.data['originals'].get(path.name)
+                saved=self.data['originals'] or self.data.get('last_restored',{})
+                if isinstance(saved,dict):result['original']=saved.get(path.name)
                 result['current']=document(path.read_bytes())[0]
             except ValueError as exc:result['error']=str(exc)
             except OSError:result['error']='Não foi possível ler as configurações do Roblox.'
@@ -243,21 +244,27 @@ class Limiter:
             originals=self.data['originals']
             if not originals:
                 path=locate(self.folder)
+                if not self.data['enabled'] and self.data.get('last_restored'):
+                    raise ValueError('O valor original já foi restaurado.')
                 backup=backup_path(path)
-                if not backup.is_file():raise ValueError('Não há valor original guardado.')
+                if not backup.is_file() or backup.is_symlink():raise ValueError('Não há valor original guardado.')
                 originals={path.name:document(backup.read_bytes())[0]}
+            restored=0
             for name,original in originals.items():
                 if not NAME.fullmatch(name) or (original is not None and not re.fullmatch('-?[0-9]{1,12}',str(original))):
                     raise ValueError('Valor original inválido.')
                 path=self.folder/name
                 if path.is_symlink():raise ValueError('Caminho de configuração inválido.')
+                if not path.exists():continue
                 def restore_file():
                     raw=path.read_bytes()
                     updated=document(raw)[1](original)
                     if document(updated)[0]!=original:raise ValueError('Falha ao validar a restauração.')
                     commit_xml(path,raw,updated)
                 self.retry(restore_file)
-            self.save(enabled=False,originals={})
+                restored+=1
+            if not restored:raise ValueError('Arquivo original não encontrado. Abra o Roblox uma vez para gerar as configurações.')
+            self.save(enabled=False,originals={},last_restored=originals)
             self.report('Limite global desativado · valor original restaurado')
 
     def retry(self, action, attempts=3):
@@ -269,7 +276,6 @@ class Limiter:
                 time.sleep(.025*(i+1))
 
     def before_open(self):
-        if not self.data['enabled']:return
         try:
             if not self.lock.acquire(timeout=.08):
                 raise ValueError('Alteração em andamento.')
