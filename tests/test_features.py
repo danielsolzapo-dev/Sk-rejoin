@@ -159,8 +159,8 @@ class Cases(unittest.TestCase):
         from PIL import Image
         img=io.BytesIO()
         Image.new('RGB',(60,60)).save(img,'PNG')
-        with patch.object(avatars,'get',side_effect=[{'data':[{'targetId':1,'imageUrl':'unused'}]},img.getvalue()]) as net:
-            self.assertEqual(avatars.batch(self.root,[1])[1].size,(96,96))
+        with patch.object(avatars,'get',side_effect=[{'data':[{'targetId':1,'state':'Completed','imageUrl':'unused'}]},img.getvalue()]) as net:
+            self.assertEqual(avatars.batch(self.root,[1])[1][0].size,(150,150))
             avatars.batch(self.root,[1])
             self.assertEqual(net.call_count,2)
         with patch.object(games,'get',side_effect=[{'universeId':2},{'data':[{'name':'Example'}]},{'data':[{'imageUrl':'unused'}]},img.getvalue()]):
