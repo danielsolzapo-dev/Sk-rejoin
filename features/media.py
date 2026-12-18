@@ -75,15 +75,21 @@ class Media:
         ui=self.h.ui
         table=ui.table
         for key in self.compact.keys()-keys:
-            if table.exists(key):table.item(key,image='')
+            if table.exists(key):table.item(key,image='',text='')
             del self.compact[key]
-        if not ImageTk:return
         for key in keys:
             row=ui.rows.get(key)
             bounds=table.bbox(key,'#0')
             if not row or not bounds:continue
+            if not ImageTk:
+                self.compact[key]=None
+                table.item(key,image='',text=self.h.name(row)[:2].upper())
+                continue
             size=max(12,min(bounds[3]-2,round(20*ui.ui_scale)))
             color=ui.palette['muted' if row.get('status')=='Desconectada' else STATES[semantic_state(row)][1]]
+            if row.get('heartbeat'):
+                from heartbeat.health import COLORS
+                color=ui.palette[COLORS[row['heartbeat']['state']]]
             face=self.face(key)
             initials=self.h.name(row)[:2].upper() if face is None else ''
             token=('compact',int(key),color,initials,ui.palette['surface'],face is not None)
@@ -100,8 +106,11 @@ class Media:
                     except OSError:font=ImageFont.load_default()
                     pen.text((size/2,size/2),initials,font=font,anchor='mm',fill=color)
                 icon=self.photo(token,img,dims)
+            else:
+                self.images.move_to_end((token,dims))
             self.compact[key]=icon
-            table.item(key,image=icon)
+            if table.item(key,'image') not in ((str(icon),),str(icon)):
+                table.item(key,image=icon)
 
     def viewport(self):
         ui=self.h.ui

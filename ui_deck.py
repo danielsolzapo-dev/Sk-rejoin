@@ -338,7 +338,9 @@ class Deck:
         name=hub.name(row) if hub else row.get('username') or chosen[0]
         color=p[STATES[semantic_state(row)][1]]
         size=min(h-6,round(104*self.ui.ui_scale),max(48,w-158))
-        if row.get('heartbeat') and h>82:size=min(size,h-28)
+        cause=hub and hub.on('causes') and row.get('cause')
+        if h>82:
+            size=min(size,h-6-22*int(bool(row.get('heartbeat')))-22*int(bool(cause)))
         size=max(24,size)
         center=8+size/2
         cy=h-4-size/2
@@ -358,7 +360,7 @@ class Deck:
         if row.get('heartbeat') and h>82:
             from heartbeat.window import fmt
             r=row['heartbeat']
-            label(c,10,12 if skin else h-68,f"Sinal {fmt(r['age'],'s')}  ·  Média {fmt(r['mean'],'s')}  ·  Perda {fmt(r['loss'],'%')}",p['text'],11,True)
+            label(c,10,(34 if cause else 12) if skin else h-68,f"Sinal {fmt(r['age'],'s')}  ·  Média {fmt(r['mean'],'s')}  ·  Perda {fmt(r['loss'],'%')}",p['text'],11,True)
         label(c,left,h-43,name[:20],p['text'],16,True)
         label(c,left,h-21,'User ID   '+(hub.identifier(chosen[0]) if hub else chosen[0]),p['muted'],12)
 
@@ -395,7 +397,7 @@ class Deck:
             c.create_rectangle(1,y,w,y+46,fill=fill,outline=p['accent' if key in selected else 'border'],tags='tile'+key)
             label(c,15,y+22,'☑' if key in selected else '☐',p['accent'],16,False,'center')
             c.create_oval(31,y+7,63,y+39,fill=p['alternate'],outline=p[token],width=2)
-            if not hub or not hub.media.draw(c,key,47,y+23,29):
+            if not hub or not hub.media.draw(c,key,47,y+23,min(29,round(29*self.ui.ui_scale))):
                 label(c,47,y+23,name[:2].upper(),p['text'],12,True,'center')
             if hub:hub.media.paint(c,key,row,47,y+23,29,None,None)
             if alias:label(c,72,y+33,alias[:18],p['muted'],11)

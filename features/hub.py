@@ -36,7 +36,9 @@ class Hub(Security, Organizer, Monitor):
         original=ui.table.cget('yscrollcommand')
         def table_scroll(first,last):
             if original:ui.root.tk.call(original,first,last)
-            if ui.deck.mode=='Compacto':self.media.request()
+            if ui.deck.mode=='Compacto':
+                self.media.compact_rows(self.media.viewport())
+                self.media.request()
         ui.table.configure(yscrollcommand=table_scroll)
         self.locked=False
         self.last_input=time.monotonic()
