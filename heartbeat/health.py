@@ -27,6 +27,7 @@ class Signal:
     def __init__(self,now):
         self.start=now
         self.last=self.seq=self.session=self.expected=None
+        self.sequence_known=False
         self.state=WAIT
         self.total=self.delays=self.drops=self.streak=self.good=0
         self.lost=self.recovery=self.confirm_at=None
@@ -66,9 +67,10 @@ class Signal:
             self.last=None
         if seq is not None and self.seq is not None:
             if seq<=self.seq:return False
-            self.losses.append(seq-self.seq-1)
+            if self.sequence_known:self.losses.append(seq-self.seq-1)
         else:self.losses.clear()
-        self.seq=seq
+        self.sequence_known=seq is not None
+        if seq is not None:self.seq=seq
         late=False
         if self.last is not None and self.last>=self.safe:
             gap=now-self.last

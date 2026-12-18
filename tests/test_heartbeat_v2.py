@@ -70,6 +70,8 @@ class States(unittest.TestCase):
             with a.heartbeat_service.bind(a.PORT,a.Handler) as other:
                 self.assertNotEqual(a.PORT,other.server_port)
             h.test()
+            with a.heartbeat_service.guard(a.accounts.ROOT):
+                with self.assertRaises(OSError):a.heartbeat_service.guard(a.accounts.ROOT)
             h.service.restart()
             time.sleep(.3)
             h.test()
@@ -111,4 +113,46 @@ class States(unittest.TestCase):
                 a.watch_once()
                 launch.assert_called_once()
                 self.assertEqual(p['attempts'],1)
+            h.pair(9,'generate')
+            h.flush()
+            reloaded=a.heartbeat_monitor.Monitor(a)
+            try:
+                self.assertTrue(reloaded.c['new'])
+                self.assertEqual(reloaded.signals[1].state,WAIT)
+                self.assertIn('2',reloaded.seen)
+                self.assertTrue(reloaded.pair(9,'show')==h.pair(9,'show'))
+                self.assertNotIn(h.pair(9,'show'),h.history.read_text())
+                self.assertNotIn(h.pair(9,'show'),a.HISTORY.read_text())
+            finally:reloaded.close()
+            with patch.object(h.service.server,'serve_forever',side_effect=OSError('fixture')):
+                h.service.restart()
+                time.sleep(.2)
+            deadline=time.monotonic()+4
+            while not h.service.running and time.monotonic()<deadline:time.sleep(.1)
+            h.test()
+            self.assertGreater(h.safe,time.monotonic())
+
+    def test_switch_and_suspend(self):
+        c=DEFAULT
+        s=Signal(0)
+        for i,job in enumerate(['one','two','one']):s.receive(i*5,beat(jobId=job),c)
+        self.assertTrue(s.conflict)
+        s.evaluate(50,c)
+        self.assertFalse(s.allowed(51,c,False))
+        s.conflict=False
+        self.assertFalse(s.allowed(52,c,True))
+        self.assertFalse(s.allowed(61,c,None))
+        self.assertTrue(s.allowed(62,c,None))
+        s.receive(63,beat(),c)
+        self.assertFalse(s.allowed(63,c,False))
+
+    def test_mixed_clients(self):
+        s=Signal(0)
+        s.receive(0,beat(seq=10),DEFAULT)
+        self.assertTrue(s.receive(1,beat(),DEFAULT))
+        self.assertIsNone(s.loss())
+        self.assertFalse(s.receive(2,beat(seq=9),DEFAULT))
+        self.assertTrue(s.receive(3,dict(beat(seq=1),session='new'),DEFAULT))
+        self.assertFalse(s.receive(4,beat(seq=11),DEFAULT))
+        self.assertEqual(s.last,3)
 if __name__=='__main__':unittest.main()

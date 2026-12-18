@@ -198,6 +198,7 @@ def show(ui):
     graph.bind('<Configure>',paint)
     def update(data):
         previous=snapshot.get('rows',{}).get(selected())
+        if not config.winfo_ismapped():options['new'].set(ui.hb_new.get())
         snapshot.update(data)
         mode='Novo' if data['config']['new'] else 'Clássico'
         status.config(text=('● Ativo' if data['running'] else '● Parado')+f"   127.0.0.1:{ui.port}   •   {mode}   •   Rej. {data['rejected']}   •   Desconhecidos {data['unknown']}")
@@ -218,6 +219,11 @@ def show(ui):
         if previous!=data['rows'].get(selected()):paint()
     def tick():
         if not win.winfo_exists():return
-        if win.winfo_viewable() and not h.locked:work(hb.snapshot,update)
+        if win.winfo_viewable() and not h.locked and not getattr(win,'refreshing',False):
+            win.refreshing=True
+            def refreshed(data):
+                win.refreshing=False
+                if win.winfo_exists() and win.winfo_viewable() and not h.locked:update(data)
+            h.work(hb.snapshot,refreshed,failed=lambda _:setattr(win,'refreshing',False))
         win.after(1000,tick)
     win.after(100,tick)

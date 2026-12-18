@@ -1,6 +1,5 @@
 import base64
 import json
-import math
 import secrets
 import threading
 import time
@@ -49,7 +48,7 @@ class Monitor:
         if not isinstance(self.encrypted,dict):self.encrypted={}
         self.tokens={}
         for key,blob in self.encrypted.items():
-            if not key.isdecimal():continue
+            if not key.isdecimal() or len(key)>19:continue
             try:self.tokens[int(key)]=app.accounts.protect(base64.b64decode(blob),True)
             except Exception:self.tokens[int(key)]=None
         self.signals={}
@@ -63,6 +62,7 @@ class Monitor:
         self.moves={}
         self.tasks=ThreadPoolExecutor(2,thread_name_prefix='HB')
         self.events=deque(maxlen=512)
+        self.io_lock=threading.Lock()
         self.known=set()
         self.profiles={}
         self.block=False
@@ -98,6 +98,9 @@ class Monitor:
         self.dirty=True
 
     def pair(self,uid,action):
+        with self.io_lock:return self._pair(uid,action)
+
+    def _pair(self,uid,action):
         if uid not in self.known:raise ValueError('Selecione uma conta.')
         if action=='show':return (self.tokens.get(uid) or b'').decode()
         if action not in ('disable','generate'):raise ValueError()
@@ -106,16 +109,17 @@ class Monitor:
         if token:encrypted[str(uid)]=base64.b64encode(self.a.accounts.protect(token)).decode()
         else:encrypted.pop(str(uid),None)
         write(self.keys,{'tokens':encrypted})
-        self.encrypted=encrypted
-        if token:self.tokens[uid]=token
-        else:self.tokens.pop(uid,None)
-        self.invalid.discard(uid)
-        self.signals[uid]=Signal(time.monotonic())
+        with self.a.LOCK:
+            self.encrypted=encrypted
+            if token:self.tokens[uid]=token
+            else:self.tokens.pop(uid,None)
+            self.invalid.discard(uid)
+            if uid in self.known:self.signals[uid]=Signal(time.monotonic())
         self.event(uid,'Pareamento atualizado')
         return ''
 
     def event(self,uid,text):
-        self.events.append((str(uid or 'Heartbeat'),text))
+        self.events.append((uid,text,time.time()))
 
     def reject(self,uid=None,kind='inválido',code=400):
         with self.a.LOCK:
@@ -173,7 +177,7 @@ class Monitor:
                       errorCode=error,fpsSupported=v.get('fpsSupported') is True,retryIn=min(60,v.get('retryIn',0)),
                       joined=old.get('joined',now) if same_job else now)
             a.LIVE[uid]=beat
-            if not old or now-old['received']>=20:self.event(uid,'Heartbeat recebido')
+            if (not old or now-old['received']>=20) and before==s.state:self.event(uid,'Heartbeat recebido')
             if error!=(old or {}).get('errorCode'):
                 self.event(uid,f'Erro de conexão {error}' if error else 'Heartbeat restaurado após erro de conexão')
             policy=a.REJOIN.get(uid)
@@ -212,10 +216,25 @@ class Monitor:
     def save_profiles(self):
         with self.a.LOCK:self.a.save_profiles()
 
+    def activity(self,batch):
+        # One history update for all accounts instead of one vault scan per signal.
+        a=self.a
+        with a.LOCK:
+            history=a.accounts.read(a.HISTORY,[])
+            if not isinstance(history,list):return
+            names={row['userId']:row.get('username','') for row in a.accounts.accounts()}
+            for uid,text,stamp in batch:
+                beat=a.LIVE.get(uid,{})
+                history.append(dict(time=time.strftime('%Y-%m-%d %H:%M:%S',time.localtime(stamp)),
+                    unix=stamp,account=str(uid or 'Heartbeat'),accountName=names.get(uid,'Heartbeat'),
+                    userId=uid,event=text,category='heartbeat',jobId=beat.get('jobId',''),
+                    placeId=beat.get('place'),heartbeatAge=round(time.monotonic()-beat['received']) if beat else None))
+            a.accounts.write(a.HISTORY,history[-500:])
+
     def flush(self):
         try:
-            while self.events:
-                self.a.record(*self.events.popleft())
+            batch=[self.events.popleft() for _ in range(len(self.events))]
+            if batch:self.activity(batch)
             with self.a.LOCK:
                 if not self.dirty:return
                 data=self.seen.copy()
@@ -270,6 +289,9 @@ class Monitor:
             self.paused.discard(uid)
 
     def configure(self,raw):
+        with self.io_lock:self._configure(raw)
+
+    def _configure(self,raw):
         c=settings({**self.c,**raw})
         write(self.path,c)
         with self.a.LOCK:

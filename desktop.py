@@ -656,6 +656,19 @@ class Desktop(WorkspaceUI):
             self.notice.config(text=error)
         else:
             self.state = state
+            if hasattr(self,'hb') and self.hb.c['new']:
+                previous=getattr(self,'hb_destinations',{})
+                current={}
+                for item in state['accounts']:
+                    key=item['userId']
+                    if item.get('place') and recent(item):
+                        current[key]=item['place']
+                changes=[v for k,v in current.items() if k in previous and previous[k]!=v]
+                self.hb_destinations={**previous,**current}
+                if changes:
+                    saved=self.ui_prefs.get('destinations',[])
+                    self.ui_prefs['destinations']=list(dict.fromkeys(changes[::-1]+saved))[:8]
+                    self.persist_ui()
             if state.get('vaultNotice'):
                 self.notice.config(text=state['vaultNotice'])
             elif state.get('dataNotice'):

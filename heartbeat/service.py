@@ -1,7 +1,6 @@
 """Loopback-only HTTP service. Preserve the shared application socket on restart."""
 import msvcrt
 import threading
-import time
 from http.server import ThreadingHTTPServer
 
 def guard(root):
@@ -35,6 +34,7 @@ class Supervisor:
         self.running=False
         self.thread=None
         self.lock=threading.Lock()
+        self.requested=threading.Event()
 
     def start(self):
         with self.lock:
@@ -46,12 +46,18 @@ class Supervisor:
         failures=0
         while not self.done.is_set():
             self.running=True
-            try:self.server.serve_forever(.15)
+            try:
+                self.server.serve_forever(.15)
+                if not self.requested.is_set() and not self.done.is_set():
+                    raise RuntimeError('Serviço interrompido')
             except Exception:
                 failures+=1
                 self.monitor.event(None,'Falha no serviço local')
             finally:self.running=False
             if self.done.is_set():return
+            if self.requested.is_set():
+                self.requested.clear()
+                failures=0
             if failures>3:
                 self.monitor.event(None,'Serviço interrompido após três reinícios')
                 return
@@ -59,7 +65,9 @@ class Supervisor:
             self.monitor.grace('Serviço reiniciado')
 
     def restart(self):
-        if self.running:self.server.shutdown()
+        if self.running:
+            self.requested.set()
+            self.server.shutdown()
         else:self.start()
 
     def close(self):
