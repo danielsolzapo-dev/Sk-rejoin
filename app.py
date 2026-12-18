@@ -1172,6 +1172,8 @@ def main():
         desktop.hb=HB
         if FEATURES:
             desktop.features=Hub(desktop,FEATURES)
+            from features.global_fps_ui import Section
+            desktop.global_fps=Section(desktop,GLOBAL_FPS)
             root.sk_hub=desktop.features
             if desktop.features.hidden_data:desktop.place.config(show='•')
             discord_control.features_engine=FEATURES

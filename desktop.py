@@ -465,6 +465,8 @@ class Desktop(WorkspaceUI):
         self.settings_button(line, tr('ui_e65c9e38cd7f'), lambda: self.optimize('restore')).pack(side='left')
         self.opt_status = self.label(panel, tr('ui_506d9453649e'), wrap=650)
         self.opt_status.pack(anchor='w')
+        self.fps_host=tk.Frame(roblox,bg=PANEL,padx=20,pady=14)
+        self.fps_host.pack(fill='x',padx=18,pady=(0,12))
         block = tk.Frame(roblox, bg=PANEL, padx=20, pady=16)
         block.pack(fill='x', padx=18, pady=(0, 12))
         self.label(block, tr('ui_ead8eeb4740e'), size=15, bold=True).pack(anchor='w')
@@ -1212,6 +1214,11 @@ class Desktop(WorkspaceUI):
     def fps_dialog(self):
         import ui_services
         body = self.dialog(tr('ui_7c87e63a566b'))
+        if hasattr(self,'global_fps'):
+            def open_global():
+                body.winfo_toplevel().destroy()
+                self.global_fps.open()
+            self.button(body,'Limite de FPS global →',open_global).pack(anchor='w',pady=(0,10))
         self.label(body, tr('ui_87c62e925c13'), wrap=520).pack(anchor='w')
         field = self.entry(body)
         field.insert(0, '10')
