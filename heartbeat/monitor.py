@@ -140,6 +140,7 @@ class Monitor:
         try:validate(v,a.server_picker.JOB)
         except (ValueError,TypeError,RecursionError):return self.reject(v.get('userId') if type(v.get('userId'))==int else None)
         uid=v['userId']
+        task=None
         with a.LOCK:
             now=time.monotonic()
             if uid not in self.known:return self.reject(None,'desconhecido',404)
@@ -163,13 +164,14 @@ class Monitor:
                     self.last_log['conflict',uid]=now
                 self.moves.pop(uid,None)
             continuous=old and old['session']==v['session'] and now-old['received']<20
+            same_job=old and old['session']==v['session'] and old.get('jobId')==v.get('jobId','')
             since=old['since'] if continuous else now
             job=v.get('jobId','')
             error=v.get('errorCode') if v.get('errorCode') in a.HEARTBEAT_ERROR_CODES else None
             beat=dict(received=now,place=v['placeId'],session=v['session'],since=since,jobId=job,
                       readyForBlock=v.get('readyForBlock') is True,failedJobId=v.get('failedJobId',''),
                       errorCode=error,fpsSupported=v.get('fpsSupported') is True,retryIn=min(60,v.get('retryIn',0)),
-                      joined=old.get('joined',now) if continuous and old.get('jobId')==job else now)
+                      joined=old.get('joined',now) if same_job else now)
             a.LIVE[uid]=beat
             if not old or now-old['received']>=20:self.event(uid,'Heartbeat recebido')
             if error!=(old or {}).get('errorCode'):
@@ -187,14 +189,22 @@ class Monitor:
                     reply.update(move[2])
                 elif uid not in self.pending:
                     self.pending.add(uid)
-                    self.tasks.submit(self.collision,uid,beat)
-            return 200,reply
+                    task=self.tasks.submit(self.collision,uid,beat)
+        # Preserve same-response BLOCK ACC when lookup is quick. Never wait for a slow lookup.
+        if task:
+            try:task.result(timeout=.15)
+            except (TimeoutError,OSError,ValueError,KeyError):pass
+            with a.LOCK:
+                if self.block and a.LIVE.get(uid) is beat and uid in self.moves:
+                    reply.update(self.moves.pop(uid)[2])
+        return 200,reply
 
     def collision(self,uid,beat):
         try:
             result=self.a.collision_action(uid)
             if result:
                 with self.a.LOCK:
+                    if not self.block or uid not in self.known:return
                     self.moves[uid]=((beat['session'],beat['jobId'],beat['place']),time.monotonic(),result)
         finally:
             with self.a.LOCK:self.pending.discard(uid)

@@ -7,6 +7,7 @@ with tempfile.TemporaryDirectory() as temp:
  sys.path.insert(0,str(root))
  import app as a
  a.accounts.accounts=lambda:[{'userId':1,'username':'test_one'},{'userId':2,'username':'test_two'}]
+ a.HB=a.heartbeat_monitor.Monitor(a)
  a.PORT=49687
  server=a.ThreadingHTTPServer(('127.0.0.1',0),a.Handler)
  a.PORT=server.server_port
@@ -94,4 +95,4 @@ with tempfile.TemporaryDirectory() as temp:
    finally:
     window.destroy()
   print('PASS app: authenticated HTTP, independent profiles, selected pause, restart restoration, progressive delay, attempt cap, stable recovery, duplicate-process protection')
- finally:server.shutdown();server.server_close()
+ finally:server.shutdown();server.server_close();a.HB.close()

@@ -720,7 +720,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(*HB.reject(None,'autenticação',401))
             return self.reply(401, {"error": "Chave inválida."})
         self.path = {"/tracker/state": "/state", "/tracker/reconnect": "/reconnect"}.get(self.path, self.path)
-        if HB and self.path=="/heartbeat":
+        if self.path=="/heartbeat":
+            if not HB:return self.reply(503,{'error':'Serviço iniciando.'})
             try:
                 value=heartbeat_monitor.parse(self)
                 if HB.probe and value.get('probe')==HB.probe:
@@ -740,43 +741,6 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Pedido inválido.")
             if self.path == "/tracker/command":
                 return self.reply(200, bridge_commands.submit(value, execute_unified))
-            if self.path == "/heartbeat":
-                identity, place, session = (value.get(k) for k in ("userId", "placeId", "session"))
-                if type(identity) is not int or type(place) is not int or place <= 0 or not isinstance(session, str) or not 1 <= len(session) <= 80:
-                    raise ValueError("Heartbeat inválido.")
-                job = value.get("jobId", "")
-                if not isinstance(job, str) or (job and not server_picker.JOB.fullmatch(job)):
-                    raise ValueError("Identificador de servidor inválido.")
-                failed_job = value.get("failedJobId", "")
-                if not isinstance(failed_job, str) or (failed_job and not server_picker.JOB.fullmatch(failed_job)):
-                    raise ValueError("Identificador de servidor inválido.")
-                with LOCK:
-                    if not any(a["userId"] == identity for a in accounts.accounts()):
-                        return self.reply(404, {"error": "Conta não cadastrada."})
-                    previous = LIVE.get(identity)
-                    now = time.monotonic()
-                    continuous = previous and previous["session"] == session and now - previous["received"] < 20
-                    since = previous["since"] if continuous else now
-                    LIVE[identity] = {"received": now, "place": place, "session": session, "since": since, "jobId": job,
-                                      "readyForBlock": value.get("readyForBlock") is True, "failedJobId": failed_job,
-                                      "errorCode": value.get("errorCode") if type(value.get("errorCode")) is int and value["errorCode"] in HEARTBEAT_ERROR_CODES else None,
-                                      "fpsSupported": value.get("fpsSupported") is True,
-                                      "retryIn": min(60, max(0, value.get("retryIn", 0))) if type(value.get("retryIn")) in (int, float) else 0,
-                                      "joined": previous.get("joined", now) if previous and previous.get("jobId") == job and previous["session"] == session else now}
-                    if not previous or now - previous["received"] >= 20:
-                        record(str(identity), "Heartbeat recebido")
-                    policy = REJOIN.get(identity)
-                    if policy and now - since >= 120 and policy["attempts"] and not LIVE[identity].get("errorCode"):
-                        policy["attempts"] = 0
-                        policy["next"] = 0
-                        save_profiles()
-                profile = accounts.read(PROFILES, {}).get(str(identity), {})
-                error_code = LIVE[identity].get("errorCode")
-                if error_code and (not previous or previous.get("errorCode") != error_code):
-                    record(str(identity), f"Erro de conexão {error_code} recebido pelo heartbeat")
-                elif previous and previous.get("errorCode") and not error_code:
-                    record(str(identity), "Heartbeat restaurado após erro de conexão")
-                return self.reply(200, {"ok": True, "fps": profile.get("fps"), **collision_action(identity)})
             if self.path == "/startup":
                 with LOCK:
                     settings = accounts.read(SETTINGS, {})
@@ -854,7 +818,9 @@ class Handler(BaseHTTPRequestHandler):
                     settings = accounts.read(SETTINGS, {})
                     settings["blockACC"] = enabled
                     accounts.write(SETTINGS, settings)
-                    if HB:HB.block=enabled
+                    if HB:
+                        HB.block=enabled
+                        if not enabled:HB.moves.clear()
                     if not enabled:
                         SERVER_TARGETS.clear()
                         BLOCK_DIAG.clear()

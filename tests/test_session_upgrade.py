@@ -17,11 +17,13 @@ with tempfile.TemporaryDirectory() as temp:
     import app
     import startup
     app.accounts.accounts = lambda: [{'userId': 1, 'username': 'account_one'}, {'userId': 2, 'username': 'account_two'}]
+    app.HB=app.heartbeat_monitor.Monitor(app)
     server = app.ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
     app.PORT = server.server_port
     threading.Thread(target=server.serve_forever, daemon=True).start()
     def request(path, data, token=None):
         heartbeat = path == '/heartbeat'
+        if heartbeat:time.sleep(.21)
         req = Request(f'http://127.0.0.1:{app.PORT}' + path, data=json.dumps(data).encode(),
                       headers={'X-Heartbeat-Key' if heartbeat else 'X-Rejoin-Key': token or (app.KEY if heartbeat else app.ADMIN)})
         with urlopen(req) as response:
@@ -133,4 +135,5 @@ with tempfile.TemporaryDirectory() as temp:
     finally:
         server.shutdown()
         server.server_close()
+        app.HB.close()
 

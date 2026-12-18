@@ -1,5 +1,6 @@
 """Reversible flags and server separation through the authenticated app API."""
 import io
+import time
 import json
 import os
 from pathlib import Path
@@ -48,11 +49,13 @@ with tempfile.TemporaryDirectory() as temporary:
     assert target.read_text() == '[]'
     target.write_bytes(original)
     app.accounts.accounts = lambda: [{'userId': i, 'username': 'user_' + str(i)} for i in (1, 2, 3)]
+    app.HB=app.heartbeat_monitor.Monitor(app)
     server = app.ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
     app.PORT = server.server_port
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
     def request(path, value):
+        if path=='/heartbeat':time.sleep(.21)  # Stay below the authenticated rate ceiling.
         key = 'X-Heartbeat-Key' if path == '/heartbeat' else 'X-Rejoin-Key'
         token = app.KEY if path == '/heartbeat' else app.ADMIN
         req = urllib.request.Request(f'http://127.0.0.1:{app.PORT}' + path, data=json.dumps(value).encode(), headers={key: token})
@@ -115,3 +118,4 @@ with tempfile.TemporaryDirectory() as temporary:
     finally:
         server.shutdown()
         server.server_close()
+        app.HB.close()
