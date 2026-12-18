@@ -31,7 +31,7 @@ REJOIN = {}
 PORT = 49327
 HB = None
 from heartbeat import monitor as heartbeat_monitor, service as heartbeat_service
-from heartbeat.health import Signal, LOST, PAUSE, recent
+from heartbeat.health import Signal, LOST, PAUSE, recent, idle, IDLE
 HEARTBEAT_ERROR_CODES = frozenset({277, 279, 273, 769, 770, 771, 773})
 RECOVERY_ERROR_CODES = frozenset({277, 279, 773})
 MULTI = "Preparando modo de instâncias."
@@ -105,6 +105,9 @@ def public_state(*, include_notices=True):
                     row['connection']=health['state']
                     if status in ('Online','Sem sinal','Pronta','Aguardando heartbeat','Aguardando retry'):
                         row['status']=health['state']
+            if idle(identity,sys.modules[__name__]):
+                row.update(status=IDLE,connection=IDLE)
+                if 'heartbeat' in row:row['heartbeat']['state']=IDLE
         return {"bridgeProtocol": 2, "bridgeCommands": bridge_commands.snapshot(), "machine": machine_status(), "accounts": rows, "vaultNotice": accounts.consume_vault_notice() if include_notices else "", "dataNotice": accounts.consume_json_notice() if include_notices else "", "appVisibility": APP_VISIBILITY, "waiting": WAITING, "busy": BUSY, "version": update.VERSION,
                 "startupStatus": STARTUP_STATUS, "rejoin": len(REJOIN), "blockACC": block_enabled(), "economy": bool(accounts.read(SETTINGS, {}).get("economy")), "multi": multi_status(), "repo": accounts.read(ASSETS / "distribution.json", {}).get("repo", "")}
 

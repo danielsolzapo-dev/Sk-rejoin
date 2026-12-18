@@ -13,7 +13,7 @@ def semantic_state(row):
         return 'error'
     if any(word in text for word in ('block acc', 'troca de servidor', 'trocando', 'aviso')):
         return 'block'
-    if any(word in text for word in ('aguardando', 'carregando', 'abrindo', 'ticket', 'protocolo')):
+    if any(word in text for word in ('aguardando', 'carregando', 'abrindo', 'na fila', 'ticket', 'protocolo')):
         return 'loading'
     if signal_recent(row):
         return 'online'

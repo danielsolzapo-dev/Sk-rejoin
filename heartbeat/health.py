@@ -2,7 +2,14 @@ from collections import deque
 from statistics import median, fmean, pstdev
 
 WAIT, OK, BAD, LATE, LOST, PAUSE = ('Aguardando primeiro sinal','Saudável','Instável','Atrasado','Sem sinal','Pausado')
-COLORS = {WAIT:'accent',OK:'success',BAD:'warning',LATE:'warning',LOST:'error',PAUSE:'muted'}
+IDLE='Desconectada'
+
+def idle(uid,app):
+    status=app.STATUS.get(uid,'Pronta')
+    return (uid not in app.LIVE and uid not in app.BINDINGS
+            and (status in ('Pronta','Fechada pelo painel') or status.startswith('Monitoramento restaurado')))
+
+COLORS = {IDLE:'muted',WAIT:'accent',OK:'success',BAD:'warning',LATE:'warning',LOST:'error',PAUSE:'muted'}
 DEFAULT = dict(new=False, adaptive=False, confirm=True, interval=5, factor=3, margin=5,
                minimum=10, grace=120, wake=60, second=10, port=49327)
 LIMITS = dict(interval=(1,120),factor=(2,10),margin=(0,60),minimum=(5,600),

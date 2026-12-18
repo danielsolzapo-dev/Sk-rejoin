@@ -369,6 +369,7 @@ class Deck:
             y=35+i*47
             self.hit.append((1,y,w,y+46,key))
             status,token=STATES[semantic_state(row)]
+            if row.get('status')=='Desconectada':status,token='Desconectada','muted'
             if row.get('heartbeat'):
                 from heartbeat.health import COLORS
                 status=row['heartbeat']['state']
@@ -437,6 +438,7 @@ class Deck:
             end=x+width-10
             row=ui.rows[key]
             status,token=STATES[semantic_state(row)]
+            if row.get('status')=='Desconectada':status,token='Desconectada','muted'
             hub=getattr(ui,'features',None)
             name=hub.name(row) if hub else row.get('username') or key
             alias=hub.data['notes'].get(key,{}).get('alias','') if hub and hub.on('notes') else ''

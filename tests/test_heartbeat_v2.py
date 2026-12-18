@@ -50,6 +50,20 @@ class States(unittest.TestCase):
         with fixture(100) as a:
             h=a.HB
             self.assertFalse(h.c['new'])
+            from ui_refinement import semantic_state,status_text
+            a.STATUS[1]='Monitoramento restaurado · aguardando novo heartbeat'
+            for modern in (False,True):
+                h.c['new']=modern
+                h.signals[1].start-=180
+                h.tick()
+                row=a.public_state()['accounts'][0]
+                self.assertEqual(semantic_state(row),'offline')
+                self.assertIn('Desconectada',status_text(row))
+                self.assertEqual(h.snapshot()['rows']['1']['state'],IDLE)
+                a.STATUS[1]='Abrindo'
+                self.assertEqual(semantic_state(a.public_state()['accounts'][0]),'loading')
+                a.STATUS[1]='Monitoramento restaurado · aguardando novo heartbeat'
+            h.c['new']=False
             a.STARTUP_CANCEL.set()
             with patch.object(a.MONITOR_STOP,'wait',side_effect=[False,True]),patch.object(a,'watch_once') as tick:
                 a.watch()

@@ -6,7 +6,7 @@ import time
 from collections import Counter,deque
 from concurrent.futures import ThreadPoolExecutor
 from features.storage import load,write
-from .health import settings,Signal,WAIT,LOST,PAUSE
+from .health import settings,Signal,WAIT,LOST,PAUSE,idle,IDLE
 
 def parse(handler):
     length=int(handler.headers.get('Content-Length','0'))
@@ -252,6 +252,9 @@ class Monitor:
         self.last_tick,self.wall=now,wall
         self.offline=offline
         for uid,s in self.signals.items():
+            if idle(uid,self.a):
+                s.start=now
+                continue
             old=s.state
             state=s.evaluate(now,self.c,self.c['new'] and (uid in self.paused or offline))
             if state!=old:
@@ -273,6 +276,7 @@ class Monitor:
                 rows[str(uid)]=dict(s.summary(now),timeline=list(s.timeline),rejected=self.rejects[uid],
                     paired=uid in self.tokens,invalid=uid in self.invalid,seen=self.seen.get(str(uid),{}),
                     servers=[list(dest) for _,dest in s.servers])
+                if idle(uid,self.a):rows[str(uid)]['state']=IDLE
             return dict(rows=rows,rejected=sum(self.rejects.values()),unknown=self.rejects['desconhecido'],
                         running=bool(self.service and self.service.running),port=self.a.PORT,config=self.c.copy())
 
