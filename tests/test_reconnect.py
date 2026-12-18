@@ -79,10 +79,11 @@ with tempfile.TemporaryDirectory() as temp:
      assert len(desktop.tabs.tabs()) == 1
      desktop.show_config()
      desktop.show_optimization()
-     assert desktop.config_sections.index("current") == 3
+     assert desktop.optimization_window.winfo_exists()
+     assert [desktop.config_sections.tab(t,'text').strip() for t in desktop.config_sections.tabs()] == ['Geral','Roblox','Aparência','Avançado']
      assert desktop.opt_fps.get() == "10"
-     assert not desktop.start_windows.get()
-     assert not desktop.companion_enabled.get()
+     assert not hasattr(desktop,"start_windows")
+     assert not hasattr(desktop,"companion_enabled")
      assert desktop.profile_fps.get() == "10"
      desktop.connection_details()
      window.update_idletasks()
