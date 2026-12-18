@@ -10,6 +10,7 @@ import accounts
 import theme
 from ui_workspace import WorkspaceUI
 from ui_refinement import semantic_state, status_text
+from heartbeat.health import recent
 from queue import Empty, Queue
 from threading import Event, Thread
 import tkinter as tk
@@ -693,7 +694,7 @@ class Desktop(WorkspaceUI):
                 self.deck.sample()
             if hasattr(self, 'search'):
                 self.filter_accounts()
-            for label, value in zip(self.metrics, (len(rows), sum((r['age'] is not None and r['age'] < 20 for r in rows.values())), sum(self.row_has_error(row) for row in rows.values()))):
+            for label, value in zip(self.metrics, (len(rows), sum((recent(r) for r in rows.values())), sum(self.row_has_error(row) for row in rows.values()))):
                 label.config(text=value)
             if hasattr(self, 'empty'):
                 if rows:
@@ -816,7 +817,7 @@ class Desktop(WorkspaceUI):
         category = self.state_filter.get()
         visible = 0
         for identity, row in self.row_order() if hasattr(self, 'sort_column') else self.rows.items():
-            fresh = row.get('age') is not None and row['age'] < 20
+            fresh = recent(row)
             match = query in (row.get('username', '') + ' ' + identity).casefold()
             h=getattr(self,'features',None)
             if h:

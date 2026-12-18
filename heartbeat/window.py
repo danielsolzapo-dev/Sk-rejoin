@@ -29,9 +29,10 @@ def show(ui):
     if h.locked:return
     old=getattr(ui,'hb_window',None)
     if old and old.winfo_exists():
-        old.deiconify()
-        old.lift()
-        return
+        if old.winfo_viewable():
+            old.lift()
+            return
+        old.destroy()
     body=ui.dialog('Heartbeat')
     win=ui.hb_window=body.winfo_toplevel()
     win.geometry(f'{min(round(930*ui.ui_scale),win.winfo_screenwidth()-90)}x{min(round(650*ui.ui_scale),win.winfo_screenheight()-120)}')
@@ -176,7 +177,12 @@ def show(ui):
     def paint(*_):
         key=selected()
         row=snapshot.get('rows',{}).get(key)
-        if not row:return
+        if not row:
+            summary.configure(text='Selecione uma conta')
+            pairing.configure(text='Selecione uma conta em Monitoramento')
+            detail.configure(text='')
+            graph.delete('all')
+            return
         pairing.config(text=cache[key][0]+'  •  '+('Pareamento ativo' if row['paired'] else 'Pareamento desativado'))
         summary.config(text=f"Jitter {fmt(row['jitter'],'s')}    •    Atrasos {row['late']}    •    Quedas {row['drops']}    •    Recuperação {fmt(row['recovery'],'s')}")
         seen=row['seen'].get('time') if isinstance(row['seen'],dict) else None
@@ -191,6 +197,7 @@ def show(ui):
     table.bind('<<TreeviewSelect>>',paint)
     graph.bind('<Configure>',paint)
     def update(data):
+        previous=snapshot.get('rows',{}).get(selected())
         snapshot.update(data)
         mode='Novo' if data['config']['new'] else 'Clássico'
         status.config(text=('● Ativo' if data['running'] else '● Parado')+f"   127.0.0.1:{ui.port}   •   {mode}   •   Rej. {data['rejected']}   •   Desconhecidos {data['unknown']}")
@@ -208,7 +215,7 @@ def show(ui):
         if not selected() and cache:
             ids=ui.table.selection()
             table.selection_set(ids[0] if ids and ids[0] in cache else next(iter(cache)))
-        paint()
+        if previous!=data['rows'].get(selected()):paint()
     def tick():
         if not win.winfo_exists():return
         if win.winfo_viewable() and not h.locked:work(hb.snapshot,update)

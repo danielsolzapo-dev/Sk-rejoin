@@ -1,4 +1,5 @@
 import sqlite3
+from heartbeat.health import recent as signal_recent
 import time
 from contextlib import closing
 
@@ -34,7 +35,7 @@ class Stats:
         for r in rows:
             if not r.get('rejoin'):continue
             uid=r['userId']
-            online=r.get('age') is not None and r['age']<20 and not r.get('errorCode')
+            online=signal_recent(r) and not r.get('errorCode')
             attempts=r.get('attempts',0)
             old=self.prev.get(uid)
             prior=old[1] if old else False

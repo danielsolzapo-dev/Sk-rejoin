@@ -369,6 +369,11 @@ class Deck:
             y=35+i*47
             self.hit.append((1,y,w,y+46,key))
             status,token=STATES[semantic_state(row)]
+            if row.get('heartbeat'):
+                from heartbeat.health import COLORS
+                status=row['heartbeat']['state']
+                token=COLORS[status]
+                if status.startswith('Aguardando'):status='Aguardando'
             fill=p['selection' if key in selected else 'surface']
             c.create_rectangle(1,y,w,y+46,fill=fill,outline=p['accent' if key in selected else 'border'],tags='tile'+key)
             label(c,15,y+22,'☑' if key in selected else '☐',p['accent'],16,False,'center')

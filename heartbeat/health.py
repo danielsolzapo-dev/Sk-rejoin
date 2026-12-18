@@ -18,6 +18,11 @@ def settings(raw):
             result[k]=v
     return result
 
+def recent(row):
+    health=row.get('heartbeat')
+    if health:return health['state'] in (OK,BAD,LATE)
+    return row.get('age') is not None and row['age']<20
+
 class Signal:
     def __init__(self,now):
         self.start=now
@@ -49,7 +54,7 @@ class Signal:
         session=v['session']
         seq=v.get('seq')
         if session!=self.session:
-            if session in self.retired:return False
+            if seq is not None and session in self.retired:return False
             if self.session is not None:self.retired.append(self.session)
             self.session=session
             self.seq=None
@@ -81,7 +86,7 @@ class Signal:
         if not self.servers or dest!=self.servers[-1][1]:
             self.servers.append((now,dest))
             self.conflict=len(self.servers)>=3 and self.servers[-3][1]==dest and now-self.servers[-3][0]<60
-        self.evaluate(now,c)
+        if self.pause is None:self.evaluate(now,c)
         return True
 
     def evaluate(self,now,c,paused=False):
@@ -92,7 +97,7 @@ class Signal:
         if self.pause is not None:
             delta=now-self.pause
             self.start+=delta
-            if self.last is not None:self.last+=delta
+            if self.last is not None:self.last=min(now,self.last+delta)
             self.pause=None
             self.safe=now+c['wake']
             self.confirm_at=None
@@ -123,12 +128,13 @@ class Signal:
 
     def allowed(self,now,c,alive):
         if self.state!=LOST or self.good or now<self.safe or self.conflict:return False
+        if self.last is None and alive is not False:return False
         if not c['confirm'] or alive is False:return True
         if self.confirm_at is None:self.confirm_at=now+c['second']
         return now>=self.confirm_at and self.last is not None
 
     def summary(self,now):
-        return dict(state=self.state,age=None if self.last is None else round((self.pause if self.pause is not None else now)-self.last,1),
+        return dict(state=self.state,age=None if self.last is None else max(0,round((self.pause if self.pause is not None else now)-self.last,1)),
             mean=round(fmean(self.gaps),2) if self.gaps else None,
             jitter=round(pstdev(self.gaps),2) if self.gaps else None,loss=self.loss(),
             total=self.total,late=self.delays,drops=self.drops,recovery=self.recovery,

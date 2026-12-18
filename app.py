@@ -31,7 +31,7 @@ REJOIN = {}
 PORT = 49327
 HB = None
 from heartbeat import monitor as heartbeat_monitor, service as heartbeat_service
-from heartbeat.health import Signal, LOST, PAUSE
+from heartbeat.health import Signal, LOST, PAUSE, recent
 HEARTBEAT_ERROR_CODES = frozenset({277, 279, 273, 769, 770, 771, 773})
 RECOVERY_ERROR_CODES = frozenset({277, 279, 773})
 MULTI = "Preparando modo de instâncias."
@@ -97,6 +97,14 @@ def public_state(*, include_notices=True):
                        profile=profiles.get(str(identity), {}), rejoin=bool(policy),
                        attempts=policy["attempts"] if policy else 0,
                        maxAttempts=policy["max_attempts"] if policy else None, nextIn=next_in)
+            if 'heartbeat' in row:
+                health=row['heartbeat']
+                row['age']=round(health['age']) if health['age'] is not None else None
+                row['connected']=round(now-beat['since']) if beat and recent(row) else None
+                if not status.startswith('BLOCK ACC') and not row.get('errorCode'):
+                    row['connection']=health['state']
+                    if status in ('Online','Sem sinal','Pronta','Aguardando heartbeat','Aguardando retry'):
+                        row['status']=health['state']
         return {"bridgeProtocol": 2, "bridgeCommands": bridge_commands.snapshot(), "machine": machine_status(), "accounts": rows, "vaultNotice": accounts.consume_vault_notice() if include_notices else "", "dataNotice": accounts.consume_json_notice() if include_notices else "", "appVisibility": APP_VISIBILITY, "waiting": WAITING, "busy": BUSY, "version": update.VERSION,
                 "startupStatus": STARTUP_STATUS, "rejoin": len(REJOIN), "blockACC": block_enabled(), "economy": bool(accounts.read(SETTINGS, {}).get("economy")), "multi": multi_status(), "repo": accounts.read(ASSETS / "distribution.json", {}).get("repo", "")}
 
@@ -235,9 +243,10 @@ def diagnostic():
             identity = account.get("userId")
             beat = LIVE.get(identity)
             age = int(now - beat["received"]) if beat else None
-            if beat and age < 20 and beat.get("errorCode"):
+            fresh=recent({'heartbeat':HB.signals[identity].summary(now)}) if HB and HB.c['new'] and identity in HB.signals else age is not None and age<20
+            if beat and fresh and beat.get("errorCode"):
                 add("failed", f"{account.get('username', identity)} · erro {beat['errorCode']}", f"Heartbeat ativo há {age}s; Place ID {beat.get('place')}.", "Use Reconectar; se persistir, abra Diagnóstico e confira o código de erro.")
-            elif beat and age < 20:
+            elif beat and fresh:
                 add("ok", f"{account.get('username', identity)} · heartbeat", f"Último sinal há {age}s · servidor {beat.get('jobId') or 'não informado'}.")
             elif identity in REJOIN:
                 policy = REJOIN[identity]
@@ -390,6 +399,8 @@ def start_job(value, *, remember_place=True):
         if not MULTI_HANDLE:
             record("Multi Roblox", "Reserva interna indisponível. Tentando a abertura com o launcher registrado no Windows.")
         QUEUE_CANCEL.clear()
+        # Store a generation marker for automatic opens only.
+        guard=value.get('_heartbeatGuard') if not remember_place and HB and HB.c['new'] else None
         BUSY = True
         WAITING = len(targets)
         if FEATURES:FEATURES.queue=[row['userId'] for row in targets]
@@ -446,6 +457,19 @@ def start_job(value, *, remember_place=True):
                 target_place = profile.get("place", place) if remember_place and value.get("use_profiles") else place
                 if type(target_place) is not int or not 0 < target_place < 10**16:
                     raise ValueError("Destino salvo inválido. Reconfigure a conta.")
+                if guard is not None:
+                    with LOCK:
+                        current=HB.signals.get(identity)
+                        policy=REJOIN.get(identity)
+                        if (not current or current.state!=LOST or current.total!=guard or not policy
+                                or identity in HB.paused or identity in HB.invalid or current.conflict
+                                or time.monotonic()<HB.safe or not HB.c['new'] or not HB.service.running):
+                            if policy and policy['attempts']:
+                                policy['attempts']-=1
+                                policy['next']=0
+                                save_profiles()
+                            HB.event(identity,'Reconexão cancelada após reavaliar o sinal')
+                            continue
                 sent_at = time.monotonic()
                 if HB and HB.c['new']:
                     with LOCK:
@@ -1005,6 +1029,7 @@ def watch_once():
         offline=bool(FEATURES and FEATURES.poll(REJOIN))
         modern=bool(HB and HB.c['new'])
         if HB:HB.tick(offline)
+        if modern and HB.service and not HB.service.running:return
         if offline:return
         if BUSY:
             return
@@ -1024,7 +1049,9 @@ def watch_once():
                     if waiting:HB.event(identity,'Confirmação · aguardando segunda janela')
                     continue
                 if alive:
-                    if waiting:HB.event(identity,'Processo ativo · nova abertura bloqueada')
+                    if signal.confirm_at!=float('inf'):
+                        HB.event(identity,'Processo ativo · nova abertura bloqueada')
+                        signal.confirm_at=float('inf')
                     STATUS[identity]='Sem sinal · instância ainda aberta; confira o coletor'
                     continue
                 fault=False
@@ -1048,6 +1075,7 @@ def watch_once():
                 if fault:
                     record(str(identity), "Recuperando erro " + str(beat["errorCode"]))
                 payload = {"ids": [identity], "place": policy["place"]}
+                if modern:payload['_heartbeatGuard']=signal.total
                 if fault:
                     payload["recover"] = True
                 start_job(payload, remember_place=False)

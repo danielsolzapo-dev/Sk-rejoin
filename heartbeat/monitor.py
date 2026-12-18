@@ -57,6 +57,7 @@ class Monitor:
         self.rejects=Counter()
         self.invalid=set()
         self.rate={}
+        self.offline=False
         self.paused=set()
         self.pending=set()
         self.moves={}
@@ -157,7 +158,9 @@ class Monitor:
             if not s.receive(now,v,self.c):return self.reject(uid,'duplicado ou antigo',409)
             if before!=s.state:self.event(uid,'Heartbeat · '+s.state)
             if old and (old['place'],old['jobId'])!=(v['placeId'],v.get('jobId','')):
-                self.event(uid,'Servidores conflitantes' if s.conflict else 'Troca de servidor')
+                if not s.conflict or now-self.last_log.get(('conflict',uid),-100)>60:
+                    self.event(uid,'Servidores conflitantes' if s.conflict else 'Troca de servidor')
+                    self.last_log['conflict',uid]=now
                 self.moves.pop(uid,None)
             continuous=old and old['session']==v['session'] and now-old['received']<20
             since=old['since'] if continuous else now
@@ -218,6 +221,7 @@ class Monitor:
         if now-self.last_tick>15 or abs((wall-self.wall)-(now-self.last_tick))>15:
             self.grace('Retomada ou alteração do relógio detectada')
         self.last_tick,self.wall=now,wall
+        self.offline=offline
         for uid,s in self.signals.items():
             old=s.state
             state=s.evaluate(now,self.c,self.c['new'] and (uid in self.paused or offline))
@@ -248,7 +252,9 @@ class Monitor:
         self.flush()
 
     def pause(self,uid,paused):
-        if paused:self.paused.add(uid)
+        if paused:
+            self.paused.add(uid)
+            if self.c['new'] and uid in self.signals:self.signals[uid].evaluate(time.monotonic(),self.c,True)
         else:
             if uid in self.paused:self.signals[uid]=Signal(time.monotonic())
             self.paused.discard(uid)

@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk, font as tkfont
 import re
 import theme
+from heartbeat.health import recent as signal_recent
 from ui_text import tr
 
 
@@ -14,7 +15,7 @@ def semantic_state(row):
         return 'block'
     if any(word in text for word in ('aguardando', 'carregando', 'abrindo', 'ticket', 'protocolo')):
         return 'loading'
-    if row.get('age') is not None and row['age'] < 20:
+    if signal_recent(row):
         return 'online'
     return 'offline'
 
@@ -273,7 +274,7 @@ class RefinedUI:
 
     def render_footer(self):
         if not getattr(self,'refined',False): return
-        active=sum(row.get('age') is not None and row['age']<20 for row in self.rows.values())
+        active=sum(signal_recent(row) for row in self.rows.values())
         errors=sum(self.row_has_error(row) for row in self.rows.values())
         queue=self.state.get('waiting',0)
         summary=summary_text(len(self.rows),active,queue,len(self.ids()),errors)
@@ -294,7 +295,7 @@ class RefinedUI:
         row=self.rows.get(str(ids[0]),{}) if len(ids)==1 else {}
         status=str(row.get('status','')).casefold()
         connection=str(row.get('connection','')).casefold()
-        if row.get('age') is not None and row['age']<20:
+        if signal_recent(row):
             observed=tr('ref_stage_confirmed')
         elif 'heartbeat' in status:
             observed=tr('ref_stage_heartbeat')

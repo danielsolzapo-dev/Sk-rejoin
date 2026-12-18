@@ -83,6 +83,7 @@ with tempfile.TemporaryDirectory() as directory:
             assert not list(ui_preferences.location().parent.glob('native-sessions*'))
             print('PASS sidebar navigation, six palettes, custom accent, identical snapshots, selection, 100 rows, ordering, validation and undo.')
     finally:
+        # Cancelling through root would unregister commands owned by child widgets twice.
         for callback in root.tk.call('after','info'):
-            root.after_cancel(callback)
+            root.tk.call('after','cancel',callback)
         root.destroy()

@@ -1,4 +1,5 @@
 import time
+from heartbeat.health import recent as signal_recent
 from collections import Counter
 class Outage:
     def __init__(self):
@@ -9,7 +10,7 @@ class Outage:
     def observe(self,rows,offline,opts,now=None):
         now=time.monotonic() if now is None else now
         pool={r['userId']:r for r in rows if r.get('rejoin')}
-        ok={uid for uid,r in pool.items() if r.get('age') is not None and r['age']<20 and not r.get('errorCode')}
+        ok={uid for uid,r in pool.items() if signal_recent(r) and not r.get('errorCode')}
         if offline:
             self.prev=ok
             self.down.clear()
