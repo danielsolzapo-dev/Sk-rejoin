@@ -62,8 +62,10 @@ class Deck:
         self.pills=tk.Frame(ui.filters_frame.master)
         self.pills.pack(fill='x',after=ui.filters_frame,pady=(1,6))
         self.pill_buttons=[]
-        for i,name in enumerate(('Todas','Conectadas','Aguardando','Com erro','Favoritas')):
-            b=tk.Button(self.pills,text=name,command=lambda n=i:self.filter(n),relief='flat',bd=0,padx=11,pady=3,cursor='hand2')
+        # Menu indices are independent of the four header metrics.
+        self.pill_indices=(0,1,6,2,4,None)
+        for i,name in zip(self.pill_indices,('Todas','Conectadas','Desconectadas','Aguardando','Com erro','Favoritas')):
+            b=tk.Button(self.pills,text=name,command=lambda n=i:self.filter(n),relief='flat',bd=0,padx=7,pady=3,cursor='hand2')
             b.pack(side='left',padx=(0,6))
             self.pill_buttons.append(b)
         self.chooser=next(w for w in ui.filters_frame.winfo_children() if isinstance(w,ttk.Combobox))
@@ -104,15 +106,14 @@ class Deck:
     def metric(self,e):
         if e.y>62:return
         i=min(3,int(4*e.x/max(1,self.chart.winfo_width())))
-        self.filter(i)
+        self.filter((0,1,2,4)[i])
 
-    def filter(self,i):
-        if i==4:
+    def filter(self,idx):
+        if idx is None:
             self.only_favorites()
             return
         self.favorite_filter=False
         chooser=self.chooser
-        idx=(0,1,2,4)[i]
         chooser.current(0 if chooser.current()==idx else idx)
         self.ui.filter_accounts()
 
@@ -241,8 +242,8 @@ class Deck:
             b.config(bg=p['selection' if active else 'surface'],fg=p['accent' if active else 'muted'],
                      activebackground=p['hover'],activeforeground=p['text'])
         self.pills.config(bg=p['bg'])
-        for i,b in enumerate(self.pill_buttons):
-            on=(self.favorite_filter and mode=='Grade') if i==4 else (not self.favorite_filter and self.chooser.current()==(0,1,2,4)[i])
+        for idx,b in zip(self.pill_indices,self.pill_buttons):
+            on=(self.favorite_filter and mode=='Grade') if idx is None else (not self.favorite_filter and self.chooser.current()==idx)
             b.config(bg=p['primary' if on else 'surface'],fg=p['primary_text' if on else 'text'],
                      activebackground=p['hover'],activeforeground=p['text'])
 

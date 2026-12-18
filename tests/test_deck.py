@@ -37,6 +37,17 @@ def check():
                 time.sleep(.02)
                 root.update()
             deck=ui.deck
+            mixed=[dict(rows[0],status='Desconectada',connection='Desconectada',age=None),
+                   dict(rows[1],status='Abrindo',connection='Sem sessão',age=None),
+                   dict(rows[2],status='Sem sinal',connection='Sem sinal',age=60),rows[3]]
+            ui.refresh_done(dict(ui.state,accounts=mixed),None)
+            pills={b.cget('text'):b for b in deck.pill_buttons}
+            for title,uid in [('Desconectadas','1'),('Aguardando','2'),('Conectadas','4')]:
+                pills[title].invoke()
+                root.update()
+                assert ui.table.get_children()==(uid,),title
+            pills['Todas'].invoke()
+            assert len(ui.table.get_children())==4
             for mode in ('Grade','Lista'):
                 deck.switch(mode)
                 for count in (0,1,100,1,0):

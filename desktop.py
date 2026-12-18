@@ -202,7 +202,7 @@ class Desktop(WorkspaceUI):
         self.search_field.configure(textvariable=self.search)
         self.search_field.pack(side='left', fill='x', expand=True, ipady=3, padx=(0, 6))
         self.state_filter = tk.StringVar(value=tr('ui_8a3c3440366a'))
-        chooser = ttk.Combobox(filters, textvariable=self.state_filter, state='readonly', width=10 if self.compact_layout else 13, values=(tr('ui_8a3c3440366a'), tr('ui_0c661608c587'), tr('ui_b419880b4c70'), tr('ui_09763d9fa8a7'), tr('ui_0748e2f5bdcf'), tr('ui_ead8eeb4740e')))
+        chooser = ttk.Combobox(filters, textvariable=self.state_filter, state='readonly', width=10 if self.compact_layout else 13, values=(tr('ui_8a3c3440366a'), tr('ui_0c661608c587'), tr('ui_b419880b4c70'), tr('ui_09763d9fa8a7'), tr('ui_0748e2f5bdcf'), tr('ui_ead8eeb4740e'), 'Desconectadas'))
         chooser.pack(side='right')
         filters.pack(fill='x', pady=(0, 5))
         info = tk.Frame(accounts_panel, bg=BG)
@@ -839,7 +839,7 @@ class Desktop(WorkspaceUI):
                     match=match or matches(h.data['notes'].get(identity,{}),query)
                 if h.on('groups') and h.active_group!='*':
                     match=match and h.data['members'].get(identity,'')==h.active_group
-            match = match and (category == tr('ui_8a3c3440366a') or (category == tr('ui_0c661608c587') and fresh and (row.get('connection') == tr('ui_ef40dbe45178'))) or (category == tr('ui_b419880b4c70') and semantic_state(row)=='loading') or (category == tr('ui_09763d9fa8a7') and (not fresh)) or (category == tr('ui_0748e2f5bdcf') and self.row_has_error(row)) or (category == tr('ui_ead8eeb4740e') and row.get('status', '').startswith(tr('ui_ead8eeb4740e'))))
+            match = match and ((category == 'Desconectadas' and row.get('status') == 'Desconectada') or category == tr('ui_8a3c3440366a') or (category == tr('ui_0c661608c587') and fresh and (row.get('connection') == tr('ui_ef40dbe45178'))) or (category == tr('ui_b419880b4c70') and semantic_state(row)=='loading') or (category == tr('ui_09763d9fa8a7') and (not fresh)) or (category == tr('ui_0748e2f5bdcf') and self.row_has_error(row)) or (category == tr('ui_ead8eeb4740e') and row.get('status', '').startswith(tr('ui_ead8eeb4740e'))))
             if getattr(getattr(self, 'deck', None), 'favorite_filter', False):
                 match = match and identity in self.ui_prefs.get('favoritesV1', [])
             if match:
