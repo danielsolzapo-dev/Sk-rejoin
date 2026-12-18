@@ -34,6 +34,8 @@ RECOVERY_ERROR_CODES = frozenset({277, 279, 773})
 MULTI = "Preparando modo de instâncias."
 MULTI_HANDLE = None
 MULTI_OBSERVED = False
+FEATURES = None
+desktop_ui_path = accounts.ROOT / 'sk-ui.json'
 
 def multi_status():
     if MULTI_OBSERVED:
@@ -64,6 +66,10 @@ def public_state(*, include_notices=True):
                     next_in = max(0, round(max(beat["received"] + policy["delay"], policy["next"]) - now))
                     if next_in > 0 and (age is None or age >= policy["delay"]):
                         status = "Aguardando retry"
+            if FEATURES and FEATURES.on('internet') and FEATURES.link.offline and policy:
+                next_in=max(0,round(max(policy['next'],(beat or {}).get('received',0)+policy['delay'])-FEATURES.link.since))
+            if FEATURES and FEATURES.on('causes') and identity in FEATURES.delayed:
+                row['cause']=FEATURES.delayed[identity][0][0]
             binding = BINDINGS.get(identity)
             process_open = bool(binding and windows.same_process(*binding))
             if beat and age < 20:
@@ -146,6 +152,11 @@ def record(identity, event):
                         "accountName": account_name, "userId": numeric_id, "event": event_text, "category": category,
                         "jobId": beat.get("jobId", "") if beat else "", "placeId": beat.get("place") if beat else None,
                         "heartbeatAge": max(0, int(time.monotonic() - beat["received"])) if beat else None})
+        if FEATURES and FEATURES.on('logs'):
+            from features.privacy import safe
+            cutoff=time.time()-86400*FEATURES.opts.get('logDays',30)
+            entries=[e for e in entries if e.get('unix',0)>=cutoff]
+            if FEATURES.logger:FEATURES.logger.info('%s',safe(category))
         accounts.write(HISTORY, entries[-500:])
 
 def save_profiles():
@@ -361,12 +372,16 @@ def start_job(value, *, remember_place=True):
         QUEUE_CANCEL.clear()
         BUSY = True
         WAITING = len(targets)
+        if FEATURES:FEATURES.queue=[row['userId'] for row in targets]
 
     def run():
         global BUSY, WAITING, MULTI_OBSERVED
         try:
             for row in targets:
                 identity = row["userId"]
+                while FEATURES and FEATURES.on('internet') and FEATURES.link.blocked():
+                    if QUEUE_CANCEL.wait(.5):break
+                if FEATURES and identity in FEATURES.queue:FEATURES.queue.remove(identity)
                 if QUEUE_CANCEL.is_set():
                     break
                 with LOCK:
@@ -485,6 +500,7 @@ def start_job(value, *, remember_place=True):
                         if policy:
                             policy["next"] = time.monotonic() + min(3600, policy["delay"] * 2 ** min(max(0, policy["attempts"] - 1), 10))
                 WAITING = 0
+                if FEATURES:FEATURES.queue=[]
                 BUSY = False
     threading.Thread(target=run, daemon=True).start()
 
@@ -887,9 +903,10 @@ class Handler(BaseHTTPRequestHandler):
                             config["enabled"] = False
                         REJOIN.clear()
                     else:
-                        settings = accounts.read(SETTINGS, {})
-                        settings.update(place=place, rejoin_delay=delay, max_attempts=maximum)
-                        accounts.write(SETTINGS, settings)
+                        if not value.get("disable"):
+                            settings = accounts.read(SETTINGS, {})
+                            settings.update(place=place, rejoin_delay=delay, max_attempts=maximum)
+                            accounts.write(SETTINGS, settings)
                         for identity in ids:
                             if identity not in known:
                                 continue
@@ -939,13 +956,15 @@ class Handler(BaseHTTPRequestHandler):
 
 def watch_once():
     with LOCK:
+        if FEATURES and FEATURES.poll(REJOIN):return
         if BUSY:
             return
         now = time.monotonic()
         for identity, policy in REJOIN.items():
             beat = LIVE.get(identity)
             fault = bool(beat and beat.get("errorCode") in RECOVERY_ERROR_CODES and now - beat["received"] < 20)
-            if not beat or (not fault and now - beat["received"] < policy["delay"]) or now < policy["next"]:
+            decision=FEATURES.decision(identity,policy,beat,BINDINGS.get(identity),now) if FEATURES else None
+            if decision is False or (decision is None and (not beat or (not fault and now - beat["received"] < policy["delay"]) or now < policy["next"])):
                 continue
             if policy["attempts"] >= policy["max_attempts"]:
                 STATUS[identity] = "Limite de tentativas atingido · reative para tentar novamente"
@@ -980,7 +999,7 @@ def watch():
             record("Monitor", str(error))
 
 def main():
-    global MULTI_HANDLE, MULTI, APP_EXIT, APP_VISIBILITY, DISCORD_CONTROL
+    global MULTI_HANDLE, MULTI, APP_EXIT, APP_VISIBILITY, DISCORD_CONTROL, FEATURES
     import tkinter as tk
     from tkinter import messagebox
     from desktop import Desktop
@@ -1011,10 +1030,40 @@ def main():
         root.destroy()
         return
     with server:
+        from features.engine import Engine
+        from features.hub import Hub
+        from features import panel,mini,dialogs
+        import ui_preferences
+        root.withdraw()
+        import queue
+        started=time.monotonic()
+        startup_result=queue.Queue()
+        def prepare():
+            try:startup_result.put((Engine(accounts.ROOT,sys.modules[__name__]),ui_preferences.load()))
+            except Exception:startup_result.put((None,{}))
+        threading.Thread(target=prepare,daemon=True).start()
+        prepared=tk.BooleanVar(root)
+        def poll_startup():
+            if startup_result.empty():root.after(10,poll_startup)
+            else:prepared.set(True)
+        poll_startup()
+        if not prepared.get():root.wait_variable(prepared)
+        FEATURES,visual=startup_result.get()
+        if FEATURES is None:
+            messagebox.showerror('SK Rejoin','Não foi possível carregar as proteções locais. Verifique os arquivos de configuração e o disco.',parent=root)
+            root.destroy()
+            return
+        splash=None
+        def progress():
+            nonlocal splash
+            if FEATURES and FEATURES.on('panel') and not splash and time.monotonic()-started>=.4:
+                splash=panel.splash(root,theme.PALETTES.get(visual.get('theme'),theme.VIOLET),update.VERSION,visual.get('effectsEnabled',True))
+                root.update_idletasks()
+        root.sk_progress=progress
         MULTI_HANDLE, MULTI = accounts.reserve_multi_instance()
         Thread = threading.Thread
         Thread(target=server.serve_forever, daemon=True).start()
-        restore_profiles()
+        if not FEATURES or not FEATURES.pending:restore_profiles()
         Thread(target=watch, daemon=True).start()
         settings = accounts.read(SETTINGS, {})
         if settings.get("startWithWindows"):
@@ -1023,16 +1072,26 @@ def main():
             except (ValueError, OSError) as error:
                 record("Inicialização", str(error))
         desktop = Desktop(root, PORT, ADMIN, ASSETS, settings)
+        if FEATURES:
+            desktop.features=Hub(desktop,FEATURES)
+            root.sk_hub=desktop.features
+            if desktop.features.hidden_data:desktop.place.config(show='•')
+            discord_control.features_engine=FEATURES
+            if desktop.features.require_pin():desktop.features.lock()
+        if splash:splash.destroy()
+        root.deiconify()
         APP_EXIT = lambda: desktop.events.put((lambda value, error: root.destroy(), None, None))
         accounts.write(accounts.ROOT / "tracker-bridge.json", {"port": PORT, "key": TRACKER_KEY})
         root.after(1500, update.confirm_startup)
-        root.after(1500, lambda: threading.Thread(target=startup_sequence, daemon=True).start())
+        if not FEATURES or not FEATURES.pending:
+            root.after(1500, lambda: threading.Thread(target=startup_sequence, daemon=True).start())
         try:
             desktop.add_tray(tray.attach(root, ASSETS, callbacks={
+                "mini":lambda:mini.show(desktop.features) if FEATURES else None,
                 "pause":lambda:desktop.run("/rejoin",{"ids":[]}),
                 "reconnect":desktop.reconnect_all,
                 "config":desktop.show_config,"updates":desktop.updates},
-                state=lambda:desktop.state,preferences=lambda:desktop.ui_prefs))
+                state=lambda:desktop.state,preferences=lambda:dict(desktop.ui_prefs,mini=bool(FEATURES and FEATURES.on("mini")),central=bool(FEATURES and FEATURES.on("notifications")))))
         except ImportError:
             desktop.notice.config(text="Instale as dependências para habilitar a bandeja.")
         def finish_discord_add_request():
@@ -1044,9 +1103,12 @@ def main():
 
         def receive_discord_add_request(username):
             def show_request(_value, _error):
+                if desktop.features.locked:
+                    DISCORD_CONTROL.finish_add_account_request()
+                    return
                 desktop.discord_requested_username = username
                 desktop.discord_request_active = True
-                confirmed = messagebox.askyesno(
+                confirmed = dialogs.notify(desktop,'askyesno',
                     "Solicitação do Discord",
                     f"Adicionar a conta Roblox {username}?\n\nO login será feito somente na janela local do Roblox.",
                     parent=root,
@@ -1068,6 +1130,7 @@ def main():
             if DISCORD_CONTROL is not None:
                 DISCORD_CONTROL.stop()
             server.shutdown()
+            if FEATURES:FEATURES.close()
 
 if __name__ == "__main__":
     main()

@@ -15,4 +15,3 @@ def choose(row):
 def ordered(items,query,sort):
     return sorted((k for k,r in items.items() if query.casefold() in (r['name']+' '+str(r['place'])+' '+r['note']).casefold()),
         key=lambda k:(-items[k]['favorite'] if sort=='Favoritos' else -items[k]['used'] if sort=='Recentes' else 0,items[k]['name'].casefold()))
-

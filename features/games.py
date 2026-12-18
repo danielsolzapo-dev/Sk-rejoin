@@ -33,4 +33,3 @@ def game(root,place):
             img=ImageOps.fit(src.convert('RGB'),(150,150))
     except OSError:img=None
     return item.get('name') or f'Place {place}',img
-

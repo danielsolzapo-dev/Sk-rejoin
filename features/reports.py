@@ -17,4 +17,3 @@ def export(path,rows,fields,hidden,version):
                 if k=='disponibilidade' and v is not None:v=str(v).replace('.',',')
                 values.append(v)
             writer.writerow(values)
-

@@ -90,4 +90,3 @@ class Stats:
         for r in out.values():
             r['disponibilidade']=round(100*r['online']/r['monitorado'],2) if r['monitorado'] else None
         return [r for uid,r in out.items() if ids is None or uid in ids]
-

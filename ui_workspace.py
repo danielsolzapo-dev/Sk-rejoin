@@ -1,5 +1,6 @@
 """Presentation-only extensions. Workers do I/O; Tk callbacks only render and dispatch."""
 from ui_text import tr
+from features.dialogs import notify as show_message
 import json
 import re
 import time
@@ -62,7 +63,7 @@ class WorkspaceUI(RefinedUI):
         for col in self.table['columns']:
             self.table.heading(col, command=lambda c=col: self.sort_by(c))
         for key, action in [('<Control-n>', self.manual_dialog), ('<Control-f>', self.show_search), ('<Control-Return>', self.launch), ('<Control-r>', lambda: self.action('/reconnect')), ('<Control-comma>', self.show_config), ('<Control-k>', self.command_palette), ('<F5>', self.refresh)]:
-            self.root.bind(key, lambda event, a=action: (a(), 'break')[-1])
+            self.root.bind(key, lambda event, a=action: 'break' if getattr(getattr(self,'features',None),'locked',False) else (a(), 'break')[-1])
         self.table.bind('<Delete>', lambda event: self.remove())
         self.banner = tk.Frame(self.main_area)
         self.banner_text = tk.Label(self.banner, anchor='w', justify='left')
@@ -160,6 +161,7 @@ class WorkspaceUI(RefinedUI):
         self.root.after(10000, self.poll_windows_theme)
 
     def persist_ui(self):
+        if hasattr(self,'features'):self.features.track('Preferências visuais')
         snapshot = json.loads(json.dumps(self.ui_prefs))
         revision = time.monotonic_ns()
 
@@ -183,7 +185,7 @@ class WorkspaceUI(RefinedUI):
         if re.fullmatch(r'#[0-9a-fA-F]{3}', value):
             value = '#' + ''.join(c*2 for c in value[1:])
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', value):
-            messagebox.showerror('Cor personalizada', 'Informe uma cor hexadecimal válida, por exemplo #8B5CF6.', parent=self.settings_window)
+            show_message(self,'showerror','Cor personalizada', 'Informe uma cor hexadecimal válida, por exemplo #8B5CF6.', parent=self.settings_window)
             return
         self.ui_prefs['customAccent'] = value.upper()
         self.choose_theme('custom')
@@ -255,6 +257,7 @@ class WorkspaceUI(RefinedUI):
             self.destination_error.config(fg=self.palette['error'])
         self.style_refinement()
         self.refresh_appearance_cards()
+        if hasattr(self,'features'):self.features.refresh_tools()
         if hasattr(self, 'deck'): self.deck.update()
 
     def rounded_button(self, parent, text, action, primary=False, nav=False, width=None, height=None):
@@ -423,7 +426,7 @@ class WorkspaceUI(RefinedUI):
         action()
 
     def show_about(self):
-        messagebox.showinfo('Sobre o SK Rejoin', 'SK Rejoin\nGerenciamento de contas e monitoramento local.\n\nA lógica de contas, reconexão e heartbeat permanece integrada ao serviço local.', parent=self.root)
+        show_message(self,'showinfo','Sobre o SK Rejoin', 'SK Rejoin\nGerenciamento de contas e monitoramento local.\n\nA lógica de contas, reconexão e heartbeat permanece integrada ao serviço local.', parent=self.root)
 
     def schedule_remove(self, ids):
         if self.removal_timer:
@@ -447,7 +450,7 @@ class WorkspaceUI(RefinedUI):
 
     def close_selected(self):
         ids = self.ids()
-        if ids and messagebox.askyesno(tr('ui_f00fa760c1ff'), tr('ui_e9320a00da98'), parent=self.root):
+        if ids and show_message(self,'askyesno',tr('ui_f00fa760c1ff'), tr('ui_e9320a00da98'), parent=self.root):
             self.run('/close', {'ids': ids})
 
     def command_palette(self):
@@ -457,6 +460,7 @@ class WorkspaceUI(RefinedUI):
         field.config(textvariable=query)
         field.pack(fill='x', pady=8)
         actions = [(tr('ui_b96eb457a37b'), self.manual_dialog), (tr('ui_535bc78c9148'), self.launch), (tr('ui_64d04acedf37'), lambda: self.action('/reconnect')), (tr('ui_871f24c4cdaf'), self.show_config), (tr('ui_eb4d4196e7cc'), self.heartbeat), (tr('ui_040835e837a6'), self.diagnostic), (tr('ui_cfeb11c07f77'), self.updates), (tr('ui_bea29e92ac2b'), self.history), (tr('ui_318f59b9332a'), self.first_run)]
+        if hasattr(self,'features') and self.features.on('library'):actions.append(('Biblioteca',self.features.library))
         box = tk.Listbox(body, height=10)
         box.pack(fill='both', expand=True)
         matched = []
@@ -509,6 +513,7 @@ class WorkspaceUI(RefinedUI):
             return
         row = self.rows.get(identity, {})
         text = self.truncated_cell(event)
+        if text and hasattr(self,'features'):text=self.features.text(text)
         if not text:
             return
         x, y = (event.x_root, event.y_root)
@@ -610,7 +615,7 @@ class WorkspaceUI(RefinedUI):
         intensity.bind('<<ComboboxSelected>>', lambda event: self.save_visual_options())
         self.add_card_options(appearance)
         def confirm_reset():
-            if messagebox.askyesno('Aparência','Restaurar a aparência padrão?',parent=self.settings_window):
+            if show_message(self,'askyesno','Aparência','Restaurar a aparência padrão?',parent=self.settings_window):
                 self.reset_visual_options()
         self.settings_button(appearance, 'Restaurar aparência padrão', confirm_reset).pack(anchor='w', padx=16, pady=8)
         self.settings_button(appearance, tr('ui_faa03560c030'), self.column_dialog).pack(anchor='w', padx=16, pady=8)
@@ -716,7 +721,7 @@ class WorkspaceUI(RefinedUI):
                 return
 
     def close_config(self):
-        if self.ui_config_dirty and (not messagebox.askyesno(tr('ui_c068d5ebc43c'), tr('ui_3f1124bfe4ec'), parent=self.settings_window)):
+        if self.ui_config_dirty and (not show_message(self,'askyesno',tr('ui_c068d5ebc43c'), tr('ui_3f1124bfe4ec'), parent=self.settings_window)):
             return
         self.ui_config_dirty = False
         self.settings_window.withdraw()
@@ -860,7 +865,7 @@ class WorkspaceUI(RefinedUI):
 
     def close_profile(self):
         if self.profile_dirty:
-            if not messagebox.askyesno(tr('ui_c068d5ebc43c'), tr('ui_15eb9e738bf3'), parent=self.profile_window):
+            if not show_message(self,'askyesno',tr('ui_c068d5ebc43c'), tr('ui_15eb9e738bf3'), parent=self.profile_window):
                 return
             self.profile_dirty = False
             self.load_profile()

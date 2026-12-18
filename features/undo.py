@@ -28,4 +28,3 @@ class History:
             dst.append(entry)
             self.base=deepcopy(entry[2 if redo else 1])
             return entry[0],deepcopy(self.base)
-

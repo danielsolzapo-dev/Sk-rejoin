@@ -21,4 +21,3 @@ def build(store,rows,lines,version,diagnostic):
 def save(path,files):
     with zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED) as z:
         for name,text in files.items():z.writestr(name,text)
-

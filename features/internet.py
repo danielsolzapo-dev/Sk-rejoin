@@ -38,4 +38,3 @@ class Link:
 
     def blocked(self):
         return self.offline or self.checking
-

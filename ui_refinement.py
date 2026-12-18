@@ -311,7 +311,7 @@ class RefinedUI:
         if recent!=self._recent_cache:
             self._recent_cache=recent
             for index,chip in enumerate(self.recent_links):
-                if index<len(recent):chip.config(text=str(recent[index]));chip.grid()
+                if index<len(recent):chip.config(text=self.features.identifier(str(recent[index])) if hasattr(self,'features') else str(recent[index]));chip.grid()
                 else:chip.grid_remove()
             if recent:self.recent_empty.grid_remove()
             else:self.recent_empty.grid(row=0,column=1,columnspan=5,sticky='w')
@@ -348,5 +348,6 @@ class RefinedUI:
     def render_update_chip(self,value=None,error=None):
         if not getattr(self,'refined',False):return
         level='error' if error else 'warning' if (value or {}).get('newer') else 'success'
+        if (value or {}).get('newer') and hasattr(self,'features'):self.features.event('Atualização','Atualização disponível')
         self.chip_update._sk_level=level
         self.chip_update.config(fg=self.palette[level])

@@ -68,4 +68,3 @@ class Store:
     def save(self):
         with self.lock:
             write(self.path,self.data)
-

@@ -15,4 +15,3 @@ def snapshot(path,rows,queue,clean=False):
         paused=[r['userId'] for r in rows if not r.get('rejoin')],
         connected=[r['userId'] for r in rows if r.get('connected') is not None],
         queue=[v for v in queue if type(v)==int]))
-

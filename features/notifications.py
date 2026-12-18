@@ -20,4 +20,3 @@ def append(items,kind,uid,title,text='',now=None):
     items.insert(0,dict(id=time.time_ns(),time=now,uid=uid,kind=kind,title=title,text=text,count=1,read=False))
     del items[200:]
     return True
-

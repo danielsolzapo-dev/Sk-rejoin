@@ -43,4 +43,3 @@ def verify(pin,value):
     pin['errors']=n
     if n%5==0:pin['until']=time.time()+30*2**min(12,n//5-1)
     return False
-

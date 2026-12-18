@@ -666,6 +666,18 @@ class DiscordController:
         async def status_command(interaction: discord.Interaction):
             await send_status(interaction)
 
+        extra=globals().get('features_engine')
+        if extra and extra.on('daily'):
+            @tree.command(name='relatorio',description='Resumo de disponibilidade.',guild=guild)
+            async def report_command(interaction: discord.Interaction,periodo:str='hoje'):
+                if not await allowed(interaction):return
+                if not extra.on('daily') or periodo not in ('hoje','ontem','7 dias'):
+                    await interaction.response.send_message('Use hoje, ontem ou 7 dias com o recurso ativo.',ephemeral=True)
+                    return
+                await interaction.response.defer(ephemeral=True)
+                text=await asyncio.to_thread(extra.summary,periodo)
+                await interaction.followup.send(embed=discord.Embed(title='SK Rejoin • '+periodo,description=text or 'Sem dados.'),ephemeral=True)
+
         @tree.command(name='contas', description='Listar as contas salvas neste PC.', guild=guild)
         async def accounts_command(interaction: discord.Interaction):
             await send_accounts(interaction)

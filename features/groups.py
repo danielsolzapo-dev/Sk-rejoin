@@ -17,4 +17,3 @@ def assign(data,key,ids):
 def delete(data,key):
     assign(data,None,[k for k,v in data['members'].items() if v==key])
     data['groups'].pop(key,None)
-

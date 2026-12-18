@@ -49,7 +49,7 @@ class Deck:
         self.cards.bind('<B1-Motion>',self.motion)
         self.cards.bind('<ButtonRelease-1>',self.drop)
         self.cards.bind('<Button-3>',self.context)
-        self.cards.bind('<Double-Button-1>',lambda e:ui.connection_details())
+        self.cards.bind('<Double-Button-1>',self.double)
         self.cards.bind('<Control-a>',lambda e:ui.select_all())
         self.cards.bind('<Control-c>',lambda e:ui.copy_account('username'))
         self.cards.bind('<Delete>',lambda e:ui.remove())
@@ -135,6 +135,13 @@ class Deck:
         self.hovered=hit[1] if hit else None
         if hit:self.cards.itemconfig('tile'+hit[1],outline=self.ui.palette['accent'])
 
+    def double(self,e):
+        h=getattr(self.ui,'features',None)
+        hit=self.locate(e)
+        if h and h.on('notes') and hit and h.data['notes'].get(hit[1]) and 28<hit[3]<52:
+            h.notes(hit[1])
+        else:self.ui.connection_details()
+
     def context(self,e):
         hit=self.locate(e)
         if hit:self.ui.account_context(e,hit[1])
@@ -187,6 +194,10 @@ class Deck:
         self.cards.delete('destination')
         hit=self.locate(e)
         key,self.drag=self.drag,None
+        h=getattr(self.ui,'features',None)
+        if key and h and h.on('groups'):
+            target=h.root.winfo_containing(e.x_root,e.y_root)
+            if hasattr(target,'group_key'):return h.assign(target.group_key,[key])
         keys=[item[-1] for item in self.hit]
         if key not in keys or not hit or key==hit[1]:return
         keys.remove(key)
@@ -199,6 +210,7 @@ class Deck:
     def wheel(self,event):
         if self.cards.yview() != (0.0,1.0):
             self.cards.yview_scroll(-int(event.delta/120),'units')
+            if hasattr(self.ui,'features'):self.ui.features.media.request()
         return 'break'
 
     def fit_scroll(self,height):
@@ -239,6 +251,9 @@ class Deck:
         short=ui.table.master.master.winfo_height()<440
         ui.metrics_frame.grid_rowconfigure(0,minsize=60 if short else 136)
         self.panel.config(height=54 if short else 120)
+        if hasattr(ui,'features'):
+            ui.features.media.keep.clear()
+            ui.features.media.request()
         self.summary()
         self.detail()
         if mode=='Compacto' or not ui.rows:
@@ -315,12 +330,17 @@ class Deck:
         if not row:
             label(c,w/2,h*.77,'Selecione uma conta' if not chosen else f'{len(chosen)} selecionadas',p['text'],15,True,'center')
             return
-        name=row.get('username') or chosen[0]
+        hub=getattr(self.ui,'features',None)
+        name=hub.name(row) if hub else row.get('username') or chosen[0]
         color=p[STATES[semantic_state(row)][1]]
-        c.create_oval(11,h-57,61,h-7,fill=p['surface'],outline=color,width=2)
+        c.create_oval(11,h-57,61,h-7,tags='avatar_outline',fill=p['surface'],outline=color,width=2)
         label(c,36,h-32,name[:2].upper(),p['accent'],17,True,'center')
+        if hub:
+            hub.media.paint(c,chosen[0],row,36,h-32,46,None,None,(max(1,w),max(1,h)))
+            if hub.on('causes') and row.get('cause'):
+                label(c,12,14,'Causa provável: '+row['cause'],p['text'],12,True)
         label(c,73,h-43,name[:20],p['text'],16,True)
-        label(c,73,h-21,'User ID   '+chosen[0],p['muted'],12)
+        label(c,73,h-21,'User ID   '+(hub.identifier(chosen[0]) if hub else chosen[0]),p['muted'],12)
 
     def list_view(self):
         ui=self.ui
@@ -338,7 +358,10 @@ class Deck:
         fav=ui.ui_prefs.get('favoritesV1',[])
         for i,key in enumerate(keys):
             row=ui.rows[key]
-            name=row.get('username') or key
+            hub=getattr(ui,'features',None)
+            name=hub.name(row) if hub else row.get('username') or key
+            alias=hub.data['notes'].get(key,{}).get('alias','') if hub and hub.on('notes') else ''
+            if hub and hub.on('games') and not hub.hidden_data:alias=alias or hub.media.names.get(int(key),'')
             y=35+i*47
             self.hit.append((1,y,w,y+46,key))
             status,token=STATES[semantic_state(row)]
@@ -347,8 +370,11 @@ class Deck:
             label(c,15,y+22,'☑' if key in selected else '☐',p['accent'],16,False,'center')
             c.create_oval(31,y+7,63,y+39,fill=p['alternate'],outline=p[token],width=2)
             label(c,47,y+23,name[:2].upper(),p['text'],12,True,'center')
-            label(c,72,y+22,name[:max(6,int((w*.31-78)/8))],p['text'],13,True)
-            label(c,.31*w,y+22,(row.get('jobId') or '—')[:10],p['muted'],12)
+            if hub:hub.media.paint(c,key,row,47,y+23,29,None,None)
+            if alias:label(c,72,y+33,alias[:18],p['muted'],11)
+            label(c,72,y+(14 if alias else 22),name[:max(6,int((w*.31-78)/8))],p['text'],13,True)
+            server=(row.get('jobId') or '—')[:10]
+            label(c,.31*w,y+22,hub.identifier(server) if hub else server,p['muted'],12)
             dur=row.get('connected')
             label(c,.52*w,y+22,'—' if dur is None else f'{dur//3600}h {dur//60%60:02}m',p['text'],12)
             label(c,.67*w,y+22,'● '+status,p[token],12)
@@ -402,7 +428,10 @@ class Deck:
             end=x+width-10
             row=ui.rows[key]
             status,token=STATES[semantic_state(row)]
-            name=row.get('username') or key
+            hub=getattr(ui,'features',None)
+            name=hub.name(row) if hub else row.get('username') or key
+            alias=hub.data['notes'].get(key,{}).get('alias','') if hub and hub.on('notes') else ''
+            if hub and hub.on('games') and not hub.hidden_data:alias=alias or hub.media.names.get(int(key),'')
             self.hit.append((x,y,end,y+step-9,key))
             fill=mix(p['selection' if key in selected else 'surface'],p['bg'],options['glass']/100)
             shade=mix(p['bg'],'#000000',options['shadow']/100)
@@ -411,11 +440,18 @@ class Deck:
             c.create_oval(x+12,y+13,x+58,y+59,outline=p[token],width=2,fill=p['alternate'])
             label(c,x+35,y+36,name[:2].upper(),p['accent'],15,True,'center')
             label(c,x+70,y+22,name[:max(8,int((width-152)/options['font']*1.65))],p['text'],options['font'],True)
-            label(c,x+70,y+44,'●  '+status,p[token],12)
+            if alias:label(c,x+70,y+42,alias[:19],p['muted'],11)
+            if hub and hub.on('causes') and row.get('cause'):status=row['cause']
+            label(c,end-14 if alias else x+70,y+44,'●  '+status,p[token],11,False,'e' if alias else 'w')
             label(c,end-45,y+20,'★' if key in fav else '☆',p['warning' if key in fav else 'muted'],18,False,'center')
             label(c,end-17,y+18,'•••',p['muted'],12,True,'center')
             place=(row.get('profile') or {}).get('place') or '—'
-            label(c,x+15,y+step-25,'Place ID   '+str(place)[:18],p['muted'],12)
+            game='Place ID   '+str(hub.identifier(place) if hub else place)[:18]
+            if hub:
+                hub.media.paint(c,key,row,x+35,y+36,42,x+22,y+step-25)
+                if hub.on('games') and not hub.hidden_data:
+                    game=hub.media.games.get(row.get('place') or place,(game,None))[0]
+            label(c,x+(38 if hub and hub.on('games') else 15),y+step-25,game[:26],p['muted'],12)
             dur=row.get('connected')
             label(c,end-14,y+step-25,'—' if dur is None else f'{dur//3600}h {dur//60%60:02}m',p['text'],12,False,'e')
         height=((len(keys)+cols-1)//cols)*step

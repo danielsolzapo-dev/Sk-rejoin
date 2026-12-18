@@ -44,4 +44,3 @@ def get(url,payload=None,raw=False):
         except OSError:delay=2**n
         with _lock:_next[key]=max(_next.get(key,0),time.monotonic()+delay)
     raise OSError()
-

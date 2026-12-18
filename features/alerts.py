@@ -24,4 +24,3 @@ def send(text):
         if n==2 or delay>60:break
         time.sleep(delay)
     raise OSError('Falha no envio')
-

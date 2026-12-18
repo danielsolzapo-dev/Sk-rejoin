@@ -30,4 +30,3 @@ class Sampler:
                     return True
             else:self.high.pop(uid,None)
         except psutil.Error:self.clients.pop(uid,None)
-

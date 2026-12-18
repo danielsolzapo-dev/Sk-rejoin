@@ -24,4 +24,3 @@ def targets(t,rows,members):
 def collide(a,b):
     return a['at']==b['at'] and bool(set(a['days']) & set(b['days'])) and (
         a['all'] or b['all'] or (a['group'] and a['group']==b['group']) or bool(set(a['ids']) & set(b['ids'])))
-

@@ -4,4 +4,3 @@ def save(data,uid,alias,note,color=''):
 
 def matches(entry,query):
     return query.casefold() in (entry.get('alias','')+' '+entry.get('note','')).casefold()
-

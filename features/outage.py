@@ -28,4 +28,3 @@ class Outage:
             self.last=now
             cause=Counter(pool[u].get('cause','desconhecida') for u in recent).most_common(1)[0][0]
             return f'Queda em massa · {len(recent)} contas · {cause}'
-

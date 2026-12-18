@@ -36,4 +36,3 @@ def signal(logdir,pid):
             if word.encode() in data:return word
     except OSError:pass
     return ''
-

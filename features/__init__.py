@@ -12,4 +12,3 @@ NAMES = {
 REQUIRES={'causes':['internet'],'schedule':['groups','library'],'undo':['groups','notes'],
           'reports':['stats'],'support':['privacy'],'outage':['internet','notifications'],
           'daily':['stats'],'alerts':['notifications'],'avatars':['privacy'],'games':['privacy']}
-

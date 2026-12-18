@@ -18,7 +18,9 @@ def attach(root, assets, callbacks=None, state=None, preferences=None):
             def post(name):
                 return lambda *_: events.put(name)
             items = [(tr('ui_25de7deebb0e'), 'toggle'), (tr('ui_d98fa42977b6'), 'pause'), (tr('ui_240f5d622131'), 'reconnect'), (tr('ui_7b5d3cf0ada7'), 'config'), (tr('ui_dbdc71231635'), 'updates'), (tr('ui_3ffa2a9e9b4d'), 'exit')]
-            icon = pystray.Icon('sk-rejoin', image, tr('ui_4176882510c1'), pystray.Menu(*[pystray.MenuItem(label, post(action), default=action == 'toggle') for label, action in items]))
+            if 'mini' in callbacks:
+                items.insert(-1,('Mini janela','mini'))
+            icon = pystray.Icon('sk-rejoin', image, tr('ui_4176882510c1'), pystray.Menu(*[pystray.MenuItem(label, post(action), default=action == 'toggle', visible=(lambda _:bool(preferences and preferences().get('mini'))) if action=='mini' else True) for label, action in items]))
             holder['icon'] = icon
             holder['image'] = image
             icon.run_detached()
@@ -48,7 +50,7 @@ def attach(root, assets, callbacks=None, state=None, preferences=None):
                         root.lift()
                     else:
                         root.withdraw()
-                elif action in callbacks:
+                elif action in callbacks and not getattr(getattr(root,'sk_hub',None),'locked',False):
                     callbacks[action]()
         except Empty:
             pass
@@ -68,7 +70,7 @@ def attach(root, assets, callbacks=None, state=None, preferences=None):
                     size = image.width
                     draw.ellipse((size * 0.64, size * 0.64, size * 0.96, size * 0.96), fill=color, outline='white', width=max(1, size // 40))
                     icon.icon = image
-                    if preferences and preferences().get('notifications') and (value == tr('ui_c9701a7da6bb')):
+                    if preferences and not preferences().get('central') and preferences().get('notifications') and (value == tr('ui_c9701a7da6bb')):
                         try:
                             icon.notify(tr('ui_e77ce596f92d'), tr('ui_91a76a81ddea'))
                         except Exception:

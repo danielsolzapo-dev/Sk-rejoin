@@ -85,4 +85,3 @@ def read(path,password):
     except Exception:
         time.sleep(1)
         raise ValueError('Não foi possível abrir o backup.') from None
-

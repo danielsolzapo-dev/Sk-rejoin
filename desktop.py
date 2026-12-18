@@ -1,5 +1,6 @@
 """Desktop interface for the local Rejoin Desk service."""
 from ui_text import tr
+from features.dialogs import notify as show_message
 import json
 import os
 import time
@@ -145,7 +146,9 @@ class Desktop(WorkspaceUI):
         config = tk.Frame(self.settings_window, bg=BG)
         config.pack(fill='both', expand=True)
         self.tabs.add(sessions, text=tr('ui_88235861896f'))
+        if hasattr(root,'sk_progress'):root.sk_progress()
         self.build_config(config, settings)
+        if hasattr(root,'sk_progress'):root.sk_progress()
         self.settings_window.bind('<KeyRelease>', lambda event: setattr(self, 'ui_config_dirty', True), add='+')
         self.notice = self.label(self.main_area, tr('ui_5de7f226e47e'), size=8, color=MUTED, wrap=0)
         self.notice.pack(before=self.tabs, side='bottom', fill='x', pady=(2, 0))
@@ -401,6 +404,7 @@ class Desktop(WorkspaceUI):
         roblox = scroll_page('Roblox')
         appearance = scroll_page(tr('ui_8ecb9f1828bd'))
         advanced = scroll_page(tr('ui_e0e8ba9a498d'))
+        self.general_page,self.appearance_page,self.advanced_page=general,appearance,advanced
         self.build_ui_sections(general, general, appearance, advanced)
         self.build_discord_settings(advanced)
         title_row = tk.Frame(content, bg=self.palette['bg'])
@@ -656,12 +660,17 @@ class Desktop(WorkspaceUI):
             elif state.get('dataNotice'):
                 self.notice.config(text=state['dataNotice'])
             rows = {str(row['userId']): row for row in state['accounts']}
+            h=getattr(self,'features',None)
+            if h:h.observed(rows)
             cache = getattr(self, 'row_cache', {})
             next_cache = {}
             for identity in self.rows.keys() - rows.keys():
                 self.table.delete(identity)
             for index, (identity, row) in enumerate(rows.items()):
                 values = (row['username'], self.connection_text(row), '—' if row['age'] is None else tr('ui_54fbd60b2373', p0=row['age']), '—' if row.get('connected') is None else tr('ui_f4587e3c182e', p0=row['connected'] // 60), tr('ui_144ffd9ba321') if not row.get('rejoin') else f"{row['attempts']}/{row['maxAttempts']}" + (tr('ui_1d3f55212ba6') if row['attempts'] >= row['maxAttempts'] else tr('ui_57c5ab791359') if row.get('nextIn') is None else tr('ui_c08d02286152', p0=row['nextIn'])), row.get('jobId', '')[:8] or (tr('ui_8f5e025aa2f8') if state.get('blockACC') and row['age'] is not None else '—'))
+                if h:
+                    alias=h.data['notes'].get(identity,{}).get('alias','') if h.on('notes') else ''
+                    values=(h.name(row)+(' · '+alias if alias else ''),h.text(values[1]),*values[2:-1],h.identifier(values[-1]))
                 tags = ('even' if index % 2 == 0 else 'odd', semantic_state(row))
                 next_cache[identity] = (values, tags)
                 if identity in self.rows:
@@ -809,6 +818,13 @@ class Desktop(WorkspaceUI):
         for identity, row in self.row_order() if hasattr(self, 'sort_column') else self.rows.items():
             fresh = row.get('age') is not None and row['age'] < 20
             match = query in (row.get('username', '') + ' ' + identity).casefold()
+            h=getattr(self,'features',None)
+            if h:
+                if h.on('notes'):
+                    from features.notes import matches
+                    match=match or matches(h.data['notes'].get(identity,{}),query)
+                if h.on('groups') and h.active_group!='*':
+                    match=match and h.data['members'].get(identity,'')==h.active_group
             match = match and (category == tr('ui_8a3c3440366a') or (category == tr('ui_0c661608c587') and fresh and (row.get('connection') == tr('ui_ef40dbe45178'))) or (category == tr('ui_b419880b4c70') and fresh and (row.get('connection') == tr('ui_b419880b4c70'))) or (category == tr('ui_09763d9fa8a7') and (not fresh)) or (category == tr('ui_0748e2f5bdcf') and self.row_has_error(row)) or (category == tr('ui_ead8eeb4740e') and row.get('status', '').startswith(tr('ui_ead8eeb4740e'))))
             if getattr(getattr(self, 'deck', None), 'favorite_filter', False):
                 match = match and identity in self.ui_prefs.get('favoritesV1', [])
@@ -846,6 +862,10 @@ class Desktop(WorkspaceUI):
             self.selected_summary.config(text=tr('ui_49a688b3c2ca', p0=len(self.ids())))
 
         self.render_refinement()
+        if hasattr(self,'features'):
+            self.features.selected()
+            if self.features.hidden_data:
+                self.selected_summary.config(text=self.features.text(self.selected_summary.cget('text')))
         if hasattr(self,'deck'): self.deck.update()
 
     def select_all(self):
@@ -956,6 +976,8 @@ class Desktop(WorkspaceUI):
         body = self.dialog(tr('ui_c06aa16165bb'))
         text = tk.Text(body, bg=BG, fg=TEXT, width=75, height=22, wrap='word')
         text.pack(fill='both', expand=True)
+        if hasattr(self,'features') and self.features.hidden_data:
+            selected=[{**r,'username':self.features.name(r),'jobId':self.features.identifier(r.get('jobId','')),'block':{},'status':self.features.text(r.get('status',''))} for r in selected]
         for row in selected:
             diag = row.get('block', {})
             other = self.rows.get(str(diag.get('conflictUserId')), {}).get('username', '—')
@@ -979,6 +1001,7 @@ class Desktop(WorkspaceUI):
         if text:
             self.root.clipboard_clear()
             self.root.clipboard_append(text)
+            if hasattr(self,'features') and self.features.hidden_data:self.notice.config(text='Copiado (oculto na tela)')
 
     def export_account(self, mode='cookie'):
         from session_export_ui import show_export
@@ -989,6 +1012,9 @@ class Desktop(WorkspaceUI):
         if identity and identity not in self.table.selection():
             self.table.selection_set(identity)
         menu = tk.Menu(self.root, tearoff=False, bg=PANEL, fg=TEXT)
+        h=getattr(self,'features',None)
+        if h and h.on('groups'):menu.add_command(label='Grupos • atribuir seleção',command=h.groups)
+        if h and h.on('notes') and identity:menu.add_command(label='Apelido e notas',command=lambda:h.notes(identity))
         for title, action in ((tr('ui_535bc78c9148'), self.launch), (tr('ui_64d04acedf37'), lambda: self.action('/reconnect')), (tr('ui_f00fa760c1ff'), self.close_selected), (tr('ui_0eecac926ef6'), lambda: self.action('/pause')), (tr('ui_64feb1dcfd4a'), self.rejoin), (tr('ui_4dc412e47058'), lambda: self.copy_account('username')), (tr('ui_e4b299310335'), lambda: self.copy_account('userId')), (tr('ui_6dd94e23a8f9'), self.connection_details), (tr('ui_4bd4ea834263'), self.remove)):
             menu.add_command(label=title, command=action)
         menu.add_separator()
@@ -1009,7 +1035,7 @@ class Desktop(WorkspaceUI):
             previous = getattr(self, 'current_profile_id', None)
             if previous == ids[0]:
                 return
-            if not messagebox.askyesno(tr('ui_c068d5ebc43c'), tr('ui_5b739f1b1071'), parent=self.root):
+            if not show_message(self,'askyesno',tr('ui_c068d5ebc43c'), tr('ui_5b739f1b1071'), parent=self.root):
                 if previous is not None:
                     self.table.selection_set(str(previous))
                 return
@@ -1055,6 +1081,7 @@ class Desktop(WorkspaceUI):
                 else:
                     lines.append(str(check))
             report = '\n\n'.join(lines)
+            if hasattr(self,'features'):report=self.features.text(report)
             field.insert('1.0', report)
             field.config(state='disabled')
             field.pack(fill='both', expand=True)
@@ -1073,7 +1100,7 @@ class Desktop(WorkspaceUI):
 
     def remove(self):
         ids = self.ids()
-        if ids and messagebox.askyesno(tr('ui_915139432d7a'), tr('ui_aa12f23b4391'), parent=self.root):
+        if ids and show_message(self,'askyesno',tr('ui_915139432d7a'), tr('ui_aa12f23b4391'), parent=self.root):
             self.schedule_remove(ids)
 
     def import_dialog(self):
@@ -1236,7 +1263,7 @@ class Desktop(WorkspaceUI):
 
         def apply(is_repair):
             prompt = 'Reinstalar a versão publicada para reparar os arquivos? O app será reiniciado.' if is_repair else 'Instalar a atualização e reiniciar o SK Rejoin?'
-            if messagebox.askyesno(tr('ui_cfeb11c07f77'), prompt, parent=body.winfo_toplevel()):
+            if show_message(self,'askyesno',tr('ui_cfeb11c07f77'), prompt, parent=body.winfo_toplevel()):
                 self.run('/install', {'repo': repo, 'repair': is_repair}, lambda _: self.root.destroy())
 
     def add_tray(self, hide):
@@ -1247,6 +1274,10 @@ class Desktop(WorkspaceUI):
 
         def show(value):
             body = self.dialog('Central de atividade')
+            h=getattr(self,'features',None)
+            if h and h.on('stats'):self.button(body,'Estatísticas',h.statistics).pack(anchor='w')
+            if h and h.hidden_data:
+                value=dict(value,entries=[{k:h.text(str(v)) if k in ('event','account','accountName','placeId','jobId','userId') else v for k,v in row.items()} for row in value['entries']])
             field = tk.Text(body, bg=BG, fg=TEXT, relief='flat', wrap='word')
             controls = tk.Frame(body, bg=BG)
             controls.pack(fill='x', pady=(0, 6))

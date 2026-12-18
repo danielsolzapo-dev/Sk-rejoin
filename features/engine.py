@@ -157,4 +157,3 @@ class Engine:
             with self.report_lock:
                 self.stats.observe([],time.time())
                 self.stats.flush()
-

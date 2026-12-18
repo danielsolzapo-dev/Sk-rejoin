@@ -19,4 +19,3 @@ def summary(rows,hidden=True):
         "Reconexões: "+str(sum(r['reconexoes'] for r in rows)),
         'Causas: '+(', '.join(f'{k} ({n})' for k,n in causes.most_common(4)) or '—'),
         'Mais quedas: '+(', '.join(f"{mask(r['id'],'id') if hidden else r['id']} ({r['quedas']})" for r in top if r['quedas']) or '—')])
-

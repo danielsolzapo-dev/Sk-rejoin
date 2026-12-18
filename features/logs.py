@@ -29,4 +29,3 @@ def configure(root,opts,clear=False):
     h.setFormatter(logging.Formatter('%(asctime)s %(message)s'))
     logger.addHandler(h)
     return logger
-
