@@ -1160,6 +1160,9 @@ class Desktop(WorkspaceUI):
         window.protocol('WM_DELETE_WINDOW', close)
 
     def heartbeat(self):
+        if hasattr(self,'hb'):
+            from heartbeat.window import show
+            return show(self)
 
         def show(value):
             body = self.dialog(tr('ui_03083e37918b'))

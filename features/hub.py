@@ -194,6 +194,8 @@ class Hub(Security, Organizer, Monitor):
                 check.grid(row=i//2,column=i%2,sticky='ew')
                 if key=='resources' and not __import__('features.resources',fromlist=['psutil']).psutil:
                     check.grid_remove()
+        from heartbeat.window import attach
+        attach(self)
         self.button(ui.advanced_page,'Preferências de alertas e registros',self.options_form).pack(anchor='w',padx=16,pady=6)
 
     def change(self,key):

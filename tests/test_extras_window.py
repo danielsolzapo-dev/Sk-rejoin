@@ -25,6 +25,12 @@ def test():
                    jobId='example',profile={'place':123456}) for i in range(10001,10111)]
         with patch.object(Desktop,'refresh'),patch.object(Desktop,'check_startup_update'),patch.object(Desktop,'dispatch',dispatch),patch.object(media.avatars,'batch',lambda _,ids:{i:Image.new('RGB',(96,96)) for i in ids}),patch.object(media.games,'names',lambda _,ids:{i:'Demo' for i in ids}),patch.object(media.games,'game',lambda *_:('Game',None)),patch.object(engine,'note'):
             ui=Desktop(root,49327,'fixture',ROOT,{'place':123456})
+            from heartbeat.monitor import Monitor
+            with patch.object(app.accounts,'accounts',return_value=rows):
+                ui.hb=Monitor(app)
+            ui.hb.configure({'new':True})
+            for row in rows:
+                row['heartbeat']=ui.hb.signals[row['userId']].summary(time.monotonic())
             ui.features=h=Hub(ui,engine)
             state=dict(accounts=rows,version='0.15.8',waiting=0,busy=False,multi='',rejoin=0,startupStatus='',repo='')
             ui.refresh_done(state,None)
@@ -51,6 +57,18 @@ def test():
                     for i in range(4):ui.select_config_section(i);root.update_idletasks()
                     ui.settings_window.withdraw()
                     if errors:raise AssertionError(errors[:3])
+                ui.heartbeat()
+                spin(root,.35)
+                assert ui.hb_window.winfo_exists()
+                assert ui.hb_new.get()
+                def widgets(parent):
+                    for w in parent.winfo_children():
+                        yield w
+                        yield from widgets(w)
+                tables=[w for w in widgets(ui.hb_window) if w.winfo_class()=='Treeview']
+                assert len(tables)==1 and len(tables[0].get_children())==110,errors
+                assert not errors,errors
+                ui.hb_window.destroy()
                 print(mode,'OK',flush=True)
             for fn in (h.groups,h.library,h.add_place,h.notes,h.scheduler,h.statistics,h.performance,h.inbox,h.daily_options,h.discord_options,h.quiet_form,h.options_form,h.export_backup,lambda:mini.show(h)):
                 before=set(root.winfo_children())
@@ -65,6 +83,7 @@ def test():
             assert not errors,errors[:5]
             print('PASS UI 110 profiles, 8 themes, effects on/off, optional windows, masking and lock')
     finally:
+        if 'ui' in locals() and hasattr(ui,'hb'):ui.hb.close()
         engine.close()
         root.destroy()
 

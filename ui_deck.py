@@ -339,6 +339,10 @@ class Deck:
             hub.media.paint(c,chosen[0],row,36,h-32,46,None,None,(max(1,w),max(1,h)))
             if hub.on('causes') and row.get('cause'):
                 label(c,12,14,'Causa provável: '+row['cause'],p['text'],12,True)
+        if row.get('heartbeat') and h>82:
+            from heartbeat.window import fmt
+            r=row['heartbeat']
+            label(c,10,h-68,f"Sinal {fmt(r['age'],'s')}  ·  Média {fmt(r['mean'],'s')}  ·  Perda {fmt(r['loss'],'%')}",p['text'],11,True)
         label(c,73,h-43,name[:20],p['text'],16,True)
         label(c,73,h-21,'User ID   '+(hub.identifier(chosen[0]) if hub else chosen[0]),p['muted'],12)
 
@@ -442,6 +446,11 @@ class Deck:
             label(c,x+70,y+22,name[:max(8,int((width-152)/options['font']*1.65))],p['text'],options['font'],True)
             if alias:label(c,x+70,y+42,alias[:19],p['muted'],11)
             if hub and hub.on('causes') and row.get('cause'):status=row['cause']
+            if row.get('heartbeat'):
+                from heartbeat.health import COLORS
+                status=row['heartbeat']['state']
+                token=COLORS[status]
+                if status.startswith('Aguardando'):status='Aguardando'
             label(c,end-14 if alias else x+70,y+44,'●  '+status,p[token],11,False,'e' if alias else 'w')
             label(c,end-45,y+20,'★' if key in fav else '☆',p['warning' if key in fav else 'muted'],18,False,'center')
             label(c,end-17,y+18,'•••',p['muted'],12,True,'center')
