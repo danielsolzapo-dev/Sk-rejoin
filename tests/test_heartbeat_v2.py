@@ -1,0 +1,114 @@
+import unittest,time
+from unittest.mock import patch
+from heartbeat_simulator import fixture,simulate,post
+from heartbeat.health import *
+
+def beat(uid=1,**opts):return dict(userId=uid,session='a',placeId=5,**opts)
+class States(unittest.TestCase):
+    def test_clock(self):
+        c=DEFAULT
+        s=Signal(0)
+        self.assertEqual(s.evaluate(119,c),WAIT)
+        self.assertEqual(s.evaluate(120,c),LOST)
+        for t,expected in [(121,LOST),(126,OK),(137,LATE),(146,LOST)]:
+            if t<=126:s.receive(t,beat(),c)
+            self.assertEqual(s.evaluate(t,c),expected)
+        self.assertEqual(s.drops,2)
+        self.assertEqual(s.recovery,6)
+
+    def test_jitter(self):
+        s=Signal(0)
+        for i,t in enumerate([0,11,22]):s.receive(t,beat(seq=i),DEFAULT)
+        self.assertEqual(s.state,BAD)
+        self.assertFalse(s.receive(23,beat(seq=2),DEFAULT))
+        self.assertFalse(s.receive(24,beat(seq=1),DEFAULT))
+        s.receive(27,beat(seq=5),DEFAULT)
+        self.assertEqual(s.loss(),40)
+        s.receive(32,beat(),DEFAULT)
+        self.assertIsNone(s.loss())
+
+    def test_pause(self):
+        s=Signal(0)
+        s.receive(0,beat(),DEFAULT)
+        self.assertEqual(s.evaluate(3,DEFAULT,True),PAUSE)
+        self.assertEqual(s.summary(200)['age'],3)
+        self.assertNotEqual(s.evaluate(200,DEFAULT),LOST)
+        self.assertNotEqual(s.evaluate(259,DEFAULT),LOST)
+        self.assertEqual(s.evaluate(260,DEFAULT),LOST)
+
+    def test_adaptive(self):
+        s=Signal(0)
+        c=settings(dict(adaptive=True))
+        for i in range(100):s.receive(i*8,beat(),c)
+        self.assertEqual(s.interval(c),8)
+        self.assertEqual(len(s.timeline),60)
+        s.receive(800,beat(interval=12),c)
+        self.assertEqual(s.interval(c),12)
+        self.assertEqual(settings({'factor':-1,'new':1}),DEFAULT)
+
+    def test_service(self):
+        with fixture(100) as a:
+            h=a.HB
+            self.assertFalse(h.c['new'])
+            self.assertEqual(post(a,beat(),mime='application/x-www-form-urlencoded')[0],200)
+            self.assertEqual(post(a,beat(2,seq=2))[0],200)
+            self.assertEqual(post(a,beat(2,seq=1))[0],409)
+            for obj in [b'x',b'x'*4097,{},beat(seq=-1),beat(interval=0),beat(jobId='invalid!')]:
+                self.assertEqual(post(a,obj)[0],400)
+            self.assertEqual(post(a,beat(),mime='image/png')[0],400)
+            self.assertEqual(post(a,beat(101))[0],404)
+            self.assertEqual(post(a,beat(),key='wrong')[0],401)
+            self.assertEqual([post(a,beat(3))[0] for _ in range(6)],[200]*5+[429])
+            h.pair(4,'generate')
+            token=h.pair(4,'show')
+            self.assertTrue(token)
+            self.assertEqual(post(a,beat(4),'invalid')[0],401)
+            self.assertEqual(post(a,beat(4),token)[0],200)
+            self.assertNotIn(token,str(h.snapshot()))
+            self.assertNotIn(token,h.keys.read_text())
+            h.pair(4,'disable')
+            with a.heartbeat_service.bind(a.PORT,a.Handler) as other:
+                self.assertNotEqual(a.PORT,other.server_port)
+            h.test()
+            h.service.restart()
+            time.sleep(.3)
+            h.test()
+            h.configure({'new':True})
+            h.rate.clear()
+            for n in (1,10,100):
+                simulate(a,n,3,.25,0,0,False)
+                h.rate.clear()
+            self.assertEqual(len(h.snapshot()['rows']),100)
+            h.pause(1,True)
+            last=a.LIVE[1]['received']
+            post(a,beat())
+            self.assertEqual(a.LIVE[1]['received'],last)
+            h.pause(1,False)
+            h.forget(100)
+            self.assertEqual(post(a,beat(100))[0],404)
+            uid=5
+            p=a.REJOIN[uid]=dict(place=5,delay=20,max_attempts=3,attempts=0,next=0)
+            a.BINDINGS[uid]=(5,1)
+            with patch.object(a,'start_job') as launch,patch.object(a.windows,'same_process',return_value=True) as alive:
+                # Even an old signal cannot trigger during the wake window.
+                s=h.signals[uid]
+                a.LIVE[uid]['received']=s.last=time.monotonic()-80
+                h.last_tick-=500
+                a.watch_once()
+                launch.assert_not_called()
+                h.safe=s.safe=0
+                a.watch_once()
+                launch.assert_not_called()
+                self.assertEqual(p['attempts'],0)
+                alive.return_value=False
+                post(a,beat(uid,jobId='00000000-0000-0000-0000-000000000001'))
+                a.watch_once()
+                launch.assert_not_called()
+                post(a,beat(uid,jobId='00000000-0000-0000-0000-000000000002'))
+                a.watch_once()
+                launch.assert_not_called()
+                a.LIVE[uid]['received']=s.last=time.monotonic()-80
+                a.watch_once()
+                launch.assert_called_once()
+                self.assertEqual(p['attempts'],1)
+if __name__=='__main__':unittest.main()
