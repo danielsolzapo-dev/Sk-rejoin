@@ -1,5 +1,6 @@
 """Authenticated backup of allowlisted local preferences. No session material."""
 import json
+import re
 import os
 import zlib
 import hashlib
@@ -29,6 +30,33 @@ def sanitize(obj):
         if k in obj:out[k]=subset(obj[k],fields)
     return out
 
+def validate(data):
+    for section,fields in FIELDS.items():
+        for key,row in data.get(section,{}).items():
+            if not key or set(row)!=set(fields):raise ValueError()
+            for field,value in row.items():
+                if field in ('favorite','collapsed'):
+                    if type(value)!=bool:raise ValueError()
+                elif field in ('place','order','uses','used'):
+                    if type(value) not in (float,int) or not 0<=value<10**16:raise ValueError()
+                    if field=='place' and (not value or type(value)!=int):raise ValueError()
+                elif not isinstance(value,str) or len(value)>500:raise ValueError()
+            if section=='notes' and not key.isdecimal():raise ValueError()
+            color=row.get('color','')
+            if (color or section=='groups') and not re.fullmatch('#[0-9A-Fa-f]{6}',color):raise ValueError()
+    for row in data.get('profiles',{}).values():
+        if not 1<=row.get('max_attempts',1)<=20 or not 10<=row.get('delay',10)<=3600:raise ValueError()
+    ui=data.get('ui',{})
+    for k in ('columns','favoritesV1','orderV1','destinations'):
+        if not isinstance(ui.get(k,[]),list):raise ValueError()
+    for k in ('widths','cardsV1'):
+        if not isinstance(ui.get(k,{}),dict):raise ValueError()
+    for k in ('theme','viewV1','customAccent','animationIntensity'):
+        if not isinstance(ui.get(k,''),str):raise ValueError()
+    for k in ('orderV1','favoritesV1','columns'):
+        if any(not isinstance(x,str) for x in ui.get(k,[])):raise ValueError()
+    if any(type(x) not in (int,bool,str) for x in data.get('general',{}).values()):raise ValueError()
+
 def cipher(password,salt):
     return AESGCM(hashlib.scrypt(password.encode(),salt=salt,n=16384,r=8,p=1,dklen=32))
 
@@ -52,6 +80,7 @@ def read(path,password):
         if not d.eof or obj['schema_version']!=1 or not isinstance(obj['data'],dict):raise ValueError()
         result=sanitize(obj['data'])
         if result!=obj['data']:raise ValueError()
+        validate(result)
         return result
     except Exception:
         time.sleep(1)
