@@ -29,6 +29,9 @@ STATUS = {}
 BUSY = False
 REJOIN = {}
 PORT = 49327
+HB = None
+from heartbeat import monitor as heartbeat_monitor, service as heartbeat_service
+from heartbeat.health import Signal, LOST, PAUSE
 HEARTBEAT_ERROR_CODES = frozenset({277, 279, 273, 769, 770, 771, 773})
 RECOVERY_ERROR_CODES = frozenset({277, 279, 773})
 MULTI = "Preparando modo de instâncias."
@@ -50,9 +53,19 @@ def public_state(*, include_notices=True):
     with LOCK:
         profiles = accounts.read(PROFILES, {})
         rows = accounts.accounts()
+        if HB:
+            HB.profiles=profiles
+            HB.block=block_enabled()
+            for account in rows:
+                uid=account['userId']
+                if uid not in HB.known:
+                    HB.known.add(uid)
+                    HB.signals[uid]=Signal(now)
         for row in rows:
             identity = row["userId"]
             beat = LIVE.get(identity)
+            if HB and HB.c['new']:
+                row['heartbeat']=HB.signals[identity].summary(now)
             age = round(now - beat["received"]) if beat else None
             policy = REJOIN.get(identity)
             status = STATUS.get(identity, "Pronta")
@@ -239,6 +252,13 @@ def diagnostic():
     for row in accounts.auth_diagnostics():
         ok = bool(row.get("sessionValid") and row.get("ticketIssued"))
         add("ok" if ok else "attention", f"Autenticação · {row.get('account', 'conta')}", f"Etapa {row.get('stage', '—')} · ticket HTTP {row.get('ticketHTTP', '—')} · enviado ao launcher: {'sim' if row.get('handedOff') else 'não'}. {row.get('message', '')}", "Entre novamente pelo fluxo de login oficial se a sessão estiver inválida.")
+    if HB:
+        snap=HB.snapshot()
+        add('ok' if snap['running'] else 'failed','Serviço Heartbeat',f"127.0.0.1:{PORT} · {snap['rejected']} rejeitados")
+        for uid,item in snap['rows'].items():
+            flags=(' · pareamento inválido' if item['invalid'] else '')+(' · servidores conflitantes' if item['conflict'] else '')
+            add('attention' if flags or item['state']==LOST else 'ok','Sinal '+uid,
+                item['state']+' · '+('sem amostra' if item['age'] is None else str(item['age'])+' s')+flags)
     return checks
 
 
@@ -427,6 +447,10 @@ def start_job(value, *, remember_place=True):
                 if type(target_place) is not int or not 0 < target_place < 10**16:
                     raise ValueError("Destino salvo inválido. Reconfigure a conta.")
                 sent_at = time.monotonic()
+                if HB and HB.c['new']:
+                    with LOCK:
+                        HB.signals[identity]=Signal(sent_at)
+                        HB.paused.discard(identity)
                 record(row["username"], "Abertura solicitada")
                 try:
                     # Use normal matchmaking for the installed client.
@@ -532,11 +556,13 @@ def save_account_profile(value):
                 REJOIN[identity].update({k: profile[k] for k in ("place", "delay", "max_attempts")})
             if "rejoin" in value:
                 profiles[str(identity)]["enabled"] = value["rejoin"]
+                if HB:HB.pause(identity,not value['rejoin'])
                 if value["rejoin"]:
                     REJOIN[identity] = {**profile, "attempts": 0, "next": 0}
                 else:
                     REJOIN.pop(identity, None)
         accounts.write(PROFILES, profiles)
+        if HB:HB.profiles=profiles
     return {"message": "Perfil salvo para as contas selecionadas."}
 
 def machine_status():
@@ -664,9 +690,22 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.reply(403, {"error": "Origem inválida."})
         expected = KEY if self.path == "/heartbeat" else TRACKER_KEY if self.path in ("/tracker/state", "/tracker/reconnect", "/tracker/command") else ADMIN
-        if not secrets.compare_digest(self.headers.get("X-Heartbeat-Key" if self.path == "/heartbeat" else "X-Rejoin-Key", ""), expected):
+        given=self.headers.get("X-Heartbeat-Key" if self.path == "/heartbeat" else "X-Rejoin-Key", "")
+        if not secrets.compare_digest(given.encode(),expected.encode()):
+            if HB and self.path=="/heartbeat":
+                return self.reply(*HB.reject(None,'autenticação',401))
             return self.reply(401, {"error": "Chave inválida."})
         self.path = {"/tracker/state": "/state", "/tracker/reconnect": "/reconnect"}.get(self.path, self.path)
+        if HB and self.path=="/heartbeat":
+            try:
+                value=heartbeat_monitor.parse(self)
+                if HB.probe and value.get('probe')==HB.probe:
+                    heartbeat_monitor.validate(value,server_picker.JOB)
+                    return self.reply(200,{'ok':True,'probe':True})
+                result=HB.accept(value,self.headers.get('X-Heartbeat-Token',''))
+            except (ValueError,TypeError,RecursionError,OverflowError,OSError):
+                result=HB.reject()
+            return self.reply(*result)
         try:
             self.connection.settimeout(5)
             length = int(self.headers.get("Content-Length", "0"))
@@ -791,6 +830,7 @@ class Handler(BaseHTTPRequestHandler):
                     settings = accounts.read(SETTINGS, {})
                     settings["blockACC"] = enabled
                     accounts.write(SETTINGS, settings)
+                    if HB:HB.block=enabled
                     if not enabled:
                         SERVER_TARGETS.clear()
                         BLOCK_DIAG.clear()
@@ -841,6 +881,7 @@ class Handler(BaseHTTPRequestHandler):
                 for index, cookie in enumerate(dict.fromkeys(cookies), 1):
                     try:
                         row = accounts.save_session(cookie)
+                        if HB:HB.reload()
                         results.append(f"Linha {index} · {row['username']} adicionada")
                     except ValueError as error:
                         results.append(f"Linha {index} · {error}")
@@ -876,6 +917,8 @@ class Handler(BaseHTTPRequestHandler):
                     if BUSY:
                         raise ValueError("Aguarde a fila terminar.")
                     accounts.remove_accounts(ids)
+                    if HB:
+                        for uid in ids:HB.forget(uid)
                     for identity in ids:
                         for mapping in (LIVE, REJOIN, STATUS, BINDINGS, SERVER_TARGETS, BLOCK_DIAG):
                             mapping.pop(identity, None)
@@ -901,6 +944,8 @@ class Handler(BaseHTTPRequestHandler):
                     if not ids:
                         for config in profiles.values():
                             config["enabled"] = False
+                        if HB:
+                            for uid in REJOIN:HB.pause(uid,True)
                         REJOIN.clear()
                     else:
                         if not value.get("disable"):
@@ -910,6 +955,7 @@ class Handler(BaseHTTPRequestHandler):
                         for identity in ids:
                             if identity not in known:
                                 continue
+                            if HB:HB.pause(identity,bool(value.get("disable")))
                             if value.get("disable"):
                                 REJOIN.pop(identity, None)
                                 profiles.setdefault(str(identity), {})["enabled"] = False
@@ -956,15 +1002,34 @@ class Handler(BaseHTTPRequestHandler):
 
 def watch_once():
     with LOCK:
-        if FEATURES and FEATURES.poll(REJOIN):return
+        offline=bool(FEATURES and FEATURES.poll(REJOIN))
+        modern=bool(HB and HB.c['new'])
+        if HB:HB.tick(offline)
+        if offline:return
         if BUSY:
             return
         now = time.monotonic()
         for identity, policy in REJOIN.items():
             beat = LIVE.get(identity)
             fault = bool(beat and beat.get("errorCode") in RECOVERY_ERROR_CODES and now - beat["received"] < 20)
+            if modern:
+                signal=HB.signals.get(identity)
+                if not signal or signal.state!=LOST or signal.good or now<max(policy["next"],HB.safe):continue
+                if identity in HB.invalid or signal.conflict:continue
+                if beat and now-beat['received']<policy['delay']:continue
+                binding=BINDINGS.get(identity)
+                alive=windows.same_process(*binding) if binding else None
+                waiting=signal.confirm_at is None
+                if not signal.allowed(now,HB.c,alive):
+                    if waiting:HB.event(identity,'Confirmação · aguardando segunda janela')
+                    continue
+                if alive:
+                    if waiting:HB.event(identity,'Processo ativo · nova abertura bloqueada')
+                    STATUS[identity]='Sem sinal · instância ainda aberta; confira o coletor'
+                    continue
+                fault=False
             decision=FEATURES.decision(identity,policy,beat,BINDINGS.get(identity),now) if FEATURES else None
-            if decision is False or (decision is None and (not beat or (not fault and now - beat["received"] < policy["delay"]) or now < policy["next"])):
+            if decision is False or (not modern and decision is None and (not beat or (not fault and now - beat["received"] < policy["delay"]) or now < policy["next"])):
                 continue
             if policy["attempts"] >= policy["max_attempts"]:
                 STATUS[identity] = "Limite de tentativas atingido · reative para tentar novamente"
@@ -973,6 +1038,8 @@ def watch_once():
             if not fault and binding and windows.same_process(*binding):
                 STATUS[identity] = "Sem sinal · instância ainda aberta; confira o coletor"
                 continue
+            if modern:
+                HB.event(identity,'Confirmação concluída · queda confirmada' if binding else 'Sinal ausente após segunda janela')
             policy["attempts"] += 1
             policy["next"] = now + min(3600, policy["delay"] * 2 ** min(policy["attempts"] - 1, 10))
             save_profiles()
@@ -985,21 +1052,23 @@ def watch_once():
                     payload["recover"] = True
                 start_job(payload, remember_place=False)
             except (ValueError, OSError) as error:
+                if modern:
+                    policy['attempts']-=1
+                    save_profiles()
                 STATUS[identity] = str(error)
                 record(str(identity), str(error))
             break
 
 
 def watch():
-    while True:
-        time.sleep(2)
+    while not STARTUP_CANCEL.wait(1 if HB and HB.c['new'] else 2):
         try:
             watch_once()
         except (ValueError, OSError) as error:
             record("Monitor", str(error))
 
 def main():
-    global MULTI_HANDLE, MULTI, APP_EXIT, APP_VISIBILITY, DISCORD_CONTROL, FEATURES
+    global MULTI_HANDLE, MULTI, APP_EXIT, APP_VISIBILITY, DISCORD_CONTROL, FEATURES, PORT, HB
     import tkinter as tk
     from tkinter import messagebox
     from desktop import Desktop
@@ -1022,11 +1091,24 @@ def main():
             APP_VISIBILITY = "Janela nativa visível; monitoramento ativo"
     root.bind("<Map>", update_visibility, add="+")
     root.bind("<Unmap>", update_visibility, add="+")
+    root.withdraw()
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        instance=heartbeat_service.guard(accounts.ROOT)
     except OSError:
-        root.withdraw()
-        messagebox.showerror("SK Rejoin", f"Feche a versão anterior do Rejoin Desk ou libere a porta local {PORT}.", parent=root)
+        messagebox.showerror('SK Rejoin','Outra instância já está aberta ou a pasta local está bloqueada. Confira a bandeja.',parent=root)
+        root.destroy()
+        return
+    HB=heartbeat_monitor.Monitor(sys.modules[__name__])
+    preferred=HB.c['port'] if PORT else 0
+    try:
+        server=heartbeat_service.bind(preferred,Handler)
+        PORT=server.server_port
+        HB.service=heartbeat_service.Supervisor(server,HB)
+        if preferred and preferred!=PORT:HB.event(None,f'Porta ocupada · serviço na porta {PORT}')
+    except OSError:
+        messagebox.showerror('SK Rejoin',f'Portas {preferred} a {min(65535,preferred+10)} indisponíveis. Feche o programa que as ocupa ou verifique as permissões locais.',parent=root)
+        instance.close()
+        HB.close()
         root.destroy()
         return
     with server:
@@ -1062,7 +1144,7 @@ def main():
         root.sk_progress=progress
         MULTI_HANDLE, MULTI = accounts.reserve_multi_instance()
         Thread = threading.Thread
-        Thread(target=server.serve_forever, daemon=True).start()
+        HB.service.start()
         if not FEATURES or not FEATURES.pending:restore_profiles()
         Thread(target=watch, daemon=True).start()
         settings = accounts.read(SETTINGS, {})
@@ -1072,6 +1154,7 @@ def main():
             except (ValueError, OSError) as error:
                 record("Inicialização", str(error))
         desktop = Desktop(root, PORT, ADMIN, ASSETS, settings)
+        desktop.hb=HB
         if FEATURES:
             desktop.features=Hub(desktop,FEATURES)
             root.sk_hub=desktop.features
@@ -1129,7 +1212,9 @@ def main():
             STARTUP_CANCEL.set()
             if DISCORD_CONTROL is not None:
                 DISCORD_CONTROL.stop()
-            server.shutdown()
+            HB.service.close()
+            HB.close()
+            instance.close()
             if FEATURES:FEATURES.close()
 
 if __name__ == "__main__":
