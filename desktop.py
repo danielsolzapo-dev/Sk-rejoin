@@ -654,6 +654,7 @@ class Desktop(WorkspaceUI):
         self.dispatch('/state', {}, self.refresh_done)
 
     def refresh_done(self, state, error):
+        if error and hasattr(self,'dashboard'):self.dashboard.received(True)
         if error:
             self.notice.config(text=error)
         else:
@@ -705,6 +706,7 @@ class Desktop(WorkspaceUI):
                         if icon:
                             self.table.item(identity, image=icon)
             self.rows = rows
+            if hasattr(self,'dashboard'):self.dashboard.received(False)
             if h and hasattr(h,'account_tools'):h.account_tools.observe(rows)
             if hasattr(self,'deck'):
                 self.deck.sample()
@@ -812,6 +814,7 @@ class Desktop(WorkspaceUI):
             callback()
 
     def show_search(self):
+        if getattr(self,'dashboard',None) and self.dashboard.active:return self.dashboard.search()
         if not self.filters_frame.winfo_manager():
             if self.theme_choice.get() == 'classic':
                 self.filters_frame.pack(fill='x', pady=(0, 3), after=self.accounts_heading)

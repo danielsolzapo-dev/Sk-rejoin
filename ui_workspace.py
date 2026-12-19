@@ -115,6 +115,8 @@ class WorkspaceUI(RefinedUI):
             if not isinstance(prefs.get(key),list):prefs[key]=[]
             prefs[key]=[v for v in prefs[key] if isinstance(v,str) and v.isdecimal()]
         self.ui_prefs = prefs
+        if hasattr(self,'dashboard'):
+            self.dashboard.switch(prefs.get('dashboardV2','nova')=='nova',False)
         self.system_theme = system
         options=prefs.get('cardsV1',{})
         if not isinstance(options,dict):options={}

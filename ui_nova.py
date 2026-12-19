@@ -462,6 +462,7 @@ class Dashboard:
 
     def search(self):
         self.entry.place(x=30,y=30)
+        self.entry.update_idletasks()
         self.entry.focus_set()
         self.schedule()
 
@@ -511,8 +512,8 @@ class Dashboard:
         self.top=top=y+(6 if grid else 32)
         self.height=height=max(1,y+h-top-4)
         total=ceil(len(self.keys)/cols)*step
-        self.maximum=max(0,total-height)
-        self.offset=min(self.offset,self.maximum)
+        self.maximum=max(0,total-max(1,int(height//step))*step)
+        self.offset=min(round(self.offset/step)*step,self.maximum)
         if not self.keys:
             text='Falha ao carregar · F5 para tentar novamente' if self.failure else 'Carregando contas…' if not self.sync else 'Nenhuma conta encontrada' if self.ui.rows else 'Adicione a primeira conta'
             self.txt(x+w/2,top+height/2,text,14,'muted',True,'center')
@@ -523,7 +524,7 @@ class Dashboard:
         for i in range(first*cols,min(len(self.keys),(first+ceil(height/step)+1)*cols)):
             key=self.keys[i]
             ty=top+i//cols*step-self.offset
-            if ty+step>top+height+1 or ty<top-1:continue
+            if (ty+step>top+height+1 and ty>top) or ty<top-1:continue
             self.visible.add(key)
             row=self.ui.rows[key]
             l=x+5+i%cols*cell

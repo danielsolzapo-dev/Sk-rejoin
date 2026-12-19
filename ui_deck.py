@@ -118,6 +118,7 @@ class Deck:
         self.ui.filter_accounts()
 
     def update(self):
+        if hasattr(self.ui,'dashboard'):self.ui.dashboard.schedule()
         if self.job is None:self.job=self.ui.root.after_idle(self.draw)
 
     def locate(self,e):
@@ -229,6 +230,7 @@ class Deck:
     def draw(self):
         self.job=None
         ui=self.ui
+        if getattr(ui,'dashboard',None) and ui.dashboard.active:return
         p=ui.palette
         mode=ui.ui_prefs.get('viewV1','Grade')
         if mode not in MODES:mode='Grade'

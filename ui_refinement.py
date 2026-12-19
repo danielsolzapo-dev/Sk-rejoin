@@ -264,12 +264,14 @@ class RefinedUI:
     def transient_status(self, text):
         if self.notice_timer:self.root.after_cancel(self.notice_timer)
         self.status_message=str(text)
+        if hasattr(self,'dashboard'):self.dashboard.schedule()
         self.render_footer()
         self.notice_timer=self.root.after(5000,self.clear_status_message)
 
     def clear_status_message(self):
         self.notice_timer=None
         self.status_message=''
+        if hasattr(self,'dashboard'):self.dashboard.schedule()
         self.render_footer()
 
     def render_footer(self):

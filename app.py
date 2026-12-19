@@ -1191,6 +1191,8 @@ def main():
             if desktop.features.hidden_data:desktop.place.config(show='•')
             discord_control.features_engine=FEATURES
             if desktop.features.require_pin():desktop.features.lock()
+        from ui_nova import Dashboard
+        desktop.dashboard=Dashboard(desktop)
         if splash:splash.destroy()
         root.deiconify()
         APP_EXIT = lambda: desktop.events.put((lambda value, error: root.destroy(), None, None))

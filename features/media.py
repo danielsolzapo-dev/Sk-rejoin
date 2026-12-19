@@ -117,6 +117,7 @@ class Media:
     def viewport(self):
         ui=self.h.ui
         d=ui.deck
+        if getattr(ui,'dashboard',None) and ui.dashboard.active:return ui.dashboard.visible.copy()
         if d.mode=='Compacto':
             table=ui.table
             if not table.winfo_ismapped():return set()
@@ -186,8 +187,10 @@ class Media:
         d=h.ui.deck
         keys=self.viewport()
         chosen=h.ui.table.selection()
-        panel=set(chosen) if len(chosen)==1 and d.panel.winfo_ismapped() else set()
-        self.compact_rows(keys if d.mode=='Compacto' else set())
+        nova=getattr(h.ui,'dashboard',None)
+        modern=nova and nova.active
+        panel=set(chosen) if len(chosen)==1 and (d.panel.winfo_ismapped() or modern) else set()
+        self.compact_rows(keys if not modern and d.mode=='Compacto' else set())
         if self.wake:h.root.after_cancel(self.wake)
         self.wake=None
         now=time.monotonic()
