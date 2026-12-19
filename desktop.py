@@ -1301,6 +1301,9 @@ class Desktop(WorkspaceUI):
         self.button(body, tr('ui_c876601f11fe'), check).pack(anchor='w', pady=8)
         install.pack(anchor='w')
         repair.pack(anchor='w', pady=(8, 0))
+        if getattr(self,'features',None):
+            from features.releases import controls
+            controls(self.features,body)
 
         def apply(is_repair):
             prompt = 'Reinstalar a versão publicada para reparar os arquivos? O app será reiniciado.' if is_repair else 'Instalar a atualização e reiniciar o SK Rejoin?'

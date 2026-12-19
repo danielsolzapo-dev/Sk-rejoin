@@ -1067,7 +1067,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/install":
                 if BUSY:
                     raise ValueError("Aguarde a fila de abertura terminar.")
-                update.install(value.get("repo", ""), repair=value.get("repair") is True)
+                update.install(value.get("repo", ""), repair=value.get("repair") is True, rollback=value.get("rollback") is True)
                 self.reply(200, {"ok": True})
                 def close_for_update():
                     if APP_EXIT:

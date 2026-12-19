@@ -45,10 +45,12 @@ def _verify_manifest(raw, signature_raw):
         raise ValueError("Assinatura do manifesto inválida.") from None
 
 
-def manifest(repo):
+def manifest(repo, tag=None):
     if not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", repo):
         raise ValueError("Informe o repositório no formato dono/repo.")
-    base = f"https://github.com/{repo}/releases/latest/download/"
+    if tag is not None:version(tag)
+    channel='download/v'+tag if tag else 'latest/download'
+    base = f"https://github.com/{repo}/releases/{channel}/"
     raw = _read_limited(base + "rejoin-manifest.json", 8192, 15)
     signature = _read_limited(base + "rejoin-manifest.sig", SIGNATURE_LIMIT, 15)
     _verify_manifest(raw, signature)
@@ -91,7 +93,14 @@ try {
   while ((Get-Date) -lt $deadline) {
     if (Test-Path -LiteralPath $confirm) {
       Remove-Item -LiteralPath $confirm -Force -ErrorAction SilentlyContinue
-      Remove-Item -LiteralPath $backup -Force
+      if ($env:SK_KEEP_PREVIOUS -eq '1') {
+        try {
+          $archive = $target + '.rollback'
+          if (Test-Path -LiteralPath $archive) { [IO.File]::Replace($backup, $archive, $null) }
+          else { [IO.File]::Move($backup, $archive) }
+          [IO.File]::WriteAllText($archive + '.version', $env:SK_OLD_VERSION)
+        } catch { Write-UpdateLog 'Não foi possível guardar a versão anterior para retorno manual.' }
+      } else { Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue }
       Write-UpdateLog 'Atualização confirmada pela nova versão.'
       exit 0
     }
@@ -143,7 +152,30 @@ def _remove_legacy_pending(executable):
     executable.with_name(executable.name + ".pending").unlink(missing_ok=True)
 
 
-def install(repo, repair=False):
+def previous(executable):
+    archive=executable.with_name(executable.name+'.rollback')
+    marker=archive.with_suffix('.rollback.version')
+    if not archive.is_file() or not marker.is_file() or marker.stat().st_size>32:return None
+    value=marker.read_text(encoding='utf8').strip()
+    return value if version(value)<version(VERSION) else None
+
+
+def stage_previous(executable,staged):
+    old=previous(executable)
+    if not old:raise ValueError('Nenhuma versão anterior disponível.')
+    info,_=manifest('danielsolzapo-dev/Sk-rejoin',old)
+    if info['version']!=old:raise ValueError('Versão divergente.')
+    archive=executable.with_name(executable.name+'.rollback')
+    if archive.stat().st_size!=info['size']:raise ValueError('Tamanho da cópia anterior inválido.')
+    digest=hashlib.sha256()
+    with archive.open('rb') as source,staged.open('xb') as out:
+        while chunk:=source.read(65536):
+            digest.update(chunk)
+            out.write(chunk)
+    if digest.hexdigest()!=info['sha256']:raise ValueError('Integridade da versão anterior inválida.')
+
+
+def install(repo, repair=False, rollback=False):
     global UPDATING
     if os.name != "nt" or not getattr(sys, "frozen", False):
         raise ValueError("Instalação automática disponível na edição autônoma compilada.")
@@ -153,8 +185,8 @@ def install(repo, repair=False):
         raise ValueError("Já existe uma atualização em andamento.")
     staged = confirm = None
     try:
-        info, newer = manifest(repo)
-        if not newer and not repair:
+        if not rollback:info, newer = manifest(repo)
+        if not rollback and not newer and not repair:
             raise ValueError("Você já está na versão mais recente. Use Reparar para reinstalar a versão publicada.")
         executable = Path(sys.executable).resolve()
         token = uuid.uuid4().hex
@@ -165,12 +197,15 @@ def install(repo, repair=False):
 
         # Um arquivo legado não pode bloquear o arquivo temporário desta tentativa.
         _remove_legacy_pending(executable)
-        _download_verified(repo, info, staged)
+        if rollback:stage_previous(executable,staged)
+        else:_download_verified(repo, info, staged)
 
         import base64
         encoded = base64.b64encode(_powershell_script().encode("utf-16-le")).decode()
         env = {
             **os.environ,
+            "SK_KEEP_PREVIOUS":"1" if not rollback and newer else "0",
+            "SK_OLD_VERSION":VERSION,
             "REJOIN_UPDATE_TARGET": str(executable),
             "REJOIN_UPDATE_STAGED": str(staged),
             "REJOIN_UPDATE_BACKUP": str(backup),
