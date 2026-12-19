@@ -35,14 +35,14 @@ class ConnectionUI:
         def save_limits(slots,interval):
             return save(lambda _:dict(slots=slots,interval=interval))
 
-        def suggest(result):
+        def suggest(result,edit=False):
             if not body.winfo_exists() or h.locked:return
             if not result:
                 status.config(text='Memória disponível não identificada.')
                 return
             gb,n=result
             status.config(text=f'{gb} GB livres · sugestão de {n} abertura(s). Confirme em Salvar.')
-            queue(n)
+            if edit:queue(n)
 
         def server():
             ids=[str(i) for i in h.ui.ids()]
@@ -85,7 +85,7 @@ class ConnectionUI:
             def button(text,fn):h.button(box,text,fn).pack(anchor='w',pady=2)
             label(f"Fila · até {data['slots']} em andamento · intervalo mínimo de {data['interval']} s")
             button('Editar limites',lambda:queue(data['slots']))
-            button('Sugerir pela memória livre',lambda:h.work(ram_suggestion,suggest))
+            button('Sugerir pela memória livre',lambda:h.work(ram_suggestion,lambda r:suggest(r,True)))
             label('Reconexão · requer ID do servidor no Heartbeat. BLOCK ACC tem prioridade.')
             button('Mesmo servidor para a seleção',server)
             label('Manutenção diária · pausa apenas a reconexão automática')
@@ -96,4 +96,5 @@ class ConnectionUI:
                 button(f"Remover  ·  {item['start']} – {item['end']}  ·  {title}",
                        lambda r=item:save(lambda s:dict(windows=[v for v in s['windows'] if v!=r])))
         draw()
+        h.work(ram_suggestion,suggest)
         return body

@@ -42,6 +42,8 @@ def check(tmp):
                 menu=h.menu if active else h.submenu
                 menu.invoke('Conexão e fila')
                 body=top()
+                spin(root,.35)
+                assert any('8 GB' in w['text'] for w in widgets(body) if isinstance(w,tk.Label))
                 press(body,'Sugerir pela')
                 assert engine.connection.data['slots']==1
                 press(top(),'Salvar')

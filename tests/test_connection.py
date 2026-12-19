@@ -108,6 +108,11 @@ def check(tmp):
     wait()
     assert overlap==[True] and calls==[(1,''),(2,''),(3,'')]
     assert all(a.BINDINGS[i]==(100+i,42) and a.STATUS[i]=='Online' for i in ids)
+    # Offline integration with the existing Discord status formatter.
+    from discord_control import DiscordController
+    payload,_=DiscordController._status_payload(dict(accounts=[dict(age=1)],waiting=a.WAITING,rejoin=len(a.REJOIN)))
+    fields=payload['embeds'][0]['fields']
+    assert fields[1]['value']=='0' and fields[2]['value']=='1'
     print('PASS maintenance, midnight, groups, overlap, delays, validation, RAM, BLOCK, server fallback, FPS, queue and PID')
 
 
