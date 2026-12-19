@@ -74,9 +74,19 @@ class AvatarTests(unittest.TestCase):
         h.work=lambda job,finish,*args:finish(job())
         media=Media(h)
         media.targets[False]={1}
-        with patch.object(avatars,'batch',return_value={1:('Pending',4)}), patch('time.monotonic',return_value=10):
-            for i in range(4):media.load(False,10+i*4)
-            self.assertGreater(media.deadlines[False,1],800)
+        # Test scheduling independently of optional Pillow/Tk bindings.
+        with patch('features.media.ImageTk',object()), patch.object(avatars,'batch',return_value={1:('Pending',4)}) as batch, patch('features.media.time.monotonic') as clock:
+            for now in (10,14,18,22):
+                clock.return_value=now
+                media.load(False,now)
+                self.assertEqual(media.deadlines[False,1],now+(900 if now==22 else 4))
+                media.load(False,now+1)
+            self.assertEqual(batch.call_count,4)
+            h.hidden_data=True
+            media.faces[False,1]=object()
+            self.assertFalse(media.draw(None,1,0,0,30))
+            media.faces.clear()
+            h.hidden_data=False
         self.assertFalse(media.draw(None,1,0,0,30))
         media.faces[False,1]=object()
         media.deadlines[False,1]=float('inf')
