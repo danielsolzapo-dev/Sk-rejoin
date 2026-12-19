@@ -2,8 +2,7 @@
 import ctypes
 from ctypes import wintypes
 import threading
-import tkinter as tk
-from .storage import load,write
+from .storage import write
 
 LOCAL={
  'add':('Adicionar conta','Ctrl+N'),'find':('Pesquisar','Ctrl+F'),
@@ -76,6 +75,15 @@ class Personal:
             for w in (h.root,ui.table,ui.deck.cards):
                 script=w.bind(seq)
                 if script:self.scripts[w,k]=script
+        self.conflicts=[]
+        self.menus=[]
+        for parent in (0,1):
+            menu=h.root.nametowidget(ui.menubar.entrycget(parent,'menu'))
+            for i in range((menu.index('end') or 0)+1):
+                if menu.type(i)!='command':continue
+                acc=menu.entrycget(i,'accelerator')
+                k={v:k for k,v in DEFAULT.items()}.get(acc,'delete' if acc=='Del' else '')
+                if k:self.menus.append((menu,i,k))
         self.keys=DEFAULT.copy()
         try:
             keys={**DEFAULT,**self.data.get('keys',{})}
@@ -94,10 +102,20 @@ class Personal:
         snapshot=self.data.copy()
         self.h.work(lambda:write(self.path,snapshot))
 
+    def attach(self,canvas):
+        for key in ('select','copy','delete'):
+            script=self.scripts.get((self.h.ui.table,key))
+            if script:
+                self.scripts[canvas,key]=script
+                canvas.bind(parse(self.keys[key])[2],script)
+
     def bind(self,keys):
+        self.conflicts.clear()
+        for menu,i,k in self.menus:menu.entryconfigure(i,accelerator=keys[k])
         for w,key in self.scripts:w.unbind(parse(self.keys[key])[2])
         for (w,k),script in self.scripts.items():w.bind(parse(keys[k])[2],script)
         self.keys=keys
+        if getattr(self.h,'personal',None):self.h.modes.refresh()
         self.stop.set()
         previous=self.worker
         stop=self.stop=threading.Event()
@@ -110,16 +128,22 @@ class Personal:
             self.worker=threading.Thread(target=run,daemon=True)
             self.worker.start()
 
+    def report(self,message):
+        self.h.notice(message)
+        self.h.ui.status_message=message
+        if getattr(self.h.ui,'dashboard',None):self.h.ui.dashboard.schedule()
+
     def action(self,key,error,stop):
         h=self.h
         if stop.is_set() or h.locked:return
         if error:
-            h.notice('Atalho indisponível no Windows · '+error)
+            self.conflicts.append(error)
+            self.report('Atalho indisponível no Windows · '+error)
             return
         if key=='hold':
             c=h.engine.connection
             c.suspended=not c.suspended
-            h.notice('Reconexões automáticas pausadas' if c.suspended else 'Reconexões automáticas retomadas')
+            self.report('Reconexões automáticas pausadas' if c.suspended else 'Reconexões automáticas retomadas')
         elif key=='all':
             ids=[row['userId'] for row in h.ui.state.get('accounts',[])]
             if ids and h.confirm('Reconectar todas',f'Reconectar {len(ids)} contas agora?'):
@@ -145,7 +169,7 @@ class Personal:
             self.save(keys=keys,**{'global':d['global']})
             self.bind(keys)
         body=h.form('Atalhos de teclado',fields,apply)
-        warning=h.label(body,'')
+        warning=h.label(body,('Indisponíveis no Windows · '+', '.join(self.conflicts)) if self.conflicts else '')
         warning.pack(fill='x')
         def restore():
             apply(dict(DEFAULT,**{'global':False}))

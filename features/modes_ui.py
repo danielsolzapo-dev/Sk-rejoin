@@ -59,7 +59,7 @@ class Controls:
                               state='normal' if data['previous'] or data['automatic'] else 'disabled')
         self.menu.add_command(label='Editar modos',command=self.editor)
         self.menu.add_command(label='Economia automática',command=self.automation)
-        self.menu.add_command(label='Organizar janelas',accelerator='Ctrl+Shift+W',command=self.organizer)
+        self.menu.add_command(label='Organizar janelas',accelerator=self.h.personal.keys['layout'] if hasattr(self.h,'personal') else 'Ctrl+Shift+W',command=self.organizer)
         self.monitor.set(data['monitor'])
         if data['monitor']:self.footer.grid(row=0,column=4,padx=4)
         else:self.footer.grid_remove()

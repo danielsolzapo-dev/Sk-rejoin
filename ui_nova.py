@@ -82,6 +82,7 @@ class Dashboard:
         c.bind('<MouseWheel>',self.scroll)
         c.bind('<B1-Motion>',self.motion)
         c.bind('<KeyPress>',self.keyboard)
+        if getattr(self.h,'personal',None):self.h.personal.attach(c)
         ui.table.bind('<<TreeviewSelect>>',self.schedule,add='+')
         self.switch(ui.ui_prefs.get('dashboardV2','nova')=='nova',False)
 
@@ -481,7 +482,7 @@ class Dashboard:
         self.btn('select',x,y,150,27,'✓  Desmarcar todas' if all_selected else '    Selecionar todas',
                  (lambda e:ui.table.selection_remove(ui.table.selection()) if all_selected else ui.select_all()) if self.keys else None,'bg')
         if not all_selected:self.rect(x+9,y+7,12,12,'surface',3,'muted')
-        self.txt(x+159,y+14,f'{len(self.selection)} de {len(self.keys)}',11,'muted')
+        self.txt(x+159,y+14,display('{n} de {total}').format(n=len(self.selection),total=len(self.keys)),11,'muted')
         self.btn('remove',x+width-153,y,73,27,'Remover',(lambda e:ui.remove()) if self.selection else None,'surface','error')
         self.btn('details',x+width-74,y,74,27,'Detalhes',(lambda e:ui.connection_details()) if self.selection else None,'surface')
         self.accounts(x,y+34,width,H-y-62)
