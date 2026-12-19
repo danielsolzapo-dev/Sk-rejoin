@@ -20,6 +20,7 @@ with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'LOCALAPPDATA'
     errors=[]
     def run(root):
         h=root.sk_hub
+        assert h.engine.connection.path.parent==app.accounts.ROOT
         root.report_callback_exception=lambda *args:errors.append(str(args[:2]))
         root.after(750,root.quit)
         loop(root)
@@ -29,6 +30,6 @@ with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'LOCALAPPDATA'
             assert h.ui.place.cget('show')
             assert not errors,errors
         finally:root.destroy()
-    with patch.object(app,'watch'),patch.object(app.accounts,'reserve_multi_instance',return_value=(None,False)),patch.object(app,'startup_sequence'),patch.object(app,'restore_profiles'),patch.object(app.discord_control,'DiscordController'),patch.object(desktop.Desktop,'check_startup_update'),patch.object(desktop.Desktop,'refresh'),patch.object(tray,'attach',side_effect=ImportError),patch.object(tk.Tk,'mainloop',run):
+    with patch('tkinter.messagebox.showerror',side_effect=AssertionError('Erro ao iniciar')),patch.object(app,'watch'),patch.object(app.accounts,'reserve_multi_instance',return_value=(None,False)),patch.object(app,'startup_sequence'),patch.object(app,'restore_profiles'),patch.object(app.discord_control,'DiscordController'),patch.object(desktop.Desktop,'check_startup_update'),patch.object(desktop.Desktop,'refresh'),patch.object(tray,'attach',side_effect=ImportError),patch.object(tk.Tk,'mainloop',run):
         app.main()
     print('PASS isolated startup with saved PIN and privacy')

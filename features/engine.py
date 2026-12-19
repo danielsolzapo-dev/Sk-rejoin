@@ -13,6 +13,7 @@ from .privacy import safe
 class Engine:
     def __init__(self,root,app):
         self.app=app
+        self.root=root
         from .presets import Modes
         self.modes=Modes(root,app)
         from .account_tools import settings
@@ -21,7 +22,6 @@ class Engine:
         from .connection import Connection
         self.connection=Connection(self)
         self.on=self.store.on
-        self.root=root
         self.opts=self.store.options
         self.link=internet.Link()
         self.outage=outage.Outage()
