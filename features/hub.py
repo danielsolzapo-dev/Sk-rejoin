@@ -81,6 +81,8 @@ class Hub(Security, Organizer, Monitor):
         self.modes=Controls(self)
         from .accounts_ui import AccountTools
         self.account_tools=AccountTools(self)
+        from .connection_ui import ConnectionUI
+        self.connection_ui=ConnectionUI(self)
         self.refresh_tools()
         for key,feature,fn in [('Control-Shift-P','privacy',self.hide),('Control-m','mini',lambda:mini.show(self)),
                          ('Control-b','panel',lambda:panel.toggle(self)),('Control-z','undo',lambda:self.move(False)),
@@ -258,6 +260,7 @@ class Hub(Security, Organizer, Monitor):
         for k,title,fn in actions:
             if self.on(k):
                 for menu in (self.menu,self.submenu):menu.add_command(label=title,command=fn)
+        for menu in (self.menu,self.submenu):menu.add_command(label='Conexão e fila',command=self.connection_ui.show)
         for label,action in self.account_tools.commands():
             self.menu.add_command(label=label,command=action)
         self.submenu.add_command(label='Configurar recursos',command=self.ui.show_config)
