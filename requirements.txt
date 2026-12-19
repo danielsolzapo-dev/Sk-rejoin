@@ -1,7 +1,7 @@
-pystray
-Pillow
+pystray==0.19.5
+Pillow==13.0.0
 cryptography>=45,<51
 
-playwright
+playwright==1.66.1
 discord.py>=2.4,<3
 

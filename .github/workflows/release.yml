@@ -1,7 +1,7 @@
 name: Rejoin Desk Windows
 on:
   push:
-    branches: [main, "ui/**"]
+    branches: [main, "ui/**", "ci/**"]
     tags: ['v*']
   workflow_dispatch:
 concurrency:
@@ -12,22 +12,12 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: write
-      actions: write
     steps:
-      - if: github.ref_name == 'ui/revamp-2'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $runs = gh run list --repo $env:GITHUB_REPOSITORY --branch $env:GITHUB_REF_NAME --status in_progress --json databaseId --jq '.[].databaseId'
-          foreach ($runId in $runs) {
-            if ([string]$runId -ne $env:GITHUB_RUN_ID) { gh run cancel $runId --repo $env:GITHUB_REPOSITORY }
-          }
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - run: python -m pip install pyinstaller==6.16.0 -r requirements.txt
@@ -45,50 +35,27 @@ jobs:
           if (-not $compiler) { throw 'luau-compile.exe não encontrado no pacote oficial.' }
           & $compiler.FullName heartbeat.luau > $null
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - run: python tests/test_session_export.py
-      - run: python tests/test_ui_tokens.py
-      - run: python tests/test_auth_flow.py
-      - run: python tests/test_vault_reliability.py
-      - run: python tests/test_heartbeat_contract.py
-      - run: python tests/test_reconnect.py
-      - run: python tests/test_external_launcher.py
-      - run: python tests/test_optimization_block.py
-      - run: python tests/test_session_upgrade.py
-      - run: python tests/test_unified.py
-      - run: python tests/test_add_accounts.py
-      - run: python tests/test_ui_refinement.py
-      - run: python tests/test_ui_workspace.py
-      - run: python tests/test_visual.py
-      - run: python tests/test_update.py
-      - run: python scripts/capture_ui.py --label before
-      - run: python scripts/capture_ui.py --label after
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SK-UI-Screenshots
-          path: docs/screenshots/*.png
+      - name: Test every script in isolation
+        run: python scripts/run_tests.py
       - shell: pwsh
         run: |
           python -c "import json,os; open('distribution.json','w').write(json.dumps({'repo':os.environ['GITHUB_REPOSITORY']}))"
           python -m PyInstaller --noconfirm --onefile --windowed --hidden-import pystray._win32 --collect-all discord --name RejoinDesk --icon artwork/sk.ico --add-data "artwork;artwork" --add-data "heartbeat.luau;." --add-data "distribution.json;." app.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -c "import hashlib,json,pathlib,update; p=pathlib.Path('dist/RejoinDesk.exe'); pathlib.Path('dist/rejoin-manifest.json').write_text(json.dumps({'app':'RejoinDesk','version':update.VERSION,'size':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}))"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: RejoinDesk-Windows
           path: dist/*
-      - if: >-
-          github.ref_name == 'main' ||
-          startsWith(github.ref, 'refs/tags/v') ||
-          (github.ref_name == 'ui/visual-03-on-0.15.4' &&
-           github.event.head_commit.message == 'release: publish v0.15.8')
+      - name: Publish signed tag
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           REJOIN_RELEASE_SIGNING_KEY: ${{ secrets.REJOIN_RELEASE_SIGNING_KEY }}
         run: |
           $version = python -c "import update; print(update.VERSION)"
-          $isReleaseCommit = $env:GITHUB_REF_NAME -eq 'ui/visual-03-on-0.15.4' -and $env:GITHUB_EVENT_NAME -eq 'push' -and (git log -1 --pretty=%s) -eq 'release: publish v0.15.8'
-          if ($env:GITHUB_REF_NAME -ne "main" -and $env:GITHUB_REF_NAME -ne "v$version" -and -not $isReleaseCommit) { throw "Tag e versão precisam corresponder." }
+          if ($LASTEXITCODE -ne 0 -or $env:GITHUB_REF_NAME -cne "v$version") { throw "Tag e versão precisam corresponder." }
           gh release view "v$version" 2>$null
           if ($LASTEXITCODE -eq 0) { exit 0 }
           if ([string]::IsNullOrWhiteSpace($env:REJOIN_RELEASE_SIGNING_KEY)) { throw "Configure o segredo REJOIN_RELEASE_SIGNING_KEY antes de publicar uma nova versão." }
@@ -100,18 +67,36 @@ jobs:
           gh release create "v$version" --target $env:GITHUB_SHA dist/RejoinDesk.exe dist/rejoin-manifest.json dist/rejoin-manifest.sig --title "SK Rejoin v$version" @options
 
 
+  previews:
+    runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python scripts/capture_ui.py --label before
+      - run: python scripts/capture_ui.py --label after
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SK-UI-Screenshots
+          path: docs/screenshots/*.png
+
   screenshots:
-    needs: build
+    continue-on-error: true
+    needs: previews
     if: >-
-      startsWith(github.ref_name, 'ui/') && !contains(github.event.head_commit.message, 'docs(ui): capture')
+      github.event_name == 'push' && startsWith(github.ref_name, 'ui/') && !contains(github.event.head_commit.message, 'docs(ui): capture')
     runs-on: windows-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.ref_name }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: SK-UI-Screenshots
           path: docs/screenshots
