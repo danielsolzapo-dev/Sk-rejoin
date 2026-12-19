@@ -21,6 +21,10 @@ def settings(root):
         if type(raw.get(k)) is type(v):result[k]=raw[k]
     result['spacing']=max(5,min(3600,result['spacing']))
     result['views']={k:v for k,v in result['views'].items() if isinstance(v,str)}
+    for name in ('ignored','seen'):
+        result[name]={k:v for k,v in result[name].items() if type(v) in (int,float)}
+    result['sessions']={k:v for k,v in result['sessions'].items() if isinstance(v,dict)}
+    result['references']={k:v for k,v in result['references'].items() if isinstance(v,str) and re.fullmatch('R[0-9a-f]{32}',v)}
     return result
 
 
@@ -98,6 +102,24 @@ def audit(rows,data,seen,now):
         if findings:yield key,findings
 
 
+def update_destination(app,key,expected,target):
+    """Change just the saved destination, with a guarded inverse for inactive accounts."""
+    uid=int(key)
+    if target is not None and (type(target)!=int or not 0<target<10**16):raise ValueError()
+    with app.LOCK:
+        if app.BUSY or uid in app.REJOIN:raise ValueError()
+        if not any(r['userId']==uid for r in app.accounts.accounts()):raise ValueError()
+        profiles=app.accounts.read(app.PROFILES,{})
+        profile=profiles.get(key,{})
+        if profile.get('place')!=expected:raise ValueError()
+        if target is None:
+            profile.pop('place',None)
+            if not profile:profiles.pop(key,None)
+        else:profiles.setdefault(key,{})['place']=target
+        app.accounts.write(app.PROFILES,profiles)
+        if app.HB:app.HB.profiles=profiles
+
+
 class Checks:
     """One linked account at a time. No credentials in the UI or work results."""
     def __init__(self,h,config,save,refresh):
@@ -156,4 +178,3 @@ class Checks:
             h.root.after_idle(self.step)
         h.work(lambda:h.engine.app.accounts.linked_status(int(key),row['username'],saved),
                done,h.engine.net,lambda _:done('unknown'))
-

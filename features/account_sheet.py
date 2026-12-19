@@ -16,7 +16,7 @@ SECRET=re.compile(r'(?i)cookie|token|webhook|password|senha|authorization|bearer
 
 def protect(value,hidden=()):
     value=str(value or '')
-    if SECRET.search(value) or privacy.safe(value)!=value or any(s and s in value.casefold() for s in hidden):
+    if SECRET.search(value) or privacy.safe(value)!=value or (hidden and re.search(r'\d{5,}',value)) or any(s and s in value.casefold() for s in hidden):
         return PRIVATE
     if value.lstrip().startswith(('=','+','-','@')) or value.startswith(("'",'\t','\r','\n')):
         return "'"+value
@@ -88,4 +88,3 @@ def preview(path,keys,data,refs):
             fields.append('grupo')
         if fields:changes.append((key,fields))
     return work,changes
-

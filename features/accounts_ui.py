@@ -232,8 +232,9 @@ class AccountTools:
         if not text:return self.h.notice('Digite uma pesquisa primeiro.')
         name=(self.h.ask('Salvar visão','Nome da visão') or '').strip()
         if not name:return
+        name=name[:48]
         if name in self.cfg['views'] and not self.h.confirm('Visão','Substituir esta visão?'):return
-        self.cfg['views'][name[:48]]=text
+        self.cfg['views'][name]=text
         self.save()
 
     def view_menu(self):
@@ -277,6 +278,7 @@ class AccountTools:
         if not self.allowed():return
         body=self.ui.dialog('Verificador de contas')
         self.h.button(body,'Desfazer última edição de organização',self.undo).pack(anchor='w')
+        self.h.button(body,'Desfazer último destino',self.undo_destination).pack(anchor='w')
         findings=list(tools.audit(self.ui.rows,self.h.data,self.cfg['seen'],time.time()))
         if not findings:self.h.label(body,'Nenhuma pendência encontrada.').pack()
         for key,reasons in findings:
@@ -285,10 +287,37 @@ class AccountTools:
             bar=tk.Frame(body,bg=self.ui.palette['surface'])
             bar.pack(fill='x')
             self.h.button(bar,'Editar dados',lambda k=key:self.edit(k)).pack(side='left')
-            self.h.button(bar,'Definir destino / perfil',lambda k=key:self.profile(k)).pack(side='left',padx=4)
+            self.h.button(bar,'Destino',lambda k=key:self.destination(k)).pack(side='left',padx=4)
+            self.h.button(bar,'Perfil',lambda k=key:self.profile(k)).pack(side='left')
             if 'Nome duplicado' in reasons:
                 self.h.button(bar,'Mesclar dados',lambda k=key:self.merge(k)).pack(side='left')
             self.h.button(bar,'Remover',lambda k=key:self.remove(k)).pack(side='right')
+
+    def destination(self,key):
+        if key not in self.ui.rows or not self.allowed():return
+        row=self.ui.rows[key]
+        if row.get('rejoin'):
+            return self.h.notice('Reconexão ativa. Use Perfil para revisar o destino desta conta.')
+        old=(row.get('profile') or {}).get('place')
+        value=self.h.ask('Definir destino','Place ID',old or '')
+        if not value:return
+        if not re.fullmatch('[1-9][0-9]{0,15}',value):return self.h.notice('Place ID inválido.')
+        if old!=int(value):self.set_destination(key,old,int(value))
+
+    def undo_destination(self):
+        prior=getattr(self,'last_destination',None)
+        if not prior:return self.h.notice('Nenhum destino para desfazer.')
+        self.set_destination(*prior)
+
+    def set_destination(self,key,old,new):
+        if key not in self.ui.rows or not self.allowed():return
+        if not self.h.confirm('Alterar destino',f"{self.ui.rows[key]['username']} · {old or 'Sem destino'} → {new or 'Sem destino'}"):return
+        def done(_):
+            self.last_destination=(key,new,old)
+            self.h.notice('Destino alterado. Você pode desfazer no verificador.')
+            self.ui.refresh()
+        self.h.work(lambda:tools.update_destination(self.h.engine.app,key,old,new),done,
+                    failed=lambda _:self.h.notice('Aguarde a fila ou revise o perfil e a reconexão.'))
 
     def profile(self,key):
         if self.allowed() and self.focus(key):
