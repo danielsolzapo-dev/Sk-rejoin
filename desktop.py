@@ -705,6 +705,7 @@ class Desktop(WorkspaceUI):
                         if icon:
                             self.table.item(identity, image=icon)
             self.rows = rows
+            if h and hasattr(h,'account_tools'):h.account_tools.observe(rows)
             if hasattr(self,'deck'):
                 self.deck.sample()
             if hasattr(self, 'search'):
@@ -830,6 +831,11 @@ class Desktop(WorkspaceUI):
     def filter_accounts(self):
         query = self.search.get().strip().casefold()
         category = self.state_filter.get()
+        tools=getattr(getattr(self,'features',None),'account_tools',None)
+        terms=[]
+        if tools:
+            from features.account_tools import matches as match_filters
+            query,terms=tools.query(query)
         visible = 0
         for identity, row in self.row_order() if hasattr(self, 'sort_column') else self.rows.items():
             fresh = recent(row)
@@ -841,6 +847,8 @@ class Desktop(WorkspaceUI):
                     match=match or matches(h.data['notes'].get(identity,{}),query)
                 if h.on('groups') and h.active_group!='*':
                     match=match and h.data['members'].get(identity,'')==h.active_group
+            if terms:
+                match=match and match_filters(terms,identity,row,h.data,self.ui_prefs.get('favoritesV1',[]))
             match = match and ((category == 'Desconectadas' and row.get('status') == 'Desconectada') or category == tr('ui_8a3c3440366a') or (category == tr('ui_0c661608c587') and fresh and (row.get('connection') == tr('ui_ef40dbe45178'))) or (category == tr('ui_b419880b4c70') and semantic_state(row)=='loading') or (category == tr('ui_09763d9fa8a7') and (not fresh)) or (category == tr('ui_0748e2f5bdcf') and self.row_has_error(row)) or (category == tr('ui_ead8eeb4740e') and row.get('status', '').startswith(tr('ui_ead8eeb4740e'))))
             if getattr(getattr(self, 'deck', None), 'favorite_filter', False):
                 match = match and identity in self.ui_prefs.get('favoritesV1', [])
@@ -1339,13 +1347,13 @@ class Desktop(WorkspaceUI):
             self.button(body, 'Copiar diagnóstico', lambda: (self.root.clipboard_clear(), self.root.clipboard_append(render()))).pack(anchor='w', pady=8)
         self.run('/history', {}, show)
 
-    def manual_dialog(self):
+    def manual_dialog(self, linked_name=None):
         import asyncio
         import browser_login
         if self.pending:
             self.notice.config(text=tr('ui_44b13386cdc7'))
             return
-        expected_username = getattr(self, 'discord_requested_username', None)
+        expected_username = linked_name or getattr(self, 'discord_requested_username', None)
         self.discord_requested_username = None
         body = self.dialog(tr('ui_edf5c6542395'))
         window = body.winfo_toplevel()

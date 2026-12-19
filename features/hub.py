@@ -79,6 +79,8 @@ class Hub(Security, Organizer, Monitor):
         self.install_preferences()
         from .modes_ui import Controls
         self.modes=Controls(self)
+        from .accounts_ui import AccountTools
+        self.account_tools=AccountTools(self)
         self.refresh_tools()
         for key,feature,fn in [('Control-Shift-P','privacy',self.hide),('Control-m','mini',lambda:mini.show(self)),
                          ('Control-b','panel',lambda:panel.toggle(self)),('Control-z','undo',lambda:self.move(False)),
@@ -235,6 +237,7 @@ class Hub(Security, Organizer, Monitor):
     def refresh_tools(self):
         p=self.ui.palette
         self.modes.refresh()
+        self.account_tools.refresh()
         self.head.config(bg=p['bg'])
         self.tools.config(bg=p['button'],fg=p['text'])
         self.menu.delete(0,'end')
@@ -255,6 +258,8 @@ class Hub(Security, Organizer, Monitor):
         for k,title,fn in actions:
             if self.on(k):
                 for menu in (self.menu,self.submenu):menu.add_command(label=title,command=fn)
+        for label,action in self.account_tools.commands():
+            self.menu.add_command(label=label,command=action)
         self.submenu.add_command(label='Configurar recursos',command=self.ui.show_config)
         self.menu.add_command(label='Configurar recursos',command=self.ui.show_config)
         self.quick.config(bg=p['surface'])

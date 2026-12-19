@@ -15,6 +15,8 @@ class Engine:
         self.app=app
         from .presets import Modes
         self.modes=Modes(root,app)
+        from .account_tools import settings
+        self.account_options=settings(root)
         self.store=Store(root)
         self.on=self.store.on
         self.root=root

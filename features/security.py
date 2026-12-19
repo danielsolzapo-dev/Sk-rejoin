@@ -90,6 +90,9 @@ class Security:
     def hide(self):
         self.hidden_data=not self.hidden_data if self.on('privacy') else False
         self.options['hidden']=self.hidden_data
+        self.account_tools.close_hint()
+        if self.hidden_data:self.ui.search.set('')
+        self.account_tools.refresh()
         self.save()
         self.ui.hide_tooltip()
         self.ui.place.config(show='•' if self.hidden_data else '')

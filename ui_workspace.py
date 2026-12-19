@@ -461,6 +461,9 @@ class WorkspaceUI(RefinedUI):
         field.pack(fill='x', pady=8)
         actions = [(tr('ui_b96eb457a37b'), self.manual_dialog), (tr('ui_535bc78c9148'), self.launch), (tr('ui_64d04acedf37'), lambda: self.action('/reconnect')), (tr('ui_871f24c4cdaf'), self.show_config), (tr('ui_eb4d4196e7cc'), self.heartbeat), (tr('ui_040835e837a6'), self.diagnostic), (tr('ui_cfeb11c07f77'), self.updates), (tr('ui_bea29e92ac2b'), self.history), (tr('ui_318f59b9332a'), self.first_run)]
         if hasattr(self,'features') and self.features.on('library'):actions.append(('Biblioteca',self.features.library))
+        tools=getattr(getattr(self,'features',None),'account_tools',None)
+        if tools and tools.cfg['advanced'] and not self.features.hidden_data:
+            actions.extend(('Visão · '+name,lambda text=q:tools.view(text)) for name,q in tools.cfg['views'].items())
         box = tk.Listbox(body, height=10)
         box.pack(fill='both', expand=True)
         matched = []
