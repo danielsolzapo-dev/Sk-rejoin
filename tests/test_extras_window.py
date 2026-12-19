@@ -1,7 +1,7 @@
 """Offline native UI matrix. All service and internet requests are fixtures."""
 from pathlib import Path
 import tempfile,sys,os,time,tkinter as tk
-from unittest.mock import patch
+from unittest.mock import patch,Mock
 from types import SimpleNamespace
 from test_deck import Desktop,dispatch,ROOT
 from features import NAMES,media,mini,dialogs,panel,privacy
@@ -53,6 +53,13 @@ def test():
             spin(root)
             assert 'DemoUser' not in ui.table.set('10001','account')
             h.hide()
+            # The status bar and the new preset selector must fit every palette.
+            h.modes.metrics.system=Mock(return_value=dict(cpu=22,ram=60,disk=31,battery=False))
+            h.modes.save(monitor=True)
+            spin(root,.35)
+            h.modes.tick()
+            spin(root,.3)
+            assert '22%' in h.modes.footer.cget('text')
             timings=[]
             for mode in ('violet','blue','mint','pink','red','orange','black','white'):
                 ui.choose_theme(mode)
@@ -63,6 +70,8 @@ def test():
                         spin(root,.42)
                         deck=ui.deck
                         assert len(ui.table.get_children())==110
+                        assert h.modes.footer.winfo_viewable() and h.modes.header.winfo_viewable()
+                        assert h.modes.header.cget('bg')==ui.palette['button']
                         assert deck.panel.find_withtag('skin'),(mode,view,ui.table.selection(),h.media.targets,errors)
                         if view=='Compacto':
                             assert h.media.compact and all(h.media.face(k) for k in h.media.compact)
