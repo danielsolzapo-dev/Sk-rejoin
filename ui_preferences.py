@@ -12,7 +12,8 @@ DEFAULTS = {'theme':'violet','customAccent':'#8B5CF6','effectsEnabled':True,'ani
             'destinations':[], 'minimizeToTray':True, 'onboarded':False, 'compact':True}
 
 def location():
-    return Path(os.environ.get('LOCALAPPDATA',str(Path.home()))) / 'RejoinDesk' / 'sk-ui.json'
+    from accounts import ROOT
+    return ROOT / 'sk-ui.json'
 
 def load():
     try:

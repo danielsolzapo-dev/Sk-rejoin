@@ -5,7 +5,13 @@ from pathlib import Path
 from urllib.request import Request,build_opener,HTTPRedirectHandler,ProxyHandler,getproxies
 from urllib.error import HTTPError
 from urllib.parse import quote,urlencode
-ROOT=Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'RejoinDesk'
+import data_home
+try:ROOT=data_home.resolve()
+except (OSError,ValueError,KeyError,TypeError):
+    if __name__=='accounts' and getattr(sys.modules.get('__main__'),'__file__',''):
+        import tkinter.messagebox
+        tkinter.messagebox.showerror('SK Rejoin','Pasta de dados indisponível. Confira a unidade e o arquivo sk-rejoin-home-v1.json em LOCALAPPDATA.')
+    raise
 ROOT.mkdir(parents=True, exist_ok=True)
 VAULT=ROOT/'native-sessions.json'
 LOCK=threading.RLock()
