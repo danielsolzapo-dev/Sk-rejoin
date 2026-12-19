@@ -175,6 +175,11 @@ class WorkspaceUI(RefinedUI):
         Thread(target=worker, daemon=True).start()
 
     def choose_theme(self, mode):
+        personal=getattr(getattr(self,'features',None),'personal',None)
+        if personal and personal.auto.active:
+            personal.save(mode='Manual')
+            personal.auto.active=None
+            if getattr(self,'dashboard',None):self.dashboard.schedule()
         if mode not in ('classic', 'violet', 'blue', 'mint', 'pink', 'red', 'orange', 'black', 'white', 'custom'):
             mode = 'violet'
         self.ui_prefs['theme'] = mode

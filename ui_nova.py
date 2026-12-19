@@ -109,6 +109,9 @@ class Dashboard:
         self.schedule()
 
     def option(self,key,value):
+        if key=='novaDark' and self.h and self.h.personal.auto.active:
+            self.h.personal.save(mode='Manual')
+            self.h.personal.auto.check()
         self.ui.ui_prefs[key]=value
         self.ui.persist_ui()
         self.schedule()
@@ -352,7 +355,14 @@ class Dashboard:
         if h and h.locked:return
         prefs=ui.ui_prefs
         self.dark=prefs.get('novaDark',False)
+        auto=getattr(getattr(getattr(h,'personal',None),'auto',None),'active',None)
+        if auto:self.dark=auto!='white'
         self.p=p=DARK if self.dark else LIGHT
+        if auto:
+            colors=ui.palette
+            self.p=p=dict(p,bg=colors['bg'],surface=colors['surface'],ink=colors['text'],
+                          accent=colors['primary'],on=colors['primary_text'],soft=colors['selection'],
+                          muted=colors['muted'],control=colors['button'],line=colors['border'])
         c=self.c
         c.delete('all')
         c.config(bg=p['bg'])

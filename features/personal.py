@@ -69,7 +69,8 @@ class Personal:
         self.stop=threading.Event()
         self.worker=None
         self.scripts={}
-        self.bound=[]
+        from .automatic import Automatic
+        self.auto=Automatic(self)
         for k in LOCAL:
             seq=parse(DEFAULT[k])[2]
             for w in (h.root,ui.table,ui.deck.cards):
