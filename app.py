@@ -1260,6 +1260,8 @@ def main():
                 startup.set_enabled(True)
             except (ValueError, OSError) as error:
                 record("Inicialização", str(error))
+        import ui_text
+        ui_text.configure(FEATURES.personal.get("language"))
         desktop = Desktop(root, PORT, ADMIN, ASSETS, settings)
         desktop.hb=HB
         if FEATURES:

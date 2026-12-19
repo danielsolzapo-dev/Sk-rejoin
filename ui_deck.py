@@ -1,6 +1,7 @@
 """Views of the existing account table. No network or account persistence."""
 from collections import deque
 import math
+from ui_text import display
 import time
 import tkinter as tk
 from tkinter import ttk
@@ -65,20 +66,20 @@ class Deck:
         # Menu indices are independent of the four header metrics.
         self.pill_indices=(0,1,6,2,4,None)
         for i,name in zip(self.pill_indices,('Todas','Conectadas','Desconectadas','Aguardando','Com erro','Favoritas')):
-            b=tk.Button(self.pills,text=name,command=lambda n=i:self.filter(n),relief='flat',bd=0,padx=7,pady=3,cursor='hand2')
+            b=tk.Button(self.pills,text=display(name),command=lambda n=i:self.filter(n),relief='flat',bd=0,padx=7,pady=3,cursor='hand2')
             b.pack(side='left',padx=(0,6))
             self.pill_buttons.append(b)
         self.chooser=next(w for w in ui.filters_frame.winfo_children() if isinstance(w,ttk.Combobox))
         self.panel=tk.Canvas(ui.compact_panel,height=100,highlightthickness=0,width=1)
         ui.current_account.grid_remove()
         self.panel.grid(row=0,column=0,sticky='ew',pady=6)
-        self.remove=tk.Button(ui.compact_panel,text='Remover conta',command=ui.remove,
+        self.remove=tk.Button(ui.compact_panel,text=display('Remover conta'),command=ui.remove,
                               relief='flat',cursor='hand2',pady=5)
         self.remove.grid(row=10,column=0,sticky='ew',pady=6)
         ui.accounts_heading.pack_forget()
         self.buttons=[]
         for name in reversed(MODES):
-            b=tk.Button(ui.filters_frame,text=name,command=lambda m=name:self.switch(m),
+            b=tk.Button(ui.filters_frame,text=display(name),command=lambda m=name:self.switch(m),
                         bd=0,relief='flat',padx=8,pady=4,cursor='hand2')
             b.pack(side='right',padx=2)
             self.buttons.append(b)
@@ -240,7 +241,7 @@ class Deck:
             self.last_palette=p.copy()
             ttk.Style(ui.root).configure(ui.table.cget('style') or 'Treeview',rowheight=round((21 if mode=='Compacto' else 39)*ui.ui_scale))
         for b in self.buttons:
-            active=b.cget('text')==mode
+            active=b.cget('text')==display(mode)
             b.config(bg=p['selection' if active else 'surface'],fg=p['accent' if active else 'muted'],
                      activebackground=p['hover'],activeforeground=p['text'])
         self.pills.config(bg=p['bg'])
@@ -295,11 +296,11 @@ class Deck:
             c.create_oval(x+10,12,x+44,46,fill=mix(p['surface'],color,.16),outline='')
             label(c,x+27,28,icon,color,19,True,'center')
             label(c,x+54,18,counts[i],p['text'],22,True)
-            label(c,x+54,40,name,p['muted'],12)
+            label(c,x+54,40,display(name),p['muted'],12)
         if h<110:return
         rounded(c,2,63,w-6,h-65,p['surface'],p['border'])
-        label(c,16,80,'Contas conectadas',p['text'],13,True)
-        label(c,w-18,80,'Últimas 60 amostras',p['muted'],11,False,'e')
+        label(c,16,80,display('Contas conectadas'),p['text'],13,True)
+        label(c,w-18,80,display('Últimas 60 amostras'),p['muted'],11,False,'e')
         if len(self.history)<2:
             c.create_line(16,h-15,w-18,h-15,fill=p['muted'],dash=(3,5))
             label(c,w/2,h-32,'Aguardando dados',p['muted'],12,False,'center')
@@ -375,7 +376,7 @@ class Deck:
         w=max(1,c.winfo_width()-15)
         c.create_rectangle(0,0,w,34,fill=p['button'],outline='')
         for anchor,title in [(32,'Usuário'),(.31*w,'Servidor'),(.52*w,'Tempo'),(.67*w,'Status'),(w-63,'Ações')]:
-            label(c,anchor,17,title,p['text'],12,True)
+            label(c,anchor,17,display(title),p['text'],12,True)
         keys=ui.table.get_children()
         self.hit=[]
         selected=set(ui.table.selection())

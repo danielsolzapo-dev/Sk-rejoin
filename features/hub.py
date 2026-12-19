@@ -1,5 +1,6 @@
 """Tk thread coordinator for optional features."""
 import queue
+from ui_text import display
 import time
 import threading
 import random
@@ -63,7 +64,7 @@ class Hub(Security, Organizer, Monitor):
                             ('panel','« »',lambda:panel.toggle(self)),('notifications','♢ 0',self.inbox),
                             ('stats','Estatísticas',self.statistics)]:
             self.top_buttons[k]=self.button(self.head,title,action)
-        self.tools=tk.Menubutton(self.head,text='Recursos ▾',relief='flat',cursor='hand2')
+        self.tools=tk.Menubutton(self.head,text=display('Recursos')+' ▾',relief='flat',cursor='hand2')
         self.menu=tk.Menu(self.tools,tearoff=False)
         utilities=self.root.nametowidget(ui.menubar.entrycget(1,'menu'))
         self.submenu=tk.Menu(utilities,tearoff=False)
@@ -159,7 +160,7 @@ class Hub(Security, Organizer, Monitor):
 
     def button(self,parent,title,command):
         p=self.ui.palette
-        return tk.Button(parent,text=title,command=command,bg=p['button'],fg=p['text'],relief='flat',
+        return tk.Button(parent,text=display(title),command=command,bg=p['button'],fg=p['text'],relief='flat',
                          cursor='hand2',activebackground=p['hover'],activeforeground=p['text'],padx=6,pady=4,font=('Segoe UI',9))
 
     def confirm(self,title,message):
@@ -172,7 +173,7 @@ class Hub(Security, Organizer, Monitor):
         body=self.ui.dialog(title)
         items={}
         for key,label,initial in fields:
-            self.label(body,label).pack(fill='x',pady=(6,1))
+            self.label(body,display(label)).pack(fill='x',pady=(6,1))
             if type(initial)==bool:
                 control=tk.BooleanVar(body,initial)
                 tk.Checkbutton(body,variable=control,bg=self.ui.palette['surface']).pack(anchor='w')
@@ -261,8 +262,8 @@ class Hub(Security, Organizer, Monitor):
             ('alerts','Configurar Discord',self.discord_options),('daily','Resumo diário',self.daily_options)]
         for k,title,fn in actions:
             if self.on(k):
-                for menu in (self.menu,self.submenu):menu.add_command(label=title,command=fn)
-        for menu in (self.menu,self.submenu):menu.add_command(label='Conexão e fila',command=self.connection_ui.show)
+                for menu in (self.menu,self.submenu):menu.add_command(label=display(title),command=fn)
+        for menu in (self.menu,self.submenu):menu.add_command(label=display('Conexão e fila'),command=self.connection_ui.show)
         for label,action in self.account_tools.commands():
             self.menu.add_command(label=label,command=action)
         self.submenu.add_command(label='Configurar recursos',command=self.ui.show_config)

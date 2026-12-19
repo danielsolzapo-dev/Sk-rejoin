@@ -1,5 +1,5 @@
 """Desktop interface for the local Rejoin Desk service."""
-from ui_text import tr
+from ui_text import tr,display
 from features.dialogs import notify as show_message
 import json
 import os
@@ -87,7 +87,7 @@ class Desktop(WorkspaceUI):
                                      ('Atualizações', '◴', lambda: self.navigate_action('Atualizações', self.updates)),
                                      ('Configurações', '⚙', lambda: self.navigate_action('Configurações', self.show_config)),
                                      ('Sobre', 'ⓘ', lambda: self.navigate_action('Sobre', self.show_about))]:
-            nav = self.rounded_button(self.nav_bar, f'{glyph}   {title}', action, nav=True,
+            nav = self.rounded_button(self.nav_bar, f'{glyph}   {display(title)}', action, nav=True,
                                       height=round(36*scale))
             nav._sk_nav_title = title
             nav.pack(side='left',fill='x',expand=True,padx=2)
@@ -114,7 +114,7 @@ class Desktop(WorkspaceUI):
         menubar = tk.Menu(root, tearoff=False, bg=PANEL, fg=TEXT, activebackground='#3b587b', activeforeground='white')
         accounts_menu = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
         for title, action in ((tr('ui_9e77511a41de'), self.password_dialog), (tr('ui_3b85b826d713'), self.import_dialog), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_b6ae7ef07df1'), self.remove)):
-            accounts_menu.add_command(label=title, command=action)
+            accounts_menu.add_command(label=display(title), command=action)
         accounts_menu.add_separator()
         accounts_menu.add_command(label=tr('export_cookie_menu'), command=lambda: self.export_account('cookie'))
         accounts_menu.add_command(label=tr('export_combined_menu'), command=lambda: self.export_account('combined'))
@@ -123,7 +123,7 @@ class Desktop(WorkspaceUI):
         menubar.add_cascade(label=tr('ui_88235861896f'), menu=accounts_menu)
         utilities = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
         for title, action in ((tr('ui_eb4d4196e7cc'), self.heartbeat), (tr('ui_bea29e92ac2b'), self.history), (tr('ui_7e96f97a3fbf'), self.auth_check), (tr('ui_040835e837a6'), self.diagnostic), (tr('ui_7c87e63a566b'), self.fps_dialog), (tr('ui_05744e4e7ae0'), self.show_optimization), (tr('ui_cfeb11c07f77'), self.updates)):
-            utilities.add_command(label=title, command=action)
+            utilities.add_command(label=display(title), command=action)
         menubar.add_cascade(label=tr('ui_04bf24f351a0'), menu=utilities)
         view_menu = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
         view_menu.add_command(label=tr('ui_1326845d5435'), command=self.toggle_compact)
@@ -219,7 +219,7 @@ class Desktop(WorkspaceUI):
         table_shell.pack(fill='both', expand=True)
         self.table = ttk.Treeview(table_shell, columns=('account', 'status', 'age', 'connected', 'retry', 'server'), displaycolumns=('account', 'status', 'age'), show='headings', selectmode='extended')
         for column, name, size in (('account', 'Conta', 145), ('status', 'Conexão', 220), ('age', 'Sinal', 50), ('connected', tr('ui_899658e27a6c'), 70), ('retry', tr('ui_6291b22cc048'), 110), ('server', tr('ui_07728991147d'), 100)):
-            self.table.heading(column, text=name, anchor='w')
+            self.table.heading(column, text=display(name), anchor='w')
             self.table.column(column, width=size, minwidth=100 if column == 'status' else 50, stretch=column == 'status')
         scrollbar = ttk.Scrollbar(table_shell, orient='vertical', command=self.table.yview)
         scrollbar.pack(side='right', fill='y')
@@ -270,7 +270,7 @@ class Desktop(WorkspaceUI):
         tools = tk.Menubutton(bottom_tools, text=tr('ui_55e6a46a7716'), bg='#414141', fg=TEXT, relief='raised', bd=1, padx=6, pady=2, cursor='hand2')
         tools_menu = tk.Menu(tools, tearoff=False, bg=PANEL, fg=TEXT)
         for title, action in ((tr('ui_ac1bfe35e71d'), self.show_search), (tr('ui_e282d008dca7'), self.connection_details), (tr('ui_bea29e92ac2b'), self.history), (tr('ui_7e96f97a3fbf'), self.auth_check), (tr('ui_040835e837a6'), self.diagnostic), ('FPS', self.fps_dialog), (tr('ui_05744e4e7ae0'), self.show_optimization), (tr('ui_cfeb11c07f77'), self.updates), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_6fc2e4220f00'), lambda: self.run('/cancel', {}))):
-            tools_menu.add_command(label=title, command=action)
+            tools_menu.add_command(label=display(title), command=action)
         tools_menu.add_separator()
         tools_menu.add_command(label=tr('ui_1326845d5435'), command=self.toggle_compact)
         tools_menu.add_checkbutton(label=tr('ui_b430235815cd'), variable=self.detail_columns, command=self.set_list_columns)
@@ -433,7 +433,7 @@ class Desktop(WorkspaceUI):
         ]
         self.config_nav_buttons = []
         for index, (icon, label, _page) in enumerate(section_specs):
-            button = self.settings_button(sidebar, f'{icon}  {label}',
+            button = self.settings_button(sidebar, f'{icon}  {display(label)}',
                                            lambda i=index: self.select_config_section(i), nav=True)
             button.pack(fill='x', pady=3)
             self.config_nav_buttons.append(button)
@@ -584,7 +584,7 @@ class Desktop(WorkspaceUI):
         window = tk.Toplevel(self.root, bg=PANEL)
         self.bind_open_fade(window)
         window.bind('<Destroy>', lambda event: self._temporary_dialog_closed() if event.widget is window else None, add='+')
-        window.title(title)
+        window.title(display(title))
         scale = getattr(self, 'ui_scale', 1.0)
         available_x, available_y, available_width, available_height = theme.work_area(self.root)
         window.geometry(f'{min(round(660 * scale), available_width - 80)}x{min(round(520 * scale), available_height - 100)}{available_x + 30:+d}{available_y + 30:+d}')
@@ -1049,7 +1049,7 @@ class Desktop(WorkspaceUI):
         if h and h.on('groups'):menu.add_command(label='Grupos • atribuir seleção',command=h.groups)
         if h and h.on('notes') and identity:menu.add_command(label='Apelido e notas',command=lambda:h.notes(identity))
         for title, action in ((tr('ui_535bc78c9148'), self.launch), (tr('ui_64d04acedf37'), lambda: self.action('/reconnect')), (tr('ui_f00fa760c1ff'), self.close_selected), (tr('ui_0eecac926ef6'), lambda: self.action('/pause')), (tr('ui_64feb1dcfd4a'), self.rejoin), (tr('ui_4dc412e47058'), lambda: self.copy_account('username')), (tr('ui_e4b299310335'), lambda: self.copy_account('userId')), (tr('ui_6dd94e23a8f9'), self.connection_details), (tr('ui_4bd4ea834263'), self.remove)):
-            menu.add_command(label=title, command=action)
+            menu.add_command(label=display(title), command=action)
         menu.add_separator()
         menu.add_command(label=tr('export_cookie_menu'), command=lambda: self.export_account('cookie'))
         menu.add_command(label=tr('export_combined_menu'), command=lambda: self.export_account('combined'))

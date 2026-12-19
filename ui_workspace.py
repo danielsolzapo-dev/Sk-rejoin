@@ -1,5 +1,5 @@
 """Presentation-only extensions. Workers do I/O; Tk callbacks only render and dispatch."""
-from ui_text import tr
+from ui_text import tr,display
 from features.dialogs import notify as show_message
 import json
 import re
@@ -271,7 +271,7 @@ class WorkspaceUI(RefinedUI):
         buttons = getattr(self, 'settings_buttons', None)
         if buttons is None:
             self.settings_buttons = buttons = []
-        button = RoundedButton(parent, text, action, self.palette,
+        button = RoundedButton(parent, display(text), action, self.palette,
                                getattr(self, 'ui_scale', 1.0), primary=primary, nav=nav, width=width, height=height)
         buttons.append(button)
         return button

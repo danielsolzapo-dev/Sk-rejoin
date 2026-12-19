@@ -83,7 +83,8 @@ class Personal:
         except (ValueError,TypeError,AttributeError):keys=DEFAULT.copy()
         self.bind(keys)
         h.root.bind('<Destroy>',lambda e:self.stop.set() if e.widget is h.root else None,add='+')
-        import data_home
+        import data_home,ui_text
+        h.button(ui.general_page,"Idioma",lambda:ui_text.settings(h)).pack(anchor="w",padx=16,pady=4)
         h.button(ui.general_page,'Pasta de dados',lambda:data_home.settings(h)).pack(anchor='w',padx=16,pady=4)
         if data_home.warning:h.root.after(1200,lambda:h.notice(data_home.warning))
         h.button(ui.general_page,'Atalhos de teclado',self.shortcuts).pack(anchor='w',padx=16,pady=4)

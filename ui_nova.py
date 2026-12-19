@@ -1,5 +1,6 @@
 """Optional native dashboard. Account state and selection belong to Desktop."""
 from collections import deque
+from ui_text import display
 from datetime import datetime
 from math import ceil
 import time
@@ -68,7 +69,7 @@ class Dashboard:
         self.entry.bind('<KeyRelease>',self.suggest)
         self.entry.bind('<FocusOut>',self.hide_suggest,add='+')
         self.hints=None
-        self.return_button=tk.Button(ui.header_tools,text='Interface: Nova',command=lambda:self.switch(True),
+        self.return_button=tk.Button(ui.header_tools,text=display('Interface: Nova'),command=lambda:self.switch(True),
                                      relief='flat',cursor='hand2',padx=7,pady=3)
         self.return_button.pack(side='right',padx=3)
         c.bind('<Configure>',self.schedule)
@@ -308,10 +309,10 @@ class Dashboard:
     def rect(self,x,y,w,h,fill,r=9,border=None):
         rounded(self.c,x,y,w,h,self.color(fill),self.color(border or fill),min(r,h/2,w/2))
 
-    def txt(self,x,y,value,size=12,color='ink',bold=False,anchor='w',limit=None):
+    def txt(self,x,y,value,size=12,color='ink',bold=False,anchor='w',limit=None,raw=False):
         face=self.title if bold and size>=16 else self.body
         spec=(face,-max(9,round(size*self.s)),'bold' if bold else 'normal')
-        value=str(value)
+        value=str(value if raw else display(value))
         if limit:
             if spec not in self.fonts:self.fonts[spec]=font.Font(self.c,font=spec)
             measure=self.fonts[spec].measure
@@ -339,7 +340,7 @@ class Dashboard:
         kind=state(self.ui.rows[key])
         fill=mix(self.p['surface'],self.p[kind],.18 if self.dark else .12)
         self.rect(x,y-11,w,22,fill,11)
-        self.txt(x+9,y,GLYPHS[kind]+'  '+LABELS[kind],11,kind,True)
+        self.txt(x+9,y,GLYPHS[kind]+'  '+display(LABELS[kind]),11,kind,True)
 
     def bars(self,x,y,row):
         n=strength(row)
@@ -416,7 +417,7 @@ class Dashboard:
         self.txt(x,71,'Contas',25,'ink',True)
         count=len(ui.rows)
         counts=[count]+[sum(state(r)==kind for r in ui.rows.values()) for kind in ('online','loading','error')]
-        sub='Sincronizando…' if self.sync is None else f'{count} contas · {counts[1]} conectadas · sincronizado às '+time.strftime('%H:%M:%S',time.localtime(self.sync))
+        sub='Sincronizando…' if self.sync is None else display('{count} contas · {online} conectadas · sincronizado às ').format(count=count,online=counts[1])+time.strftime('%H:%M:%S',time.localtime(self.sync))
         if self.failure:sub='Falha de sincronização · F5 para tentar novamente'
         self.txt(x,94,sub,11,'error' if self.failure else 'muted',limit=width-155)
         self.btn('add',x+width-151,59,120,34,'+ Adicionar conta',lambda e:ui.manual_dialog(),'accent','on')
@@ -585,7 +586,7 @@ class Dashboard:
             if selected:self.txt(l+14,ay,'✓',11,'on',True,'center')
             self.zone('check:'+key,l,ay-13,28,26,lambda e,k=key:self.select(k,e,True))
             self.face(l+43,ay,24 if self.mode=='Compacto' else 30,key)
-            self.txt(l+65,ay if self.mode=='Compacto' else ay-7,name,12,'ink',True,limit=cell-111 if grid else w*.34-75)
+            self.txt(l+65,ay if self.mode=='Compacto' else ay-7,name,12,'ink',True,limit=cell-111 if grid else w*.34-75,raw=True)
             if self.mode!='Compacto':self.txt(l+65,ay+9,'ID '+ident,10,'muted',limit=cell-106 if grid else w*.34-71)
             self.badge(l+12 if grid else x+w*.34,ty+step-26 if grid else cy-1,key)
             self.bars(l+cell-48 if grid else x+w*.64,ty+step-26 if grid else cy-1,row)
@@ -623,7 +624,7 @@ class Dashboard:
             if key not in ui.rows:return
             row=ui.rows[key]
             self.face(a+33,y+53,64,key,True)
-            self.txt(a+80,y+31,self.h.name(row) if self.h else row['username'],19,'ink',True,limit=span-80)
+            self.txt(a+80,y+31,self.h.name(row) if self.h else row['username'],19,'ink',True,limit=span-80,raw=True)
             self.txt(a+80,y+54,'ID '+('••••' if self.private else key),12,'muted')
             self.badge(a+80,y+81,key)
             self.line(a,y+107,a+span,y+107)
@@ -643,7 +644,7 @@ class Dashboard:
                 self.txt(xx,yy,name,11,'muted',True)
                 self.txt(xx,yy+20,value,15,'ink',True,limit=span*.47)
         else:
-            self.txt(mid,y+82,f'{len(self.selection)} contas selecionadas',19,'ink',True,'center',span)
+            self.txt(mid,y+82,display('{count} contas selecionadas').format(count=len(self.selection)),19,'ink',True,'center',span)
             self.txt(mid,y+115,'As ações valem para toda a seleção.',12,'muted',False,'center',span)
             if not self.private:self.btn('destination',a,y+143,span,32,'Place ID · '+(ui.place.get() or 'Definir'),lambda e:self.edit_place())
         self.line(a,y+219,a+span,y+219)
