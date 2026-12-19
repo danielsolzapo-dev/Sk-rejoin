@@ -1,5 +1,7 @@
 # SK Rejoin · Nova e Clássica
 
+[Novidades da versão 0.16.0](docs/release-0.16.0.md) · [Conexão e fila](docs/LOTE-8.md) · [Personalização](docs/LOTE-9.md)
+
 No Windows, feche a outra instância do SK Rejoin. Abra o PowerShell na pasta que contém app.py. Com Python, Tk e os requisitos instalados, execute `python app.py`. Para uma instalação nova, veja os comandos abaixo.
 
 A tela inicial usa Nova, clara e em modo Lista até a primeira escolha. No canto superior direito use Clássica para voltar à versão anterior. No cabeçalho da Clássica, clique em Interface: Nova para retornar. As opções ficam em `%LOCALAPPDATA%\RejoinDesk\sk-ui.json` junto das preferências visuais. A Nova mantém a própria paleta, o modo de exibição e a escolha de recolher o gráfico. Contas, favoritos e seleção usam o mesmo estado nas duas telas.
