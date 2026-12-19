@@ -114,8 +114,22 @@ class RoundedButton(tk.Canvas):
             return
         self.create_polygon(points, smooth=True, splinesteps=20, fill=fill,
                             outline=outline, width=max(1, round(self.scale)))
-        self.create_text(width//2, height//2, text=self.text,
-                         fill=foreground, font=('Segoe UI', 9), anchor='center')
+        self.paint_caption(width,height,foreground,('Segoe UI',9))
+
+    def paint_caption(self,width,height,color,font):
+        text=self.text
+        x=width/2
+        if getattr(self,'sk_symbol',None):
+            from ui_brand import icon
+            image=icon(self,self.sk_symbol,min(16*self.scale,height-6))
+            if image:
+                text=text.removeprefix('♧  ')
+                size=tkfont.Font(root=self,font=font).measure(text)
+                gap=image.width()+4
+                if size+gap+4<=width:
+                    self.create_image(x-(size+4)/2,height/2,image=image)
+                    x+=gap/2
+        self.create_text(x,height/2,text=text,fill=color,font=font,anchor='center')
 
     def config_nav(self,width,height):
         p=self.palette
@@ -124,7 +138,7 @@ class RoundedButton(tk.Canvas):
         self.create_rectangle(0,0,width,height,fill=p['hover' if getattr(self,'_hovering',False) else 'surface'],outline='')
         if active:
             self.create_line(10,height-2,width-10,height-2,fill=color,width=3)
-        self.create_text(width/2,height/2,text=self.text,fill=color,font=('Segoe UI',9,'bold' if active else 'normal'))
+        self.paint_caption(width,height,color,('Segoe UI',9,'bold' if active else 'normal'))
 
     def _hover_in(self, _event=None):
         self._hovering = True

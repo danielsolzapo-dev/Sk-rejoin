@@ -28,7 +28,10 @@ def splash(root,palette,version,animate):
     w.geometry(f"320x144+{max(0,(root.winfo_screenwidth()-320)//2)}+{max(0,(root.winfo_screenheight()-144)//2)}")
     c=tk.Canvas(w,bg=palette['bg'],height=134,highlightthickness=0)
     c.pack(fill='both',expand=True)
-    c.create_text(160,46,text='SK',fill=palette['accent'],font=('Segoe UI',32,'bold italic'))
+    from ui_brand import icon
+    logo=icon(root,'header',min(78,56*root.winfo_fpixels('1i')/96))
+    if logo:c.create_image(160,46,image=logo)
+    else:c.create_text(160,46,text='SK',fill=palette['accent'],font=('Segoe UI',32,'bold italic'))
     c.create_text(160,101,text='SK Rejoin   '+version,fill=palette['text'],font=('Segoe UI',13))
     bar=ttk.Progressbar(w,mode='indeterminate')
     bar.pack(fill='x')

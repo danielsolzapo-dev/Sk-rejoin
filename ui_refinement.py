@@ -330,11 +330,12 @@ class RefinedUI:
             self.place.delete(0,'end');self.place.insert(0,str(recent[index]));self.validate_destination()
 
     def refinement_icons_ready(self):
-        image=self.icons.get('brand')
-        if image:
-            factor=max(1,round(image.width()/(18*self.ui_scale)))
-            self.brand_thumbnail=image.subsample(factor,factor)
+        from ui_brand import icon
+        self.brand_thumbnail=icon(self.root,'header',20*self.ui_scale)
+        if self.brand_thumbnail:
             self.brand_art.config(image=self.brand_thumbnail)
+        else:
+            self.brand_art.config(text='SK',fg=self.palette['accent'])
 
     def truncated_cell(self,event):
         identity=self.table.identify_row(event.y)

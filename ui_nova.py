@@ -1,6 +1,7 @@
 """Optional native dashboard. Account state and selection belong to Desktop."""
 from collections import deque
 from ui_text import display
+from ui_brand import icon as brand_icon
 from datetime import datetime
 from math import ceil
 import time
@@ -334,7 +335,13 @@ class Dashboard:
         if not fn:fill,fg='control','muted'
         elif active:fill=mix(self.color(fill),self.p['ink'],.10)
         self.rect(x,y,w,h,fill,r)
-        self.txt(x+w/2,y+h/2,title,size,fg,bold,'center',w-7)
+        shift=0
+        if key in ('launch','reconnect'):
+            img=brand_icon(self.c,'roblox',17*self.s)
+            if img:
+                shift=img.width()/self.s+6
+                self.c.create_image(x+shift/2+6,y+h/2,image=img)
+        self.txt(x+(w+shift)/2,y+h/2,title,size,fg,bold,'center',w-7-shift)
         self.zone(key,x,y,w,h,fn)
 
     def badge(self,x,y,key,w=110):
@@ -385,8 +392,11 @@ class Dashboard:
         # Navigation and app-wide controls.
         self.rect(0,0,side,H,'surface',0)
         self.line(side,0,side,H)
-        self.rect(15,14,30,30,'accent',8)
-        self.txt(30,29,'SK',13,'on',True,'center')
+        logo=brand_icon(c,'header',30*s)
+        if logo:c.create_image(30,29,image=logo)
+        else:
+            self.rect(15,14,30,30,'accent',8)
+            self.txt(30,29,'SK',13,'on',True,'center')
         self.txt(53,29,'SK Rejoin',15,'ink',True)
         for i,(name,nav) in enumerate(ui.sidebar_nav.items()):
             y=68+i*43

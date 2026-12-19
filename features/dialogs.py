@@ -12,6 +12,10 @@ class ConfirmDialog:
             w.title(title)
             w.transient(parent)
             ui.bind_open_fade(w)
+            if title=='Sobre o SK Rejoin':
+                from ui_brand import icon
+                logo=icon(parent,'sk-rejoin',72*ui.ui_scale)
+                if logo:tk.Label(w,image=logo,bg=p['surface']).pack(pady=(20,0))
             tk.Label(w,text=message,font=('Segoe UI',10),bg=p['surface'],fg=p['text'],
                      justify='left',wraplength=int(390*ui.ui_scale)).pack(padx=22,pady=20)
             def end(value):
@@ -53,7 +57,7 @@ class ErrorDialog(ConfirmDialog):
         super().__init__(ui,title,message,'OK',False,True,True)
 
 def notify(ui,kind,title,message,**kwargs):
-    if getattr(ui,'features',None) and ui.features.on('dialogs'):
+    if (title=='Sobre o SK Rejoin' and kind=='showinfo') or (getattr(ui,'features',None) and ui.features.on('dialogs')):
         try:return {'askyesno':ConfirmDialog,'showinfo':InfoDialog,'showerror':ErrorDialog}[kind](ui,title,message).result
         except Exception:pass
     return getattr(messagebox,kind)(title,message,**kwargs)

@@ -771,16 +771,20 @@ class WorkspaceUI(RefinedUI):
                 for state in ('online','offline','busy','error','warning'):
                     values[mode,state]=render_icon(state,target_size,theme.PALETTES[mode])
             try:
-                values['brand'] = (assets / 'artwork' / 'portrait.png').read_bytes()
+                values['brand'] = (assets / 'artwork' / 'header.png').read_bytes()
             except OSError:
                 pass
             self.events.put((self.icons_ready, values, None))
         Thread(target=load, daemon=True).start()
 
     def icons_ready(self, values, error):
-        self.icons = {key: tk.PhotoImage(master=self.root, data=data, format='png') for key, data in values.items()}
-        if 'brand' in self.icons:
-            self.root.iconphoto(True, self.icons['brand'])
+        self.icons = {}
+        for key, data in values.items():
+            try:
+                self.icons[key] = tk.PhotoImage(master=self.root, data=data, format='png')
+            except tk.TclError:
+                continue
+        # The window and taskbar retain the multi-resolution sk.ico set by Desktop.
         self.refresh_icon_rows()
         self.refinement_icons_ready()
 

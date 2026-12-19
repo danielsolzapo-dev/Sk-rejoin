@@ -261,6 +261,8 @@ class Desktop(WorkspaceUI):
         self.open_button.pack(side='left', fill='x', expand=True, padx=(0, 4))
         self.reconnect_button = self.button(buttons, tr('ui_64d04acedf37'), lambda: self.action('/reconnect'))
         self.reconnect_button.pack(side='left', fill='x', expand=True)
+        for button in (self.open_button,self.reconnect_button):
+            button.sk_symbol='roblox'
         compact_panel.rowconfigure(5, weight=1)
         self.profile_button = self.button(compact_panel, tr('ui_c8e4eed80827'), self.toggle_controls)
         self.profile_button.grid(row=6, column=0, sticky='ew', pady=(4, 3))
@@ -436,6 +438,7 @@ class Desktop(WorkspaceUI):
             button = self.settings_button(sidebar, f'{icon}  {display(label)}',
                                            lambda i=index: self.select_config_section(i), nav=True)
             button.pack(fill='x', pady=3)
+            if _page is roblox:button.sk_symbol='roblox'
             self.config_nav_buttons.append(button)
         options.bind('<<NotebookTabChanged>>', lambda _event: (self.refresh_config_nav(), self.reset_config_scroll()), add='+')
         # Keep the existing utility available outside the settings notebook.

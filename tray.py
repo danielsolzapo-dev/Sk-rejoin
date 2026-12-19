@@ -12,8 +12,8 @@ def attach(root, assets, callbacks=None, state=None, preferences=None):
     def worker():
         try:
             import pystray
-            from PIL import Image
-            image = Image.open(assets / 'artwork' / 'portrait.png').convert('RGBA')
+            from ui_brand import tray_image
+            image = tray_image(assets)
 
             def post(name):
                 return lambda *_: events.put(name)
