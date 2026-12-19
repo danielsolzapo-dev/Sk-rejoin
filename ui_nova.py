@@ -4,7 +4,7 @@ from datetime import datetime
 from math import ceil
 import time
 import tkinter as tk
-from tkinter import font
+from tkinter import font, simpledialog
 from ui_deck import rounded, mix
 from ui_refinement import semantic_state
 
@@ -23,7 +23,7 @@ def state(row):
     if row.get('status')=='Desconectada':return 'offline'
     kind=semantic_state(row)
     if kind=='error':return kind
-    if kind=='block':return 'loading'
+    if kind=='block' or row.get('connection')=='Carregando':return 'loading'
     if row.get('connected') is not None and row.get('connection')!='Carregando':return 'online'
     return kind
 
@@ -68,7 +68,7 @@ class Dashboard:
         self.entry.bind('<KeyRelease>',self.suggest)
         self.entry.bind('<FocusOut>',self.hide_suggest,add='+')
         self.hints=None
-        self.return_button=tk.Button(ui.header_tools,text='Nova  /  Clássica',command=lambda:self.switch(True),
+        self.return_button=tk.Button(ui.header_tools,text='Interface: Nova',command=lambda:self.switch(True),
                                      relief='flat',cursor='hand2',padx=7,pady=3)
         self.return_button.pack(side='right',padx=3)
         c.bind('<Configure>',self.schedule)
@@ -87,6 +87,7 @@ class Dashboard:
     def switch(self,active,save=True):
         ui=self.ui
         self.active=active
+        self.hover=self.focus=None
         if active:
             ui.app_shell.grid_remove()
             self.c.grid(row=0,column=0,sticky='nsew')
@@ -94,10 +95,14 @@ class Dashboard:
         else:
             self.hide_suggest()
             self.c.grid_remove()
+            self.c.delete('all')
             ui.app_shell.grid()
+            ui.workspace.config(bg=ui.palette['bg'])
+            ui.root.configure(bg=ui.palette['bg'])
             ui.table.focus_set()
             ui.deck.update()
         if save:
+            ui.filter_accounts()
             ui.ui_prefs['dashboardV2']='nova' if active else 'classic'
             ui.persist_ui()
         if self.h:self.h.media.request()
@@ -159,7 +164,7 @@ class Dashboard:
     def double(self,e):
         key=self.hit(e)
         if key and key.startswith('row:'):self.ui.connection_details()
-        else:self.click(e)
+        elif key in ('graph','theme','search'):self.click(e)
 
     def context(self,e):
         key=self.hit(e)
@@ -204,6 +209,20 @@ class Dashboard:
         elif toggle or e.state&4:table.selection_toggle(key)
         else:table.selection_set(key)
         self.anchor=key
+        self.schedule()
+
+    def edit_place(self):
+        if self.private:return
+        field=self.ui.place
+        value=simpledialog.askstring('Destino','Place ID para a abertura (respeita a opção de usar perfis)',initialvalue=field.get(),parent=self.ui.root)
+        if value is None:return
+        value=value.strip()
+        if not value.isascii() or not value.isdigit() or len(value)>16 or int(value)==0:
+            self.ui.notice.config(text='Informe um Place ID válido.')
+            return
+        field.delete(0,'end')
+        field.insert(0,value)
+        self.ui.validate_destination()
         self.schedule()
 
     def favorite(self,key):
@@ -349,6 +368,8 @@ class Dashboard:
         self.mode=prefs.get('novaView','Lista')
         self.private=bool(h and h.hidden_data)
         if self.private:self.hide_suggest()
+        ui.workspace.config(bg=p['bg'])
+        ui.root.configure(bg=p['bg'])
         # Navigation and app-wide controls.
         self.rect(0,0,side,H,'surface',0)
         self.line(side,0,side,H)
@@ -361,10 +382,16 @@ class Dashboard:
             active=i==0
             if active or self.hover==key:self.rect(10,y,side-20,36,'soft' if active else 'control')
             col='accent' if active else 'muted'
-            self.txt(25,y+18,('⌂','◉','◷','↻','⚙','ⓘ')[i],15,col,True,'center')
+            if i==2:
+                c.create_oval(19,y+12,31,y+24,outline=p[col],width=1.5)
+                c.create_line(25,y+14,25,y+18,28,y+20,fill=p[col],width=1.5)
+            else:self.txt(25,y+18,('⌂','◉','','↻','⚙','ⓘ')[i],15,col,True,'center')
             self.txt(41,y+18,name,12,col,active)
             self.zone(key,10,y,side-20,36,lambda e,b=nav:b.cget('command')())
         if h:
+            if h.on('privacy'):
+                self.btn('privacy',12,H-199,side-24,31,'Privado · ligado' if self.private else 'Privacidade',
+                         lambda e:h.hide(),'soft' if self.private else 'control','accent' if self.private else 'ink')
             self.btn('tools',12,H-161,side-24,31,'Recursos  ▾',lambda e:self.popup(h.menu,e))
             self.btn('modes',12,H-124,side-24,31,'Modos  ▾',lambda e:self.popup(h.modes.menu,e))
             self.btn('utils',12,H-87,side-24,31,'Utilitários  ▾',lambda e:self.popup(h.account_tools.utilities,e))
@@ -407,7 +434,8 @@ class Dashboard:
             y+=32
         sw=width-300
         self.rect(x,y,sw,34,'surface',8,'accent' if c.focus_get()==self.entry else 'line')
-        self.txt(x+14,y+16,'⌕',17,'muted',True,'center')
+        c.create_oval(x+9,y+10,x+19,y+20,outline=p['muted'],width=1.5)
+        self.line(x+18,y+19,x+23,y+24,'muted',2)
         self.entry.configure(bg=p['surface'],fg=p['ink'],insertbackground=p['ink'],font=(self.body,-round(13*s)),selectbackground=p['accent'])
         self.entry.place(x=round((x+27)*s),y=round((y+5)*s),width=round((sw-53)*s),height=round(24*s))
         if not ui.search.get() and c.focus_get()!=self.entry:
@@ -439,10 +467,11 @@ class Dashboard:
         if getattr(self,'prior',None)!=self.keys:self.offset=0
         self.prior=self.keys
         all_selected=bool(self.keys) and len(self.selection)==len(self.keys)
-        self.btn('select',x,y,150,27,'☑  Desmarcar todas' if all_selected else '☐  Selecionar todas',
+        self.btn('select',x,y,150,27,'✓  Desmarcar todas' if all_selected else '    Selecionar todas',
                  (lambda e:ui.table.selection_remove(ui.table.selection()) if all_selected else ui.select_all()) if self.keys else None,'bg')
+        if not all_selected:self.rect(x+9,y+7,12,12,'surface',3,'muted')
         self.txt(x+159,y+14,f'{len(self.selection)} de {len(self.keys)}',11,'muted')
-        self.btn('remove',x+width-153,y,73,27,'Remover',lambda e:ui.remove() if self.selection else None,'surface','error') if self.selection else self.btn('remove',x+width-153,y,73,27,'Remover',None)
+        self.btn('remove',x+width-153,y,73,27,'Remover',(lambda e:ui.remove()) if self.selection else None,'surface','error')
         self.btn('details',x+width-74,y,74,27,'Detalhes',(lambda e:ui.connection_details()) if self.selection else None,'surface')
         self.accounts(x,y+34,width,H-y-62)
         self.panel(right,59,panel,H-73)
@@ -470,8 +499,10 @@ class Dashboard:
     def graph(self,x,y,w,h,expanded):
         self.rect(x,y,w,h,'surface',12)
         self.txt(x+15,y+18,'Contas conectadas ao longo do dia',12,'ink',True,limit=w-172)
-        self.btn('graph',x+w-157,y+5,146,26,'Recolher gráfico  ⌃' if expanded else 'Expandir gráfico  ⌄',
+        self.btn('graph',x+w-157,y+5,146,26,'Recolher gráfico' if expanded else 'Expandir gráfico',
                  lambda e:self.option('novaCollapsed',expanded),'soft','accent',11)
+        base=19 if expanded else 16
+        self.c.create_line(x+w-31,y+base,x+w-27,y+36-base-1,x+w-23,y+base,fill=self.p['accent'],width=1.5)
         if not expanded:return
         now=datetime.now()
         points=[pt for pt in self.history if datetime.fromtimestamp(pt[0]).date()==now.date()]
@@ -502,7 +533,10 @@ class Dashboard:
         p=self.p
         self.visible=set()
         grid=self.mode=='Grade'
-        self.step=step=100 if grid else 36 if self.mode=='Compacto' else 51
+        available=max(1,h-(10 if grid else 36))
+        ideal=100 if grid else 34 if self.mode=='Compacto' else 39 if h<220 else 46
+        per_page=max(1,int(available/ideal))
+        self.step=step=min(ideal+5,int(available/per_page))
         cols=max(1,int(w//235)) if grid else 1
         self.rect(x,y,w,h,'surface',12)
         if not grid:
@@ -536,15 +570,15 @@ class Dashboard:
             name=self.h.name(row) if self.h else row['username']
             if self.h and self.h.on('notes') and not self.private:name=self.h.data['notes'].get(key,{}).get('alias') or name
             ident='••••' if self.private else key
-            ay=ty+27 if grid else cy-1
+            ay=ty+min(27,step*.30) if grid else cy-1
             self.rect(l+7,ay-7,14,14,'accent' if selected else 'surface',3,'accent' if selected else 'offline')
             if selected:self.txt(l+14,ay,'✓',11,'on',True,'center')
             self.zone('check:'+key,l,ay-13,28,26,lambda e,k=key:self.select(k,e,True))
-            self.face(l+43,ay,24 if step==36 else 30,key)
-            self.txt(l+65,ay if step==36 else ay-7,name,12,'ink',True,limit=cell-111 if grid else w*.34-75)
-            if step!=36:self.txt(l+65,ay+9,'ID '+ident,10,'muted',limit=cell-106 if grid else w*.34-71)
-            self.badge(l+12 if grid else x+w*.34,ty+72 if grid else cy-1,key)
-            self.bars(l+cell-48 if grid else x+w*.64,ty+72 if grid else cy-1,row)
+            self.face(l+43,ay,24 if self.mode=='Compacto' else 30,key)
+            self.txt(l+65,ay if self.mode=='Compacto' else ay-7,name,12,'ink',True,limit=cell-111 if grid else w*.34-75)
+            if self.mode!='Compacto':self.txt(l+65,ay+9,'ID '+ident,10,'muted',limit=cell-106 if grid else w*.34-71)
+            self.badge(l+12 if grid else x+w*.34,ty+step-26 if grid else cy-1,key)
+            self.bars(l+cell-48 if grid else x+w*.64,ty+step-26 if grid else cy-1,row)
             fx=l+cell-24 if grid else x+w*.90
             self.txt(fx,ay,'★' if key in self.favorites else '☆',21,'star' if key in self.favorites else 'muted',False,'center')
             self.zone('star:'+key,fx-16,ay-15,32,30,lambda e,k=key:self.favorite(k))
@@ -583,7 +617,11 @@ class Dashboard:
             self.txt(a+80,y+54,'ID '+('••••' if self.private else key),12,'muted')
             self.badge(a+80,y+81,key)
             self.line(a,y+107,a+span,y+107)
-            place=(row.get('profile') or {}).get('place') or row.get('place') or ui.place.get() or '—'
+            place=ui.place.get() or '—'
+            if not self.private:
+                self.zone('destination',a,y+112,span*.49,48,lambda e:self.edit_place())
+                self.txt(a+54,y+127,'editar',10,'accent')
+            self.zone('signal',a+span*.52,y+112,span*.48,48,lambda e:ui.notice.config(text='Sinal = tempo desde o último Heartbeat. 4 barras até 5 s, 3 até 10 s, 2 até 15 s e 1 abaixo de 20 s.'))
             n=strength(row)
             signal=['Sem sinal','Fraco','Fraco','Bom','Forte'][n]
             age=row.get('age')
@@ -597,10 +635,14 @@ class Dashboard:
         else:
             self.txt(mid,y+82,f'{len(self.selection)} contas selecionadas',19,'ink',True,'center',span)
             self.txt(mid,y+115,'As ações valem para toda a seleção.',12,'muted',False,'center',span)
+            if not self.private:self.btn('destination',a,y+143,span,32,'Place ID · '+(ui.place.get() or 'Definir'),lambda e:self.edit_place())
         self.line(a,y+219,a+span,y+219)
         self.txt(a,y+236,'Ações',12,'muted',True)
-        self.btn('launch',a,y+250,span,38,'Entrar no jogo',(lambda e:ui.launch()) if not ui.pending else None,'accent','on')
-        self.btn('reconnect',a,y+296,span/2-4,34,'Reconectar',(lambda e:ui.action('/reconnect')) if not ui.pending else None)
+        value=ui.place.get().strip()
+        ready=value.isascii() and value.isdigit() and len(value)<=16 and int(value)>0
+        if not ready:self.txt(a+span,y+236,'Defina o Place ID',11,'error',True,'e')
+        self.btn('launch',a,y+250,span,38,'Entrar no jogo',(lambda e:ui.launch()) if ready and not ui.pending else None,'accent','on')
+        self.btn('reconnect',a,y+296,span/2-4,34,'Reconectar',(lambda e:ui.action('/reconnect')) if ready and not ui.pending else None)
         self.btn('profile',mid+4,y+296,span/2-4,34,'Perfil / reconexão',lambda e:ui.toggle_controls(),'control','ink',11)
         if one:
             self.txt(a,y+353,'Heartbeat · últimos 60 s',11,'muted',True)
@@ -608,13 +650,16 @@ class Dashboard:
             base=y+min(h-90,440)
             self.line(a,base,a+span,base)
             now=int(time.time())
-            samples=[(ts,n) for ts,n in self.signals.get(key,()) if 0<=now-ts<60 and n]
-            for ts,n in samples:
-                bh=max(4,(base-y-370)*n/4)
-                self.rect(a+(59-now+ts)*span/60,base-bh,span/60-1,bh,'online' if n>=3 else 'loading',2)
-            if not samples:self.txt(mid,(base+y+370)/2,'Sem sinal recente',11,'muted',False,'center')
+            buckets=[[] for _ in range(20)]
+            for ts,n in self.signals.get(key,()):
+                if 0<=now-ts<60:buckets[19-(now-ts)//3].append(n)
+            for i,values in enumerate(buckets):
+                if not any(values):continue
+                level=sum(values)/len(values)
+                bh=max(4,(base-y-370)*level/4)
+                self.rect(a+i*span/20+2,base-bh,span/20-5,bh,'online' if level>=2.5 else 'loading',4)
+            if not any(any(values) for values in buckets):self.txt(mid,(base+y+370)/2,'Sem sinal recente',11,'muted',False,'center')
         self.line(a,y+h-78,a+span,y+h-78)
         self.txt(a,y+h-61,'Zona de remoção',11,'error',True)
         self.btn('delete',a,y+h-48,span,33,'Remover conta' if one else 'Remover selecionadas',
                  lambda e:ui.remove(),mix(p['surface'],p['error'],.14),'error')
-
