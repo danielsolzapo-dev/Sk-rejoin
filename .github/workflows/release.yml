@@ -94,7 +94,10 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:REJOIN_RELEASE_SIGNING_KEY)) { throw "Configure o segredo REJOIN_RELEASE_SIGNING_KEY antes de publicar uma nova versão." }
           python scripts/sign_release.py --manifest dist/rejoin-manifest.json --signature dist/rejoin-manifest.sig
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          gh release create "v$version" --target $env:GITHUB_SHA dist/RejoinDesk.exe dist/rejoin-manifest.json dist/rejoin-manifest.sig --generate-notes
+          $notes = "docs/release-$version.md"
+          $options = @('--generate-notes')
+          if (Test-Path -LiteralPath $notes) { $options = @('--notes-file', $notes) }
+          gh release create "v$version" --target $env:GITHUB_SHA dist/RejoinDesk.exe dist/rejoin-manifest.json dist/rejoin-manifest.sig --title "SK Rejoin v$version" @options
 
 
   screenshots:
