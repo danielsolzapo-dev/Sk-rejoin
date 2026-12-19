@@ -113,4 +113,3 @@ class Modes:
         if self.data['layout']['auto']:
             try:self.organize()
             except Exception:self.app.record('Sistema','Organização automática indisponível')
-

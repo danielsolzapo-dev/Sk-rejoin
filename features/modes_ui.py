@@ -159,6 +159,9 @@ class Controls:
         if name:target=self.model.target(name)
         if not target:return
         before=self.model.current()
+        if before==target and not self.model.data['automatic']:
+            self.h.notice('Este modo já está aplicado.')
+            return
         message='Atual\n'+describe(before)+'\n\nAplicar\n'+describe(target)+'\n\nO tamanho vale para novas aberturas. O FPS pode exigir reiniciar o jogo.'
         if self.model.data['automatic']:message+='\nCom regras ativas, Economia poderá voltar em 5 s.'
         if self.h.confirm('Aplicar modo',message) and not self.h.locked:self.apply(target,'manual',before)
@@ -173,6 +176,7 @@ class Controls:
         def done(pair):
             self.busy=False
             self.refresh()
+            if hasattr(self.ui,'hb_new'):self.ui.hb_new.set(self.model.current()['new'])
             if section:
                 section.text.set(str(self.model.current()['fps'] or ''))
                 section.run('read')
@@ -195,6 +199,8 @@ class Controls:
     def panel(self):
         if self.h.locked:return
         body=self.ui.dialog('Uso por instância')
+        if self.instances is not None and self.instances.winfo_exists():
+            self.instances.winfo_toplevel().destroy()
         self.instances=self.h.label(body,'Medindo processos identificados…')
         self.instances.pack(fill='x')
 
@@ -205,13 +211,14 @@ class Controls:
         data=self.model.data
         rules=data['rules']
         visible=h.root.winfo_viewable() and not h.locked
-        details=visible and self.instances is not None and self.instances.winfo_viewable()
+        details=visible and self.instances is not None and self.instances.winfo_exists() and self.instances.winfo_viewable()
         shown=visible and data['monitor']
         auto=any(rules[k] for k in ('battery','cpu','ram','schedule')) or bool(data['automatic'])
         if not (shown or auto or details):return
         self.sampling=True
         def collect():
-            return self.metrics.system(shown),self.metrics.instances(h.engine) if details else {}
+            sample=self.metrics.system(shown) if shown or any(rules[k] for k in ('battery','cpu','ram')) else {}
+            return sample,self.metrics.instances(h.engine) if details else {}
         def done(result):
             self.sampling=False
             if not result:return
@@ -234,7 +241,9 @@ class Controls:
             if now<self.retry_at:return
             if active and not data['automatic']:self.apply(self.model.target('Economia',True),'enter')
             elif not active and data['automatic']:
-                prior=dict(data['automatic'],new=self.model.current()['new'])
+                current=self.model.current()
+                prior=dict(data['automatic'],new=current['new'])
+                if current['fps']!=data['override'].get('fps'):
+                    prior['fps']=current['fps']
                 self.apply(prior,'exit')
         h.work(collect,done,failed=lambda _:done(None))
-
