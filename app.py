@@ -425,8 +425,13 @@ def start_job(value, *, remember_place=True):
 
     def run():
         global BUSY, WAITING, MULTI_OBSERVED
+        from features.connection import Pending
+        pending=Pending()
+        connection=getattr(FEATURES,'connection',None)
+        automatic=not remember_place
         dispatched=False
         def eligible(uid):
+            if automatic and connection and (connection.paused(uid) or uid not in REJOIN):return False
             if guard is None:return True
             with LOCK:
                 signal=HB.signals.get(uid)
@@ -440,14 +445,70 @@ def start_job(value, *, remember_place=True):
             GLOBAL_FPS.before_open()
             with LOCK:
                 if QUEUE_CANCEL.is_set() or not eligible(identity):return False
+                if job and block_enabled():return False
+                if connection and connection.remaining(time.monotonic())>0:return False
                 if HB and HB.c['new']:
                     HB.signals[identity]=Signal(time.monotonic())
                     HB.paused.discard(identity)
                 dispatched=True
+                if connection:connection.sent(identity,job)
                 return True
+        def confirm(row,identity,pid,profile,target_place,sent_at,previous_session,requested):
+            dimensions = profile if value.get("use_profiles", True) else {}
+            dimensions = mode_override() or dimensions
+            size = windows.compact(pid, dimensions.get("width", settings["width"]), dimensions.get("height", settings["height"]), time.monotonic() + 15)
+            if getattr(FEATURES, 'modes', None):
+                FEATURES.io.submit(FEATURES.modes.after_open)
+            with LOCK:
+                STATUS[identity] = "Aguardando heartbeat"
+            record(row["username"], f"Janela medida em {size[0]} × {size[1]} px" if size else "Janela compacta não confirmada")
+            deadline = time.monotonic() + (90 if block_enabled() else 30)
+            confirmed = False
+            while time.monotonic() < deadline and not QUEUE_CANCEL.is_set():
+                with LOCK:
+                    beat = LIVE.get(identity)
+                    confirmed = bool(beat and beat["received"] >= sent_at and beat["place"] == target_place and beat["session"] != previous_session and
+                                     server_confirmed(identity, beat))
+                if confirmed:
+                    break
+                if requested and pid not in windows.running():break
+                QUEUE_CANCEL.wait(.5)
+            if confirmed:
+                with LOCK:
+                    STATUS[identity] = "Online"
+                if connection:connection.attempts.pop(identity,None)
+                record(row["username"], "Nova sessão confirmada pelo heartbeat")
+                if requested:
+                    actual=beat.get("jobId")
+                    record(row["username"],"Retorno ao mesmo servidor confirmado" if actual==requested else
+                           "Cliente entrou em outro servidor" if actual else "Servidor não identificado pelo sinal")
+            if not confirmed:
+                if block_enabled() and not QUEUE_CANCEL.is_set():
+                    message = "BLOCK ACC: servidor não confirmado. Atualize o heartbeat e confira a conta."
+                    QUEUE_CANCEL.set()
+                elif QUEUE_CANCEL.is_set():
+                    message = "Fila cancelada"
+                elif pid in windows.running():
+                    message = "Roblox aberto, mas sem heartbeat confirmado"
+                else:
+                    message = "Roblox encerrou antes de confirmar o heartbeat"
+                with LOCK:
+                    STATUS[identity] = message
+                record(row["username"], message)
+            return confirmed
+
+        def background(*args):
+            try:confirm(*args)
+            except (ValueError,OSError):
+                with LOCK:STATUS[args[1]]="Falha ao verificar a janela"
+                record(args[0]['username'],"Falha ao verificar a janela")
+
         try:
             for row in targets:
                 identity = row["userId"]
+                slots=connection.data['slots'] if connection and not block_enabled() and not automatic else 1
+                if not pending.admit(slots,QUEUE_CANCEL):break
+                if not eligible(identity):break
                 while FEATURES and FEATURES.on('internet') and FEATURES.link.blocked():
                     if QUEUE_CANCEL.wait(.5):break
                 if FEATURES and identity in FEATURES.queue:FEATURES.queue.remove(identity)
@@ -456,6 +517,8 @@ def start_job(value, *, remember_place=True):
                 with LOCK:
                     STATUS[identity] = "Na fila"
                 binding = BINDINGS.get(identity)
+                if not eligible(identity):break
+                prior=LIVE.get(identity)
                 if value.get("recover"):
                     if binding and windows.same_process(*binding):
                         windows.close_bound(*binding)
@@ -480,13 +543,12 @@ def start_job(value, *, remember_place=True):
                         STATUS[identity] = f"Limite configurado atingido ({limit} instâncias)"
                     if QUEUE_CANCEL.wait(1):
                         return
-                before = windows.running()
                 if QUEUE_CANCEL.is_set():
                     return
                 with LOCK:
                     STATUS[identity] = "Abrindo"
                     WAITING -= 1
-                    previous_session = LIVE.get(identity, {}).get("session")
+                    previous_session = (prior or {}).get('session')
                 binding = BINDINGS.get(identity)
                 if binding and windows.same_process(*binding):
                     with LOCK:
@@ -497,73 +559,64 @@ def start_job(value, *, remember_place=True):
                 if type(target_place) is not int or not 0 < target_place < 10**16:
                     raise ValueError("Destino salvo inválido. Reconfigure a conta.")
                 if not eligible(identity):continue
-                sent_at = time.monotonic()
-                record(row["username"], "Abertura solicitada")
-                try:
-                    # Use normal matchmaking for the installed client.
-                    # Public job IDs can be stale or incompatible with that version.
-                    with LOCK:
-                        SERVER_TARGETS.pop(identity, None)
-                    job = ""
-                    accounts.launch(row["username"], target_place, job=job, before_open=before_open)
-                    pid = wait_new_pid(before)
-                    BINDINGS[identity] = (pid, windows.process_stamp(pid))
-                    if before:
-                        for _ in range(3):
-                            if QUEUE_CANCEL.wait(1):
-                                break
-                        current = windows.running()
-                        if pid in current and before.intersection(current):
-                            MULTI_OBSERVED = True
-                            record(row["username"], "Novo processo e instância anterior presentes · multi observado")
-                        else:
-                            record(row["username"], "Abertura enviada; múltiplas instâncias não confirmadas")
-                except (ValueError, OSError) as error:
-                    with LOCK:
-                        STATUS[identity] = str(error)
-                    record(row["username"], str(error))
-                    break
-                dimensions = profile if value.get("use_profiles", True) else {}
-                dimensions = mode_override() or dimensions
-                size = windows.compact(pid, dimensions.get("width", settings["width"]), dimensions.get("height", settings["height"]), time.monotonic() + 15)
-                if getattr(FEATURES, 'modes', None):
-                    FEATURES.io.submit(FEATURES.modes.after_open)
+                reconnect=automatic or value.get("recover")
+                preferred=connection.preferred(identity,target_place,prior,block_enabled()) if connection and reconnect else ""
                 with LOCK:
-                    STATUS[identity] = "Aguardando heartbeat"
-                record(row["username"], f"Janela medida em {size[0]} × {size[1]} px" if size else "Janela compacta não confirmada")
-                deadline = time.monotonic() + (90 if block_enabled() else 30)
-                confirmed = False
-                while time.monotonic() < deadline and not QUEUE_CANCEL.is_set():
-                    with LOCK:
-                        beat = LIVE.get(identity)
-                        confirmed = bool(beat and beat["received"] >= sent_at and beat["place"] == target_place and beat["session"] != previous_session and
-                                         server_confirmed(identity, beat))
-                    if confirmed:
+                    SERVER_TARGETS.pop(identity,None)
+                while True:
+                    if connection:
+                        while connection.remaining(time.monotonic())>0:
+                            if not eligible(identity) or QUEUE_CANCEL.wait(min(.5,connection.remaining(time.monotonic()))):return
+                    if QUEUE_CANCEL.is_set() or not eligible(identity):return
+                    job=connection.route(identity,preferred) if preferred and not block_enabled() else ""
+                    if automatic and REJOIN.get(identity,{}).get('attempts',0)>=REJOIN.get(identity,{}).get('max_attempts',3):
+                        job=""
+                    if reconnect:
+                        record(row["username"], "Reconexão · prioridade ao mesmo servidor" if job else "Reconexão · entrada normal")
+                    before=windows.running()
+                    if len(before)>=limit:
+                        if QUEUE_CANCEL.wait(.5):return
+                        continue
+                    sent_at=time.monotonic()
+                    record(row["username"], "Abertura solicitada")
+                    try:
+                        accounts.launch(row["username"], target_place, job=job, before_open=before_open)
+                        pid = wait_new_pid(before)
+                        BINDINGS[identity] = (pid, windows.process_stamp(pid))
+                        if before:
+                            for _ in range(3):
+                                if QUEUE_CANCEL.wait(1):
+                                    break
+                            current = windows.running()
+                            if pid in current and before.intersection(current):
+                                MULTI_OBSERVED = True
+                                record(row["username"], "Novo processo e instância anterior presentes · multi observado")
+                            else:
+                                record(row["username"], "Abertura enviada; múltiplas instâncias não confirmadas")
+                    except (ValueError,OSError) as error:
+                        with LOCK:STATUS[identity]=str(error)
+                        record(row["username"],str(error))
+                        return
+                    args=(row,identity,pid,profile,target_place,sent_at,previous_session,job)
+                    if slots>1 and not job and not block_enabled():
+                        task=threading.Thread(target=background,args=args,daemon=True)
+                        task.start()
+                        pending.tasks.append(task)
                         break
-                    QUEUE_CANCEL.wait(.5)
-                if confirmed:
+                    ok=confirm(*args)
+                    # Never replace a live process, an ambiguous handoff or a newly received heartbeat.
+                    if ok or not job or automatic or QUEUE_CANCEL.is_set() or block_enabled():break
                     with LOCK:
-                        STATUS[identity] = "Online"
-                    record(row["username"], "Nova sessão confirmada pelo heartbeat")
-                if not confirmed:
-                    if block_enabled() and not QUEUE_CANCEL.is_set():
-                        message = "BLOCK ACC: servidor não confirmado. Atualize o heartbeat e confira a conta."
-                        QUEUE_CANCEL.set()
-                    elif QUEUE_CANCEL.is_set():
-                        message = "Fila cancelada"
-                    elif pid in windows.running():
-                        message = "Roblox aberto, mas sem heartbeat confirmado"
-                    else:
-                        message = "Roblox encerrou antes de confirmar o heartbeat"
-                    with LOCK:
-                        STATUS[identity] = message
-                    record(row["username"], message)
-                    if QUEUE_CANCEL.is_set():
-                        break
+                        latest=LIVE.get(identity)
+                        if (latest and latest['received']>=sent_at) or pid in windows.running():break
+                        if BINDINGS.get(identity,(None,))[0]!=pid:break
+                        BINDINGS.pop(identity,None)
+                    record(row["username"],"Instância encerrou sem sinal · próxima tentativa")
 
         except (ValueError, OSError) as error:
             record("Fila", str(error))
         finally:
+            pending.finish()
             with LOCK:
                 for row in targets:
                     if STATUS.get(row["userId"], "").startswith(("Na fila", "Limite configurado")):
@@ -571,12 +624,13 @@ def start_job(value, *, remember_place=True):
                 if not remember_place:
                     for row in targets:
                         policy = REJOIN.get(row["userId"])
-                        if policy and guard is not None and not dispatched:
+                        if policy and not dispatched and (guard is not None or (connection and connection.paused(row['userId']))):
                             policy['attempts']=max(0,policy['attempts']-1)
                             policy['next']=time.monotonic()+retry_interval(policy)
-                            HB.event(row['userId'],'Abertura não iniciada · tentativa devolvida')
+                            if HB:HB.event(row['userId'],'Abertura não iniciada · tentativa devolvida')
                             try:save_profiles()
-                            except (ValueError,OSError):HB.event(None,'Falha ao salvar tentativas')
+                            except (ValueError,OSError):
+                                if HB:HB.event(None,'Falha ao salvar tentativas')
                         elif policy:
                             policy["next"] = time.monotonic() + min(3600, retry_interval(policy) * 2 ** min(max(0, policy["attempts"] - 1), 10))
                 WAITING = 0
@@ -1024,6 +1078,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def watch_once():
     with LOCK:
+        connection=getattr(FEATURES,'connection',None)
+        if connection:connection.update(REJOIN,time.monotonic())
         offline=bool(FEATURES and FEATURES.poll(REJOIN))
         modern=bool(HB and HB.c['new'])
         if HB:HB.tick(offline)
@@ -1033,6 +1089,7 @@ def watch_once():
             return
         now = time.monotonic()
         for identity, policy in REJOIN.items():
+            if connection and connection.paused(identity):continue
             beat = LIVE.get(identity)
             fault = bool(beat and beat.get("errorCode") in RECOVERY_ERROR_CODES and now - beat["received"] < 20)
             if modern:
