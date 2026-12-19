@@ -14,6 +14,7 @@ class Engine:
     def __init__(self,root,app):
         self.app=app
         self.root=root
+        self.personal=load(root/'personal-v1.json')
         from .presets import Modes
         self.modes=Modes(root,app)
         from .account_tools import settings

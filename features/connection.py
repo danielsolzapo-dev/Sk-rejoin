@@ -50,6 +50,7 @@ class Connection:
         self.path=Path(engine.root)/'connection-v1.json'
         try:self.data=validate({**DEFAULT,**load(self.path)})
         except (ValueError,TypeError,KeyError,AttributeError):self.data=validate(DEFAULT)
+        self.suspended=False
         self.current=set()
         self.held=set()
         self.resume={}
@@ -91,7 +92,7 @@ class Connection:
         self.current,self.held=scopes,held
 
     def paused(self,uid):
-        return (uid in self.held or self.affected(uid,self.scopes(time.strftime('%H:%M')))
+        return (self.suspended or uid in self.held or self.affected(uid,self.scopes(time.strftime('%H:%M')))
                 or self.resume.get(uid,0)>time.monotonic())
 
     def remaining(self,now):

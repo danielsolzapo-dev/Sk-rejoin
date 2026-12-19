@@ -907,13 +907,13 @@ class Desktop(WorkspaceUI):
     def ids(self):
         return [int(identity) for identity in self.table.selection()]
 
-    def action(self, path):
+    def action(self, path, targets=None):
         try:
             place = int(self.place.get().strip())
         except ValueError:
             self.notice.config(text=tr('ui_56087a9cfb50'))
             return
-        ids = self.ids()
+        ids = self.ids() if targets is None else targets
         if not ids:
             self.notice.config(text=tr('ui_0890e3632aa9'))
             return

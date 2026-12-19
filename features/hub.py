@@ -88,6 +88,8 @@ class Hub(Security, Organizer, Monitor):
                          ('Control-b','panel',lambda:panel.toggle(self)),('Control-z','undo',lambda:self.move(False)),
                          ('Control-y','undo',lambda:self.move(True))]:
             self.root.bind('<'+key+'>',lambda e,k=feature,f=fn:self.shortcut(e,k,f),add='+')
+        from .personal import Personal
+        self.personal=Personal(self)
         for key in ('<KeyPress>','<ButtonPress>','<Motion>'):
             self.root.bind_all(key,self.activity,add='+')
         self.root.bind('<Map>',self.mapped,add='+')
