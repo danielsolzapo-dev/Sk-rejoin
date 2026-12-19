@@ -18,6 +18,8 @@ class Engine:
         from .account_tools import settings
         self.account_options=settings(root)
         self.store=Store(root)
+        from .connection import Connection
+        self.connection=Connection(self)
         self.on=self.store.on
         self.root=root
         self.opts=self.store.options
