@@ -77,6 +77,8 @@ class Hub(Security, Organizer, Monitor):
         self.footer=self.label(ui.footer_line,'')
         self.footer.grid(row=0,column=3)
         self.install_preferences()
+        from .modes_ui import Controls
+        self.modes=Controls(self)
         self.refresh_tools()
         for key,feature,fn in [('Control-Shift-P','privacy',self.hide),('Control-m','mini',lambda:mini.show(self)),
                          ('Control-b','panel',lambda:panel.toggle(self)),('Control-z','undo',lambda:self.move(False)),
@@ -232,6 +234,7 @@ class Hub(Security, Organizer, Monitor):
 
     def refresh_tools(self):
         p=self.ui.palette
+        self.modes.refresh()
         self.head.config(bg=p['bg'])
         self.tools.config(bg=p['button'],fg=p['text'])
         self.menu.delete(0,'end')
@@ -270,6 +273,12 @@ class Hub(Security, Organizer, Monitor):
     def move(self,redo):
         if not redo and self.ui.removal_timer:
             self.ui.undo_remove()
+            return
+        if self.modes.busy:return
+        source=self.history.future if redo else self.history.previous
+        if source and source[-1][0]=='@mode':
+            _,old,new,_=source[-1]
+            self.modes.apply(new if redo else old,'history',redo=redo)
             return
         change=self.history.move(redo)
         if not change:return

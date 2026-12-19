@@ -44,6 +44,7 @@ def show(h):
                      ('Pausar tudo',lambda:h.action('Pausar',list(map(int,h.ui.rows)))),
                      ('Retomar tudo',lambda:h.action('Retomar',list(map(int,h.ui.rows)))),('Abrir painel',reveal)]:
         h.button(w,title,fn).pack(fill='x',padx=6,pady=2)
+    h.button(w,'Modos ▾',lambda:h.modes.menu.tk_popup(w.winfo_rootx(),w.winfo_rooty())).pack(fill='x',padx=6,pady=2)
     def opacity(v):
         h.options['opacity']=int(v)
         w.attributes('-alpha',int(v)/100)

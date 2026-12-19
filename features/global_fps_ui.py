@@ -90,6 +90,10 @@ class Section:
 
     def run(self,action,value=None):
         if self.busy:return
+        modes=getattr(self.ui.features,'modes',None)
+        if modes and modes.busy:
+            self.enabled.set(self.active)
+            return
         self.busy=True
         for w in (self.switch,self.entry,self.apply_button,self.restore_button):w.configure(state='disabled')
         limit=self.limiter
