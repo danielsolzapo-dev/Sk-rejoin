@@ -13,6 +13,8 @@ from .privacy import safe
 class Engine:
     def __init__(self,root,app):
         self.app=app
+        from .presets import Modes
+        self.modes=Modes(root,app)
         self.store=Store(root)
         self.on=self.store.on
         self.root=root

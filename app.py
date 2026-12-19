@@ -39,6 +39,16 @@ MULTI = "Preparando modo de instâncias."
 MULTI_HANDLE = None
 MULTI_OBSERVED = False
 FEATURES = None
+
+
+def mode_override():
+    modes = getattr(FEATURES, 'modes', None)
+    return modes.data['override'] if modes else {}
+
+
+def retry_interval(policy):
+    return mode_override().get('delay', policy['delay'])
+
 desktop_ui_path = accounts.ROOT / 'sk-ui.json'
 
 def multi_status():
@@ -77,11 +87,11 @@ def public_state(*, include_notices=True):
             next_in = None
             if policy and beat:
                 if policy["attempts"] < policy["max_attempts"]:
-                    next_in = max(0, round(max(beat["received"] + policy["delay"], policy["next"]) - now))
-                    if next_in > 0 and (age is None or age >= policy["delay"]):
+                    next_in = max(0, round(max(beat["received"] + retry_interval(policy), policy["next"]) - now))
+                    if next_in > 0 and (age is None or age >= retry_interval(policy)):
                         status = "Aguardando retry"
             if FEATURES and FEATURES.on('internet') and FEATURES.link.offline and policy:
-                next_in=max(0,round(max(policy['next'],(beat or {}).get('received',0)+policy['delay'])-FEATURES.link.since))
+                next_in=max(0,round(max(policy['next'],(beat or {}).get('received',0)+retry_interval(policy))-FEATURES.link.since))
             if FEATURES and FEATURES.on('causes') and identity in FEATURES.delayed:
                 row['cause']=FEATURES.delayed[identity][0][0]
             binding = BINDINGS.get(identity)
@@ -514,7 +524,10 @@ def start_job(value, *, remember_place=True):
                     record(row["username"], str(error))
                     break
                 dimensions = profile if value.get("use_profiles", True) else {}
+                dimensions = mode_override() or dimensions
                 size = windows.compact(pid, dimensions.get("width", settings["width"]), dimensions.get("height", settings["height"]), time.monotonic() + 15)
+                if getattr(FEATURES, 'modes', None):
+                    FEATURES.io.submit(FEATURES.modes.after_open)
                 with LOCK:
                     STATUS[identity] = "Aguardando heartbeat"
                 record(row["username"], f"Janela medida em {size[0]} × {size[1]} px" if size else "Janela compacta não confirmada")
@@ -560,12 +573,12 @@ def start_job(value, *, remember_place=True):
                         policy = REJOIN.get(row["userId"])
                         if policy and guard is not None and not dispatched:
                             policy['attempts']=max(0,policy['attempts']-1)
-                            policy['next']=time.monotonic()+policy['delay']
+                            policy['next']=time.monotonic()+retry_interval(policy)
                             HB.event(row['userId'],'Abertura não iniciada · tentativa devolvida')
                             try:save_profiles()
                             except (ValueError,OSError):HB.event(None,'Falha ao salvar tentativas')
                         elif policy:
-                            policy["next"] = time.monotonic() + min(3600, policy["delay"] * 2 ** min(max(0, policy["attempts"] - 1), 10))
+                            policy["next"] = time.monotonic() + min(3600, retry_interval(policy) * 2 ** min(max(0, policy["attempts"] - 1), 10))
                 WAITING = 0
                 if FEATURES:FEATURES.queue=[]
                 BUSY = False
@@ -1026,7 +1039,7 @@ def watch_once():
                 signal=HB.signals.get(identity)
                 if not signal or signal.state!=LOST or signal.good or now<max(policy["next"],HB.safe):continue
                 if identity in HB.invalid or signal.conflict:continue
-                if beat and now-beat['received']<policy['delay']:continue
+                if beat and now-beat['received']<retry_interval(policy):continue
                 binding=BINDINGS.get(identity)
                 alive=windows.same_process(*binding) if binding else None
                 waiting=signal.confirm_at is None
@@ -1041,7 +1054,7 @@ def watch_once():
                     continue
                 fault=False
             decision=FEATURES.decision(identity,policy,beat,BINDINGS.get(identity),now) if FEATURES else None
-            if decision is False or (not modern and decision is None and (not beat or (not fault and now - beat["received"] < policy["delay"]) or now < policy["next"])):
+            if decision is False or (not modern and decision is None and (not beat or (not fault and now - beat["received"] < retry_interval(policy)) or now < policy["next"])):
                 continue
             if policy["attempts"] >= policy["max_attempts"]:
                 STATUS[identity] = "Limite de tentativas atingido · reative para tentar novamente"
@@ -1053,7 +1066,7 @@ def watch_once():
             if modern:
                 HB.event(identity,'Confirmação concluída · queda confirmada' if binding else 'Sinal ausente após segunda janela')
             policy["attempts"] += 1
-            policy["next"] = now + min(3600, policy["delay"] * 2 ** min(policy["attempts"] - 1, 10))
+            policy["next"] = now + min(3600, retry_interval(policy) * 2 ** min(policy["attempts"] - 1, 10))
             save_profiles()
             try:
                 record(str(identity), f"Reconexão {policy['attempts']}/{policy['max_attempts']}")
