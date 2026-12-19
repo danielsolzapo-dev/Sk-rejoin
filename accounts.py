@@ -291,6 +291,20 @@ def load_session(username):
         return value,secret
     except Exception:raise ValueError('Sessão protegida indisponível. Adicione a conta novamente neste usuário Windows.') from None
 
+def linked_status(uid,username,saved):
+    """Read-only status for a previously linked account. Never request a launch ticket."""
+    try:
+        account,session=load_session(username)
+        if account.get('userId')!=uid or account.get('saved')!=saved:return 'unknown'
+        code,_,raw=request_roblox('identity',session['cookie'],session.get('ua',''))
+        if code==401:return 'invalid'
+        if code==429:return 'limited'
+        if code==200 and json.loads(raw).get('id')==uid:return 'valid'
+    except (ValueError,OSError,KeyError,TypeError,AttributeError):
+        pass
+    return 'unknown'
+
+
 def open_game(uri):os.startfile(uri)
 
 class LaunchCancelled(ValueError):pass
