@@ -1,4 +1,19 @@
-# SK Rejoin • Interface violeta
+# SK Rejoin · Nova e Clássica
+
+No Windows, feche a outra instância do SK Rejoin. Abra o PowerShell na pasta que contém app.py. Com Python, Tk e os requisitos instalados, execute `python app.py`. Para uma instalação nova, veja os comandos abaixo.
+
+A tela inicial usa Nova, clara e em modo Lista até a primeira escolha. No canto superior direito use Clássica para voltar à versão anterior. No cabeçalho da Clássica, clique em Interface: Nova para retornar. As opções ficam em `%LOCALAPPDATA%\RejoinDesk\sk-ui.json` junto das preferências visuais. A Nova mantém a própria paleta, o modo de exibição e a escolha de recolher o gráfico. Contas, favoritos e seleção usam o mesmo estado nas duas telas.
+
+## Usar a Nova
+
+- Clique na linha para selecionar, na caixa para alternar uma conta ou use Ctrl e Shift. Use a estrela para favoritar. Na Grade, arraste para reordenar. O botão direito abre as ações existentes.
+- Use Ctrl+F para pesquisar e Ctrl+K para a paleta de comandos. Grupos também oferece as visões disponíveis. Recursos, Modos e Utilitários ficam na parte inferior esquerda.
+- O painel à direita usa as ações do app. Clique em editar ao lado de Place ID para definir o destino de abertura. As configurações dos perfis continuam valendo.
+- O gráfico diário mostra contagens observadas nesta execução, com uma amostra por minuto. O sinal é uma escala de recência do Heartbeat. Até 5, 10, 15 e menos de 20 segundos correspondem a 4, 3, 2 e 1 barras. O painel resume os últimos 60 segundos em grupos de três segundos. Períodos sem amostras não recebem valores inventados.
+- A barra lateral abre as janelas originais de diagnóstico, atividade, atualizações, configurações e informações. A Clássica conserva seus temas. Montserrat e Open Sans são usadas quando disponíveis, com Segoe UI como alternativa.
+- Para executar o teste isolado, use `python tests/test_dashboard.py`. O teste usa apenas perfis temporários, dados fictícios e ações externas simuladas.
+
+## Base da interface clássica
 
 Esta cópia usa Python com Tk no Windows. Base local da branch ui/grade-violeta, derivada de ui/visual-03-on-0.15.4 no commit 68d905d (0.15.8). A documentação abaixo descreve a interface anterior.
 
