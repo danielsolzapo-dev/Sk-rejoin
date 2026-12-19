@@ -53,6 +53,33 @@ def test():
             spin(root)
             assert 'DemoUser' not in ui.table.set('10001','account')
             h.hide()
+            tools=h.account_tools
+            ui.hb.invalid.add(10002)
+            tools.render()
+            assert '10002' in tools.issues and '(1)' in tools.tab.cget('text')
+            tools.ignore('10002')
+            assert not tools.issues
+            ui.hb.invalid.clear()
+            tools.view('DemoUser001 sem:apelido')
+            assert len(ui.table.get_children())==0
+            tools.view('DemoUser10001 sem:apelido')
+            assert ui.table.get_children()==('10001',)
+            with patch.object(h,'ask',return_value='Visão teste'):
+                tools.save_view()
+            assert 'Visão teste' in tools.cfg['views']
+            ui.command_palette()
+            spin(root,.1)
+            for w in root.winfo_children():
+                if isinstance(w,tk.Toplevel) and w.winfo_viewable():w.withdraw()
+            tools.view('')
+            ui.table.selection_set('10001')
+            for fn in [tools.audit,tools.sheet_dialog,tools.settings,tools.open_issues]:
+                windows=set(root.winfo_children())
+                fn()
+                spin(root,.05)
+                for w in set(root.winfo_children())-windows:
+                    if isinstance(w,tk.Toplevel):w.destroy()
+            assert not errors,errors
             # The status bar and the new preset selector must fit every palette.
             h.modes.metrics.system=Mock(return_value=dict(cpu=22,ram=60,disk=31,battery=False))
             h.modes.save(monitor=True)
@@ -70,6 +97,7 @@ def test():
                         spin(root,.42)
                         deck=ui.deck
                         assert len(ui.table.get_children())==110
+                        assert tools.views.winfo_viewable()
                         assert h.modes.footer.winfo_viewable() and h.modes.header.winfo_viewable()
                         assert h.modes.header.cget('bg')==ui.palette['button']
                         assert deck.panel.find_withtag('skin'),(mode,view,ui.table.selection(),h.media.targets,errors)
@@ -89,6 +117,7 @@ def test():
                         spin(root,.04)
                         assert not deck.panel.find_withtag('skin')
                         if view!='Compacto':assert not deck.cards.find_withtag('headshot')
+                        assert not tools.views.winfo_viewable()
                         assert not h.media.face('10001')
                         assert any(deck.panel.itemcget(i,'text')=='DE' for i in deck.panel.find_all() if deck.panel.type(i)=='text')
                         h.hide()
