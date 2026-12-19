@@ -451,7 +451,9 @@ def start_job(value, *, remember_place=True):
                     HB.signals[identity]=Signal(time.monotonic())
                     HB.paused.discard(identity)
                 dispatched=True
-                if connection:connection.sent(identity,job)
+                if connection:
+                    connection.closed.pop(identity,None)
+                    connection.sent(identity,job)
                 return True
         def confirm(row,identity,pid,profile,target_place,sent_at,previous_session,requested):
             dimensions = profile if value.get("use_profiles", True) else {}
@@ -468,9 +470,13 @@ def start_job(value, *, remember_place=True):
                 with LOCK:
                     beat = LIVE.get(identity)
                     confirmed = bool(beat and beat["received"] >= sent_at and beat["place"] == target_place and beat["session"] != previous_session and
+                                     (not requested or not beat.get('errorCode') and beat.get('failedJobId')!=requested) and
                                      server_confirmed(identity, beat))
                 if confirmed:
                     break
+                if requested and beat and beat['received']>=sent_at and (beat.get('errorCode') or beat.get('failedJobId')==requested):
+                    record(row['username'],'Servidor anterior não confirmado · sinal de falha recebido')
+                    return False
                 if requested and pid not in windows.running():break
                 QUEUE_CANCEL.wait(.5)
             if confirmed:
@@ -519,6 +525,11 @@ def start_job(value, *, remember_place=True):
                 binding = BINDINGS.get(identity)
                 if not eligible(identity):break
                 prior=LIVE.get(identity)
+                if connection:
+                    if automatic and not prior:
+                        prior=connection.retry_target(identity,REJOIN.get(identity))
+                    else:
+                        connection.closed.pop(identity,None)
                 if value.get("recover"):
                     if binding and windows.same_process(*binding):
                         windows.close_bound(*binding)
@@ -605,11 +616,16 @@ def start_job(value, *, remember_place=True):
                         break
                     ok=confirm(*args)
                     # Never replace a live process, an ambiguous handoff or a newly received heartbeat.
-                    if ok or not job or automatic or QUEUE_CANCEL.is_set() or block_enabled():break
+                    if ok or not job or QUEUE_CANCEL.is_set() or block_enabled():break
                     with LOCK:
                         latest=LIVE.get(identity)
                         if (latest and latest['received']>=sent_at) or pid in windows.running():break
                         if BINDINGS.get(identity,(None,))[0]!=pid:break
+                        if automatic:
+                            # Keep routing metadata only. Never fabricate a signal or bypass the watcher.
+                            if identity in REJOIN and not latest:
+                                connection.closed[identity]=(REJOIN[identity],dict(place=target_place,jobId=job))
+                            break
                         BINDINGS.pop(identity,None)
                     record(row["username"],"Instância encerrou sem sinal · próxima tentativa")
 
@@ -1111,7 +1127,13 @@ def watch_once():
                     continue
                 fault=False
             decision=FEATURES.decision(identity,policy,beat,BINDINGS.get(identity),now) if FEATURES else None
-            if decision is False or (not modern and decision is None and (not beat or (not fault and now - beat["received"] < retry_interval(policy)) or now < policy["next"])):
+            pending_route=connection.retry_target(identity,policy) if connection else None
+            if decision is False:continue
+            if not modern and decision is None:
+                if not beat and not pending_route:continue
+                if beat and not fault and now-beat['received']<retry_interval(policy):continue
+                if now<policy['next']:continue
+            if pending_route and not beat and now<policy['next']:
                 continue
             if policy["attempts"] >= policy["max_attempts"]:
                 STATUS[identity] = "Limite de tentativas atingido · reative para tentar novamente"

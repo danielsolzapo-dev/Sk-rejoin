@@ -55,6 +55,11 @@ class Connection:
         self.resume={}
         self.last=None
         self.attempts={}
+        self.closed={}
+
+    def retry_target(self,uid,policy):
+        owner,target=self.closed.get(uid,(None,None))
+        return target if policy is not None and owner is policy else None
 
     def save(self,**changes):
         next_data=validate({**self.data,**changes})
@@ -70,6 +75,7 @@ class Connection:
         return '' in scopes or self.engine.store.data['members'].get(str(uid)) in scopes
 
     def update(self,policies,now,clock=None):
+        self.closed={k:v for k,v in self.closed.items() if policies.get(k) is v[0]}
         scopes=self.scopes(clock or time.strftime('%H:%M'))
         for entering,changes in ((True,scopes-self.current),(False,self.current-scopes)):
             for key in sorted(changes):

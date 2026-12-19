@@ -76,6 +76,22 @@ def check(tmp):
     wait()
     assert calls==[(1,'job-1'),(1,'job-1'),(1,'')] and a.STATUS[1]=='Online',calls
     assert a.GLOBAL_FPS.before_open.call_count==3
+    # A classic fault clears LIVE. A closed PID may retry only after cooldown, with the same profile.
+    calls.clear()
+    a.BINDINGS.clear()
+    a.BINDINGS[1]=(101,42)
+    a.LIVE[1]=dict(beat,errorCode=773,received=time.monotonic())
+    a.watch_once()
+    wait()
+    assert not a.LIVE and calls==[(1,'job-1')]
+    a.watch_once()
+    assert len(calls)==1 and not a.BUSY
+    for i in range(2):
+        a.REJOIN[1]['next']=0
+        a.watch_once()
+        wait()
+    assert calls==[(1,'job-1'),(1,'job-1'),(1,'')] and a.REJOIN[1]['attempts']==3,calls
+    assert not c.closed and a.STATUS[1]=='Online'
     # PID discovery remains serial. Two confirmed bindings may wait concurrently.
     calls.clear()
     a.LIVE.clear()
