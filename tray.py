@@ -1,5 +1,5 @@
 """Tray presentation. OS/file work is outside Tk; menu actions use its event queue."""
-from ui_text import tr
+from ui_text import tr,display
 from queue import Empty, Queue
 from threading import Thread
 
@@ -20,7 +20,7 @@ def attach(root, assets, callbacks=None, state=None, preferences=None):
             items = [(tr('ui_25de7deebb0e'), 'toggle'), (tr('ui_d98fa42977b6'), 'pause'), (tr('ui_240f5d622131'), 'reconnect'), (tr('ui_7b5d3cf0ada7'), 'config'), (tr('ui_dbdc71231635'), 'updates'), (tr('ui_3ffa2a9e9b4d'), 'exit')]
             if 'mini' in callbacks:
                 items.insert(-1,('Mini janela','mini'))
-            icon = pystray.Icon('sk-rejoin', image, tr('ui_4176882510c1'), pystray.Menu(*[pystray.MenuItem(label, post(action), default=action == 'toggle', visible=(lambda _:bool(preferences and preferences().get('mini'))) if action=='mini' else True) for label, action in items]))
+            icon = pystray.Icon('sk-rejoin', image, tr('ui_4176882510c1'), pystray.Menu(*[pystray.MenuItem(display(label), post(action), default=action == 'toggle', visible=(lambda _:bool(preferences and preferences().get('mini'))) if action=='mini' else True) for label, action in items]))
             holder['icon'] = icon
             holder['image'] = image
             icon.run_detached()

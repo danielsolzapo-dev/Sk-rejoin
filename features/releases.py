@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tkinter as tk
 import update
+from ui_text import display
 
 
 def notes(page):
@@ -22,7 +23,7 @@ def controls(h,body):
     back=h.button(body,'Voltar para a versão anterior',rollback)
     back.pack(anchor='w',pady=6)
     back.config(state='disabled')
-    status=h.label(body,'Disponível após atualização da edição instalada.')
+    status=h.label(body,display('Disponível após atualização da edição instalada.'))
     status.pack(anchor='w')
     def ready(old):
         if old and back.winfo_exists():
@@ -32,9 +33,9 @@ def controls(h,body):
     panel=tk.Frame(body,bg=ui.palette['surface'])
     page=1
     def fetch():
-        more.config(state='disabled',text='Carregando…')
+        more.config(state='disabled',text=display('Carregando…'))
         def failed(_):
-            if more.winfo_exists():more.config(state='normal',text='Tentar carregar notas novamente')
+            if more.winfo_exists():more.config(state='normal',text=display('Tentar carregar notas novamente'))
         def show(rows):
             nonlocal page
             if not panel.winfo_exists():return
@@ -49,7 +50,7 @@ def controls(h,body):
                 label.config(wraplength=460,justify='left')
                 label.pack(anchor='w',padx=9,pady=5)
             page+=1
-            more.config(state='normal' if len(rows)==10 else 'disabled',text='Mais versões' if len(rows)==10 else 'Fim das notas')
+            more.config(state='normal' if len(rows)==10 else 'disabled',text=display('Mais versões' if len(rows)==10 else 'Fim das notas'))
         h.work(lambda:notes(page),show,failed=failed)
     more=h.button(body,'Notas das versões no GitHub',fetch)
     more.pack(anchor='w',pady=8)

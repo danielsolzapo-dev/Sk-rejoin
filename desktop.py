@@ -116,22 +116,22 @@ class Desktop(WorkspaceUI):
         for title, action in ((tr('ui_9e77511a41de'), self.password_dialog), (tr('ui_3b85b826d713'), self.import_dialog), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_b6ae7ef07df1'), self.remove)):
             accounts_menu.add_command(label=display(title), command=action)
         accounts_menu.add_separator()
-        accounts_menu.add_command(label=tr('export_cookie_menu'), command=lambda: self.export_account('cookie'))
-        accounts_menu.add_command(label=tr('export_combined_menu'), command=lambda: self.export_account('combined'))
+        accounts_menu.add_command(label=display(tr('export_cookie_menu')), command=lambda: self.export_account('cookie'))
+        accounts_menu.add_command(label=display(tr('export_combined_menu')), command=lambda: self.export_account('combined'))
         accounts_menu.add_separator()
-        accounts_menu.add_command(label=tr('ui_8041ee4c59fa'), command=root.destroy)
-        menubar.add_cascade(label=tr('ui_88235861896f'), menu=accounts_menu)
+        accounts_menu.add_command(label=display(tr('ui_8041ee4c59fa')), command=root.destroy)
+        menubar.add_cascade(label=display(tr('ui_88235861896f')), menu=accounts_menu)
         utilities = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
         for title, action in ((tr('ui_eb4d4196e7cc'), self.heartbeat), (tr('ui_bea29e92ac2b'), self.history), (tr('ui_7e96f97a3fbf'), self.auth_check), (tr('ui_040835e837a6'), self.diagnostic), (tr('ui_7c87e63a566b'), self.fps_dialog), (tr('ui_05744e4e7ae0'), self.show_optimization), (tr('ui_cfeb11c07f77'), self.updates)):
             utilities.add_command(label=display(title), command=action)
-        menubar.add_cascade(label=tr('ui_04bf24f351a0'), menu=utilities)
+        menubar.add_cascade(label=display(tr('ui_04bf24f351a0')), menu=utilities)
         view_menu = tk.Menu(menubar, tearoff=False, bg=PANEL, fg=TEXT)
-        view_menu.add_command(label=tr('ui_1326845d5435'), command=self.toggle_compact)
-        view_menu.add_command(label=tr('ui_782a015bd0fa'), command=self.toggle_controls)
+        view_menu.add_command(label=display(tr('ui_1326845d5435')), command=self.toggle_compact)
+        view_menu.add_command(label=display(tr('ui_782a015bd0fa')), command=self.toggle_controls)
         self.detail_columns = tk.BooleanVar(value=False)
-        view_menu.add_checkbutton(label=tr('ui_b430235815cd'), variable=self.detail_columns, command=self.set_list_columns)
-        menubar.add_cascade(label=tr('ui_46b613becea0'), menu=view_menu)
-        menubar.add_command(label=tr('ui_871f24c4cdaf'), command=self.show_config)
+        view_menu.add_checkbutton(label=display(tr('ui_b430235815cd')), variable=self.detail_columns, command=self.set_list_columns)
+        menubar.add_cascade(label=display(tr('ui_46b613becea0')), menu=view_menu)
+        menubar.add_command(label=display(tr('ui_871f24c4cdaf')), command=self.show_config)
         self.menubar = menubar
         style.layout('Workspace.TNotebook.Tab', [])
         self.tabs = ttk.Notebook(self.main_area, style='Workspace.TNotebook')
@@ -162,9 +162,9 @@ class Desktop(WorkspaceUI):
         self.add_arrow = tk.Menubutton(add_group, text='▾', bg='#414141', fg=TEXT, activebackground='#555555', activeforeground=TEXT, relief='raised', bd=1, padx=5, pady=2, cursor='hand2', direction='above')
         self.add_arrow.pack(side='left')
         self.add_menu = tk.Menu(self.add_arrow, tearoff=False, bg=PANEL, fg=TEXT)
-        self.add_menu.add_command(label=tr('ui_d8cf60d31b95'), command=self.manual_dialog)
-        self.add_menu.add_command(label=tr('ui_e8bfe534e6f3'), command=self.password_dialog)
-        self.add_menu.add_command(label=tr('ui_524cf50b5df5'), command=self.import_dialog)
+        self.add_menu.add_command(label=display(tr('ui_d8cf60d31b95')), command=self.manual_dialog)
+        self.add_menu.add_command(label=display(tr('ui_e8bfe534e6f3')), command=self.password_dialog)
+        self.add_menu.add_command(label=display(tr('ui_524cf50b5df5')), command=self.import_dialog)
         self.add_arrow.configure(menu=self.add_menu)
         for title, action in ((tr('ui_4bd4ea834263'), self.remove), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_6dd94e23a8f9'), self.connection_details)):
             self.button(toolbar, title, action).pack(side='left', padx=(0, 5))
@@ -272,8 +272,8 @@ class Desktop(WorkspaceUI):
         for title, action in ((tr('ui_ac1bfe35e71d'), self.show_search), (tr('ui_e282d008dca7'), self.connection_details), (tr('ui_bea29e92ac2b'), self.history), (tr('ui_7e96f97a3fbf'), self.auth_check), (tr('ui_040835e837a6'), self.diagnostic), ('FPS', self.fps_dialog), (tr('ui_05744e4e7ae0'), self.show_optimization), (tr('ui_cfeb11c07f77'), self.updates), (tr('ui_8366d72b4661'), self.select_all), (tr('ui_6fc2e4220f00'), lambda: self.run('/cancel', {}))):
             tools_menu.add_command(label=display(title), command=action)
         tools_menu.add_separator()
-        tools_menu.add_command(label=tr('ui_1326845d5435'), command=self.toggle_compact)
-        tools_menu.add_checkbutton(label=tr('ui_b430235815cd'), variable=self.detail_columns, command=self.set_list_columns)
+        tools_menu.add_command(label=display(tr('ui_1326845d5435')), command=self.toggle_compact)
+        tools_menu.add_checkbutton(label=display(tr('ui_b430235815cd')), variable=self.detail_columns, command=self.set_list_columns)
         self.tools_button = tools
         tools.configure(menu=tools_menu)
         tools.pack(side='left', fill='x', expand=True)
@@ -1051,8 +1051,8 @@ class Desktop(WorkspaceUI):
         for title, action in ((tr('ui_535bc78c9148'), self.launch), (tr('ui_64d04acedf37'), lambda: self.action('/reconnect')), (tr('ui_f00fa760c1ff'), self.close_selected), (tr('ui_0eecac926ef6'), lambda: self.action('/pause')), (tr('ui_64feb1dcfd4a'), self.rejoin), (tr('ui_4dc412e47058'), lambda: self.copy_account('username')), (tr('ui_e4b299310335'), lambda: self.copy_account('userId')), (tr('ui_6dd94e23a8f9'), self.connection_details), (tr('ui_4bd4ea834263'), self.remove)):
             menu.add_command(label=display(title), command=action)
         menu.add_separator()
-        menu.add_command(label=tr('export_cookie_menu'), command=lambda: self.export_account('cookie'))
-        menu.add_command(label=tr('export_combined_menu'), command=lambda: self.export_account('combined'))
+        menu.add_command(label=display(tr('export_cookie_menu')), command=lambda: self.export_account('cookie'))
+        menu.add_command(label=display(tr('export_combined_menu')), command=lambda: self.export_account('combined'))
         theme.apply(menu, self.palette, getattr(self, 'ui_scale', 1.0))
         try:
             menu.tk_popup(event.x_root, event.y_root)
@@ -1312,7 +1312,7 @@ class Desktop(WorkspaceUI):
 
     def add_tray(self, hide):
         utilities=self.root.nametowidget(self.menubar.entrycget(1,'menu'))
-        utilities.add_command(label=tr('ui_65d2e388ad8c'),command=hide)
+        utilities.add_command(label=display(tr('ui_65d2e388ad8c')),command=hide)
 
     def history(self):
 

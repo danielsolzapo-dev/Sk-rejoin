@@ -94,11 +94,12 @@ def resolve():
 
 def settings(h):
     from tkinter import filedialog
+    from ui_text import display
     if h.locked:return
     source=h.engine.root
     body=h.ui.dialog('Pasta de dados')
     def label(value):
-        w=h.label(body,value)
+        w=h.label(body,display(value))
         w.configure(wraplength=475,justify='left')
         w.pack(fill='x',pady=8)
         return w

@@ -68,7 +68,7 @@ class Hub(Security, Organizer, Monitor):
         self.menu=tk.Menu(self.tools,tearoff=False)
         utilities=self.root.nametowidget(ui.menubar.entrycget(1,'menu'))
         self.submenu=tk.Menu(utilities,tearoff=False)
-        utilities.add_cascade(label='Recursos',menu=self.submenu)
+        utilities.add_cascade(label=display('Recursos'),menu=self.submenu)
         self.tools.config(menu=self.menu)
         self.tools.pack(side='right')
         self.groupbar=tk.Frame(ui.filters_frame.master)
@@ -202,11 +202,11 @@ class Hub(Security, Organizer, Monitor):
         for page,name,keys in [(ui.general_page,'Segurança e estabilidade',list(NAMES)[:5]),
                 (ui.general_page,'Organização',list(NAMES)[5:11]),(ui.advanced_page,'Monitoramento e avisos',list(NAMES)[11:20]),
                 (ui.appearance_page,'Imagens e interface',list(NAMES)[20:])]:
-            box=tk.LabelFrame(page,text=name,padx=8,pady=8)
+            box=tk.LabelFrame(page,text=display(name),padx=8,pady=8)
             box.pack(fill='x',padx=12,pady=8)
             for i,key in enumerate(keys):
                 var=self.variables[key]=tk.BooleanVar(box,self.on(key))
-                check=tk.Checkbutton(box,text=NAMES[key],variable=var,command=lambda k=key:self.change(k),anchor='w')
+                check=tk.Checkbutton(box,text=display(NAMES[key]),variable=var,command=lambda k=key:self.change(k),anchor='w')
                 check.grid(row=i//2,column=i%2,sticky='ew')
                 if key=='resources' and not __import__('features.resources',fromlist=['psutil']).psutil:
                     check.grid_remove()
@@ -266,8 +266,8 @@ class Hub(Security, Organizer, Monitor):
         for menu in (self.menu,self.submenu):menu.add_command(label=display('Conexão e fila'),command=self.connection_ui.show)
         for label,action in self.account_tools.commands():
             self.menu.add_command(label=label,command=action)
-        self.submenu.add_command(label='Configurar recursos',command=self.ui.show_config)
-        self.menu.add_command(label='Configurar recursos',command=self.ui.show_config)
+        self.submenu.add_command(label=display('Configurar recursos'),command=self.ui.show_config)
+        self.menu.add_command(label=display('Configurar recursos'),command=self.ui.show_config)
         self.quick.config(bg=p['surface'])
         for w in self.quick.winfo_children():
             if w is not self.health:w.destroy()

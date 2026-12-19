@@ -40,7 +40,7 @@ class Catalog(ast.NodeTransformer):
 for name in ('desktop.py','ui_workspace.py','tray.py','ui_services.py'):
     path=Path(name);tree=Catalog().visit(ast.parse(path.read_text()));ast.fix_missing_locations(tree)
     tree.body=[node for node in tree.body if not (isinstance(node,ast.ImportFrom) and node.module=='ui_text')]
-    tree.body.insert(1,ast.ImportFrom(module='ui_text',names=[ast.alias(name='tr')],level=0))
+    tree.body.insert(1,ast.ImportFrom(module='ui_text',names=[ast.alias(name='tr'),ast.alias(name='display')],level=0))
     path.write_text(ast.unparse(tree)+'\n')
-Path('ui_text.py').write_text('"""Central pt-BR presentation catalog. No disk access from widget callbacks."""\nCATALOG = '+repr(catalog)+'\n\ndef tr(key, **values):\n    return CATALOG.get(key,key).format(**values)\n')
+Path('lang_pt_br.py').write_text('"""Central pt-BR presentation catalog. No disk access from widget callbacks."""\nCATALOG = '+repr(catalog)+'\n\ndef tr(key, **values):\n    return CATALOG.get(key,key).format(**values)\n')
 print('Catalog:',len(catalog),'entries')
