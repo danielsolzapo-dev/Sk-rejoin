@@ -41,9 +41,13 @@ def run(tmp):
             m=h.modes
             spin(root,.7)
             def settle():
+                import time
                 spin(root,.5)
+                deadline=time.monotonic()+6
+                while (m.busy or m.configuring or m.sampling) and not errors and time.monotonic()<deadline:
+                    spin(root,.05)
                 assert not errors,errors
-                assert not m.busy and not m.configuring
+                assert not m.busy and not m.configuring and not m.sampling
             m.preview('Equilibrado')
             settle()
             assert b'>60<' in xml.read_bytes() and not ui.hb_new.get()
