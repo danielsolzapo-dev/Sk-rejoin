@@ -79,4 +79,7 @@ def check(tmp):
 
 
 if __name__=='__main__':
-    with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,LOCALAPPDATA=tmp):check(Path(tmp))
+    with tempfile.TemporaryDirectory() as tmp:
+        # Windows runners can supply TEMP in 8.3 form. Test with the actual local path.
+        folder=Path(tmp).resolve(strict=True)
+        with patch.dict(os.environ,LOCALAPPDATA=str(folder)):check(folder)

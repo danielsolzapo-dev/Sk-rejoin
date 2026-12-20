@@ -25,6 +25,9 @@ def test():
                    jobId='example',profile={'place':123456}) for i in range(10001,10111)]
         with patch.object(Desktop,'refresh'),patch.object(Desktop,'check_startup_update'),patch.object(Desktop,'dispatch',dispatch),patch.object(media.avatars,'batch',lambda _,ids,body,cancelled:{i:(Image.new('RGBA',(96,96),'cyan'),86400) for i in ids}),patch.object(media.games,'names',lambda _,ids:{i:'Demo' for i in ids}),patch.object(media.games,'game',lambda *_:('Game',None)),patch.object(engine,'note'):
             ui=Desktop(root,49327,'fixture',ROOT,{'place':123456})
+            # This matrix exercises the expanded panel (it auto-hides below 1000 px).
+            root.maxsize(2600,1800)
+            root.geometry('1280x760+0+0')
             from heartbeat.monitor import Monitor
             with patch.object(app.accounts,'accounts',return_value=rows):
                 ui.hb=Monitor(app)
@@ -100,6 +103,10 @@ def test():
                         assert tools.views.winfo_viewable()
                         assert h.modes.footer.winfo_viewable() and h.modes.header.winfo_viewable()
                         assert h.modes.header.cget('bg')==ui.palette['button']
+                        assert deck.panel.winfo_ismapped(),(root.geometry(),ui.compact_panel.master.winfo_width())
+                        deadline=time.monotonic()+3
+                        while not deck.panel.find_withtag('skin') and time.monotonic()<deadline:
+                            spin(root,.03)
                         assert deck.panel.find_withtag('skin'),(mode,view,ui.table.selection(),h.media.targets,errors)
                         if view=='Compacto':
                             assert h.media.compact and all(h.media.face(k) for k in h.media.compact)
