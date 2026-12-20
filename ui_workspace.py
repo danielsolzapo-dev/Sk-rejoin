@@ -182,18 +182,22 @@ class WorkspaceUI(RefinedUI):
             if getattr(self,'dashboard',None):self.dashboard.schedule()
         if mode not in ('classic', 'violet', 'blue', 'mint', 'pink', 'red', 'orange', 'black', 'white', 'custom'):
             mode = 'violet'
+        if mode in ('black', 'white'):
+            self.ui_prefs['novaDark'] = mode == 'black'
         self.ui_prefs['theme'] = mode
         self.theme_choice.set(mode)
         self.apply_theme(mode)
         self.persist_ui()
 
     def apply_custom_accent(self):
-        value = self.custom_accent.get().strip()
+        value = '#' + self.custom_accent.get().strip().removeprefix('#')
         if re.fullmatch(r'#[0-9a-fA-F]{3}', value):
             value = '#' + ''.join(c*2 for c in value[1:])
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', value):
             show_message(self,'showerror','Cor personalizada', 'Informe uma cor hexadecimal válida, por exemplo #8B5CF6.', parent=self.settings_window)
             return
+        self.custom_accent.delete(0, 'end')
+        self.custom_accent.insert(0, value.upper())
         self.ui_prefs['customAccent'] = value.upper()
         self.choose_theme('custom')
 
@@ -266,6 +270,8 @@ class WorkspaceUI(RefinedUI):
         self.refresh_appearance_cards()
         if hasattr(self,'features'):self.features.refresh_tools()
         if hasattr(self, 'deck'): self.deck.update()
+        if getattr(self, 'dashboard', None):
+            self.dashboard.schedule()
 
     def rounded_button(self, parent, text, action, primary=False, nav=False, width=None, height=None):
         buttons = getattr(self, 'settings_buttons', None)
@@ -619,14 +625,16 @@ class WorkspaceUI(RefinedUI):
         self.custom_accent = tk.Entry(custom_row, width=10)
         self.custom_accent.insert(0, self.ui_prefs.get('customAccent', '#8B5CF6'))
         self.custom_accent.pack(side='left', padx=(10, 6), ipady=4)
-        self.settings_button(custom_row, 'Aplicar', self.apply_custom_accent, True).pack(side='left')
+        self.apply_hex_button = self.settings_button(custom_row, 'Aplicar HEX', self.apply_custom_accent, True)
+        self.apply_hex_button.pack(side='left')
+        self.custom_accent.bind('<Return>', lambda event: self.apply_custom_accent())
         from tkinter import colorchooser
         def draft(value):
             self.custom_accent.delete(0,'end')
             self.custom_accent.insert(0,value)
             preview_hex()
         def preview_hex(event=None):
-            value=self.custom_accent.get().strip()
+            value='#'+self.custom_accent.get().strip().removeprefix('#')
             if re.fullmatch(r'#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})',value):
                 sample.config(bg=value)
                 self.draw_sample(value)
@@ -638,6 +646,9 @@ class WorkspaceUI(RefinedUI):
         self.sample_color=sample
         self.custom_accent.bind('<KeyRelease>',preview_hex)
         sample.bind('<Map>',preview_hex)
+        if self.preferences_view:
+            self.applied_color = self.label(appearance, '', size=9, bold=True)
+            self.applied_color.pack(anchor='w', padx=16, pady=(3,6))
         self.settings_button(custom_row,'Cancelar',lambda:draft(self.ui_prefs.get('customAccent','#8B5CF6'))).pack(side='left')
         appearance = section(self, appearance_page, 'Efeitos e cartões', 'sliders')
         self.effects_option = tk.BooleanVar(value=self.ui_prefs.get('effectsEnabled', True))
@@ -683,6 +694,9 @@ class WorkspaceUI(RefinedUI):
 
     def refresh_appearance_cards(self):
         if hasattr(self,'sample_color'): self.draw_sample()
+        if hasattr(self, 'applied_color'):
+            self.applied_color.config(text='Cor aplicada  ·  '+self.palette['primary'].upper(),
+                                      fg=self.palette['text'], bg=self.palette['surface'])
         for mode, card_data in getattr(self, 'theme_cards', {}).items():
             if getattr(self, 'preferences_view', None):
                 card_data.selected = self.theme_choice.get() == mode

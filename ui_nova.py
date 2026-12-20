@@ -313,6 +313,8 @@ class Dashboard:
         rounded(self.c,x,y,w,h,self.color(fill),self.color(border or fill),min(r,h/2,w/2))
 
     def txt(self,x,y,value,size=12,color='ink',bold=False,anchor='w',limit=None,raw=False):
+        if color=='accent':
+            color=self.p.get('detail','accent')
         face=self.title if bold and size>=16 else self.body
         spec=(face,-max(9,round(size*self.s)),'bold' if bold else 'normal')
         value=str(value if raw else display(value))
@@ -368,11 +370,20 @@ class Dashboard:
         auto=getattr(getattr(getattr(h,'personal',None),'auto',None),'active',None)
         if auto:self.dark=auto!='white'
         self.p=p=DARK if self.dark else LIGHT
-        if self.dark and not auto and prefs.get('theme')=='custom':
+        if not auto:
+            # Light/dark controls the neutral surfaces. Use the actual selected
+            # color for fills, with a separate readable tint for text and lines.
+            from sk_settings.themes import contrast
             accent=ui.palette['primary']
-            if readable_ink(accent)=='#FFFFFF':
-                accent=mix(accent,'#FFFFFF',.56)
-            self.p=p=dict(p,accent=accent,on=readable_ink(accent),soft=mix(p['surface'],accent,.17))
+            if prefs.get('theme') in ('black','white'):
+                accent='#FFFFFF' if self.dark else '#000000'
+            soft=mix(p['surface'],accent,.17 if self.dark else .11)
+            detail=accent
+            for step in range(1,11):
+                if min(contrast(detail,soft),contrast(detail,p['surface'])) >= 4.5:
+                    break
+                detail=mix(accent,p['ink'],step/10)
+            self.p=p=dict(p,accent=accent,detail=detail,on=readable_ink(accent),soft=soft)
         if auto:
             colors=ui.palette
             self.p=p=dict(p,bg=colors['bg'],sidebar=colors['surface'],surface=colors['surface'],ink=colors['text'],
@@ -464,7 +475,7 @@ class Dashboard:
         self.rect(x,y,sw,34,'surface',8,'accent' if c.focus_get()==self.entry else 'line')
         c.create_oval(x+9,y+10,x+19,y+20,outline=p['muted'],width=1.5)
         self.line(x+18,y+19,x+23,y+24,'muted',2)
-        self.entry.configure(bg=p['surface'],fg=p['ink'],insertbackground=p['ink'],font=(self.body,-round(13*s)),selectbackground=p['accent'])
+        self.entry.configure(bg=p['surface'],fg=p['ink'],insertbackground=p['ink'],font=(self.body,-round(13*s)),selectbackground=p['accent'],selectforeground=p['on'])
         self.entry.place(x=round((x+27)*s),y=round((y+5)*s),width=round((sw-53)*s),height=round(24*s))
         if not ui.search.get() and c.focus_get()!=self.entry:
             self.entry.place_forget()
@@ -530,7 +541,7 @@ class Dashboard:
         self.btn('graph',x+w-157,y+5,146,26,'Recolher gráfico' if expanded else 'Expandir gráfico',
                  lambda e:self.option('novaCollapsed',expanded),'soft','accent',11)
         base=19 if expanded else 16
-        self.c.create_line(x+w-31,y+base,x+w-27,y+36-base-1,x+w-23,y+base,fill=self.p['accent'],width=1.5)
+        self.c.create_line(x+w-31,y+base,x+w-27,y+36-base-1,x+w-23,y+base,fill=self.p.get('detail', self.p['accent']),width=1.5)
         if not expanded:return
         now=datetime.now()
         points=[pt for pt in self.history if datetime.fromtimestamp(pt[0]).date()==now.date()]
@@ -548,7 +559,7 @@ class Dashboard:
         coords=[]
         for ts,v in points:
             coords.extend([left+(ts-start)*(w-54)/span,bottom-v*(h-61)/peak])
-        if len(coords)>2:self.c.create_line(*coords,fill=self.p['accent'],width=2)
+        if len(coords)>2:self.c.create_line(*coords,fill=self.p.get('detail', self.p['accent']),width=2)
         for i in range(0,len(points),max(1,ceil(len(points)/9))):
             xx,yy=coords[2*i:2*i+2]
             self.c.create_oval(xx-3,yy-3,xx+3,yy+3,fill=self.p['accent'],outline='')
