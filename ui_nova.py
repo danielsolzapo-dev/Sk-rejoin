@@ -8,14 +8,15 @@ import time
 import tkinter as tk
 from tkinter import font, simpledialog
 from ui_deck import rounded, mix
+from theme import readable_ink
 from ui_refinement import semantic_state
 
 LIGHT=dict(bg='#F6F8FB',surface='#FFFFFF',ink='#101828',muted='#52627B',line='#DCE3EF',
            accent='#3457D5',soft='#E8EEFF',online='#15803D',loading='#B45309',error='#B42318',
            offline='#64748B',star='#E58905',control='#EFF3F8',on='#FFFFFF')
-DARK=dict(bg='#0F172A',surface='#1E293B',ink='#F8FAFC',muted='#B5C3D8',line='#35455F',
-          accent='#7C9CFF',soft='#263F72',online='#4ADE80',loading='#FBBF24',error='#FB7185',
-          offline='#98A9C1',star='#FBBF24',control='#2C3B51',on='#0F172A')
+DARK=dict(bg='#080808',surface='#141414',sidebar='#101010',ink='#FFFFFF',muted='#BBBBBB',line='#292929',
+          accent='#B499FF',soft='#302442',online='#4ADE80',loading='#FBBF24',error='#FB7185',
+          offline='#A3A3A3',star='#FBBF24',control='#242424',on='#080808')
 LABELS={'online':'Conectada','loading':'Aguardando','error':'Com erro','offline':'Desconectada'}
 GLYPHS={'online':'✓','loading':'…','error':'!','offline':'–'}
 FILTERS=[('Todas',0),('Conectadas',1),('Desconectadas',6),('Aguardando',2),('Com erro',4),('Favoritas',None)]
@@ -367,9 +368,14 @@ class Dashboard:
         auto=getattr(getattr(getattr(h,'personal',None),'auto',None),'active',None)
         if auto:self.dark=auto!='white'
         self.p=p=DARK if self.dark else LIGHT
+        if self.dark and not auto and prefs.get('theme')=='custom':
+            accent=ui.palette['primary']
+            if readable_ink(accent)=='#FFFFFF':
+                accent=mix(accent,'#FFFFFF',.56)
+            self.p=p=dict(p,accent=accent,on=readable_ink(accent),soft=mix(p['surface'],accent,.17))
         if auto:
             colors=ui.palette
-            self.p=p=dict(p,bg=colors['bg'],surface=colors['surface'],ink=colors['text'],
+            self.p=p=dict(p,bg=colors['bg'],sidebar=colors['surface'],surface=colors['surface'],ink=colors['text'],
                           accent=colors['primary'],on=colors['primary_text'],soft=colors['selection'],
                           muted=colors['muted'],control=colors['button'],line=colors['border'])
         c=self.c
@@ -390,7 +396,7 @@ class Dashboard:
         ui.workspace.config(bg=p['bg'])
         ui.root.configure(bg=p['bg'])
         # Navigation and app-wide controls.
-        self.rect(0,0,side,H,'surface',0)
+        self.rect(0,0,side,H,p.get('sidebar',p['surface']),0)
         self.line(side,0,side,H)
         logo=brand_icon(c,'header',30*s)
         if logo:c.create_image(30,29,image=logo)

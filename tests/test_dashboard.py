@@ -99,6 +99,20 @@ def run(tmp):
             click('row:10001')
             click('graph')
             assert ui.ui_prefs['novaCollapsed']
+            light=d.p.copy()
+            click('theme')
+            assert [d.p[k] for k in ('bg','surface','sidebar','line','ink','accent')]==[
+                '#080808','#141414','#101010','#292929','#FFFFFF','#B499FF']
+            original=ui.ui_prefs['theme'],ui.ui_prefs['customAccent']
+            ui.ui_prefs['customAccent']='#FFAA33'
+            ui.choose_theme('custom')
+            d.schedule()
+            wait()
+            assert d.p['accent']=='#FFAA33' and d.p['bg']=='#080808'
+            ui.ui_prefs['customAccent']=original[1]
+            ui.choose_theme(original[0])
+            click('theme')
+            assert d.p==light
             click('theme')
             for mode in ('Compacto','Grade','Lista'):
                 click(mode)
