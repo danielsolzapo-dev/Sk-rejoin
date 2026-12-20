@@ -47,7 +47,11 @@ with tempfile.TemporaryDirectory() as directory:
             assert ui.nav_bar.master is ui.app_shell
             for mode in ('violet','blue','mint','pink','black','white'):
                 ui.apply_theme(mode);root.update_idletasks()
-                assert ui.palette==theme.PALETTES[mode]
+                # Full-window tints differ from the base palette.
+                light = ui.ui_prefs.get('novaDark') is False
+                assert ui.palette == theme.application_palette(mode, '', light)
+                assert ui.palette['primary'] == theme.PALETTES[mode]['primary']
+                assert ui.nav_bar.cget('bg') == ui.palette['surface']
             ui.custom_accent.delete(0,'end');ui.custom_accent.insert(0,'#12DEAB')
             ui.apply_custom_accent();root.update_idletasks()
             assert ui.theme_choice.get()=='custom'
@@ -70,8 +74,8 @@ with tempfile.TemporaryDirectory() as directory:
             widgets=children(window)
             field=next(w for w in widgets if isinstance(w,tk.Entry))
             assert field.cget('show')=='•'
-            root.clipboard_clear();root.clipboard_append('fixture-session-A-'*3+'\n'+'fixture-session-B-'*3)
-            field.event_generate('<<Paste>>');root.update()
+            with patch.object(root,'clipboard_get',return_value='fixture-session-A-'*3+'\n'+'fixture-session-B-'*3):
+                field.event_generate('<<Paste>>');root.update()
             button=next(w for w in widgets if isinstance(w,(tk.Button,RoundedButton)) and w.cget('text')=='Validar e importar')
             with patch.object(ui,'run') as request:
                 button.invoke()
