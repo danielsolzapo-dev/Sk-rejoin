@@ -481,8 +481,11 @@ class Desktop(WorkspaceUI):
         self.opt_status = self.label(panel, tr('ui_506d9453649e'), wrap=650)
         self.opt_status.pack(anchor='w')
         if self.preferences_view:
+            fps_parent = prefs.section(self, roblox, 'Desempenho do cliente', 'sliders')
             roblox = prefs.section(self, roblox, 'Múltiplas instâncias', 'roblox')
-        self.fps_host=tk.Frame(roblox,bg=PANEL,padx=20,pady=14)
+        else:
+            fps_parent = roblox
+        self.fps_host=tk.Frame(fps_parent,bg=PANEL,padx=20,pady=14)
         self.fps_host.pack(fill='x',padx=18,pady=(0,12))
         block = tk.Frame(roblox, bg=PANEL, padx=20, pady=16)
         block.pack(fill='x', padx=18, pady=(0, 12))

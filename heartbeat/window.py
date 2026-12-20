@@ -10,9 +10,13 @@ def fmt(x,unit=''):
 def attach(hub):
     ui=hub.ui
     if not hasattr(ui,'hb'):return
-    frame=tk.Frame(ui.advanced_page,bg=ui.palette['surface'])
-    frame.pack(fill='x',padx=14,pady=6)
-    hub.label(frame,'Heartbeat').pack(side='left',padx=6)
+    from sk_settings.window import section, switch
+    frame=section(ui,ui.advanced_page,'Heartbeat','heartbeat')
+    modern=frame is not ui.advanced_page
+    if not modern:
+        frame=tk.Frame(ui.advanced_page,bg=ui.palette['surface'])
+        frame.pack(fill='x',padx=14,pady=6)
+        hub.label(frame,'Heartbeat').pack(side='left',padx=6)
     new=ui.hb_new=tk.BooleanVar(frame,ui.hb.c['new'])
     def change():
         wanted=new.get()
@@ -20,7 +24,8 @@ def attach(hub):
             new.set(not wanted)
             hub.notice('Não foi possível salvar o modo.')
         hub.work(lambda:ui.hb.configure({'new':wanted}),lambda _:hub.notice('Heartbeat atualizado'),failed=failed)
-    ttk.Checkbutton(frame,text='Modo Novo',variable=new,command=change).pack(side='left')
+    control=switch(ui,frame,'Modo Novo',new,change,'Desativado, mantém o modo Clássico.',classic=ttk.Checkbutton)
+    control.pack(fill='x') if modern else control.pack(side='left')
     hub.button(frame,'Configurar e testar',ui.heartbeat).pack(side='right')
 
 def show(ui):

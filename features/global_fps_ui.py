@@ -19,8 +19,9 @@ class Section:
         box=ui.fps_host
         self.box=box
         ui.label(box,'Limite de FPS global',size=15,bold=True).pack(anchor='w')
-        self.switch=ttk.Checkbutton(box,text='Ativar limite de FPS',variable=self.enabled,command=self.toggle)
-        self.switch.pack(anchor='w',pady=(8,6))
+        from sk_settings.window import switch
+        self.switch=switch(ui,box,classic=ttk.Checkbutton,text='Ativar limite de FPS',variable=self.enabled,command=self.toggle)
+        self.switch.pack(fill='x',anchor='w',pady=(8,6))
         row=tk.Frame(box,bg=ui.palette['surface'])
         row.pack(fill='x')
         self.entry=ui.entry(row)

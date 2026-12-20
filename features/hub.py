@@ -202,15 +202,37 @@ class Hub(Security, Organizer, Monitor):
         for page,name,keys in [(ui.general_page,'Segurança e estabilidade',list(NAMES)[:5]),
                 (ui.general_page,'Organização',list(NAMES)[5:11]),(ui.advanced_page,'Monitoramento e avisos',list(NAMES)[11:20]),
                 (ui.appearance_page,'Imagens e interface',list(NAMES)[20:])]:
-            box=tk.LabelFrame(page,text=display(name),padx=8,pady=8)
-            box.pack(fill='x',padx=12,pady=8)
+            from sk_settings.window import section, switch, DESCRIPTIONS
+            box = section(ui, page, name, 'shield' if keys[0]=='internet' else 'sliders')
+            if box is page:
+                box=tk.LabelFrame(page,text=display(name),padx=8,pady=8)
+                box.pack(fill='x',padx=12,pady=8)
+            else:
+                box = tk.Frame(box, bg=ui.palette['surface'])
+                box.pack(fill='x')
+                box.columnconfigure(0, weight=1)
             for i,key in enumerate(keys):
                 var=self.variables[key]=tk.BooleanVar(box,self.on(key))
-                check=tk.Checkbutton(box,text=display(NAMES[key]),variable=var,command=lambda k=key:self.change(k),anchor='w')
-                check.grid(row=i//2,column=i%2,sticky='ew')
+                check=switch(ui,box,display(NAMES[key]),var,lambda k=key:self.change(k),
+                             DESCRIPTIONS.get(key,''),anchor='w')
+                if getattr(ui,'preferences_view',None):
+                    check.grid(row=i,column=0,sticky='ew')
+                else:
+                    check.grid(row=i//2,column=i%2,sticky='ew')
                 if key=='resources' and not __import__('features.resources',fromlist=['psutil']).psutil:
                     check.grid_remove()
-        self.button(box,'Limpar cache de avatares',self.media.clear).grid(row=(len(keys)+1)//2,column=0,sticky='w',pady=5)
+        self.button(box,'Limpar cache de avatares',self.media.clear).grid(row=len(keys) if getattr(ui,'preferences_view',None) else (len(keys)+1)//2,column=0,sticky='w',pady=5)
+        self.settings_actions = {}
+        if getattr(ui, 'preferences_view', None):
+            for key, title, glyph, action, fn in (
+                ('backup', 'Backup protegido', 'database', 'Exportar backup', self.export_backup),
+                ('logs', 'Registros', 'file', 'Abrir pasta de logs', self.open_logs),
+            ):
+                area = section(ui, ui.advanced_page, title, glyph)
+                button = self.button(area, action, fn)
+                button.pack(anchor='w')
+                hint = self.label(area, 'Ative o recurso correspondente para usar esta opção.')
+                self.settings_actions[key] = button, hint
         from heartbeat.window import attach
         attach(self)
         self.button(ui.advanced_page,'Preferências de alertas e registros',self.options_form).pack(anchor='w',padx=16,pady=6)
@@ -241,6 +263,13 @@ class Hub(Security, Organizer, Monitor):
 
     def refresh_tools(self):
         p=self.ui.palette
+        for key, (button, hint) in getattr(self, 'settings_actions', {}).items():
+            enabled = self.on(key) and not self.locked
+            button.configure(state='normal' if enabled else 'disabled')
+            if enabled:
+                hint.pack_forget()
+            else:
+                hint.pack(anchor='w')
         self.modes.refresh()
         self.account_tools.refresh()
         self.head.config(bg=p['bg'])

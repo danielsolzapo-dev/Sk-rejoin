@@ -36,12 +36,15 @@ class Controls:
         self.footer=h.button(self.ui.footer_line,'CPU —   RAM —',self.panel)
         self.footer.config(pady=0)
         self.monitor=tk.BooleanVar(h.root,self.model.data['monitor'])
-        box=tk.LabelFrame(self.ui.advanced_page,text='Janelas e economia',padx=8,pady=8)
-        box.pack(fill='x',padx=12,pady=8)
+        from sk_settings.window import section, switch
+        box=section(self.ui,self.ui.advanced_page,'Janelas e economia','window')
+        if box is self.ui.advanced_page:
+            box=tk.LabelFrame(self.ui.advanced_page,text='Janelas e economia',padx=8,pady=8)
+            box.pack(fill='x',padx=12,pady=8)
         for name,fn in [('Organizar janelas',self.organizer),('Editar modos',self.editor),('Economia automática',self.automation)]:
             h.button(box,name,fn).pack(anchor='w',pady=2)
-        tk.Checkbutton(box,text='Monitor do sistema no rodapé',variable=self.monitor,
-                       command=lambda:self.save(monitor=self.monitor.get())).pack(anchor='w')
+        switch(self.ui,box,text='Monitor do sistema no rodapé',variable=self.monitor,
+                       command=lambda:self.save(monitor=self.monitor.get())).pack(fill='x',anchor='w')
         h.root.bind('<Control-Shift-W>',self.organizer,add='+')
         h.root.after(1200,self.tick)
 

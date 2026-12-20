@@ -136,7 +136,9 @@ class Preferences:
                     w.highlight(False)
                     w.toggle.draw()
                 elif isinstance(w, Icon):
-                    w.itemconfig('all', fill=t.secondary)
+                    for item in w.find_all():
+                        role = 'fill' if w.type(item) in ('line','text','polygon') else 'outline'
+                        w.itemconfigure(item, **{role:t.secondary})
             self.active = -1
         if index == self.active:
             return
