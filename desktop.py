@@ -150,7 +150,10 @@ class Desktop(WorkspaceUI):
         if hasattr(root,'sk_progress'):root.sk_progress()
         self.build_config(config, settings)
         if hasattr(root,'sk_progress'):root.sk_progress()
-        self.settings_window.bind('<KeyRelease>', lambda event: setattr(self, 'ui_config_dirty', True), add='+')
+        def mark_edit(event):
+            if not self.preferences_view or event.widget is not self.preferences_view.search.entry:
+                self.ui_config_dirty = True
+        self.settings_window.bind('<KeyRelease>', mark_edit, add='+')
         self.notice = self.label(self.main_area, tr('ui_5de7f226e47e'), size=8, color=MUTED, wrap=0)
         self.notice.pack(before=self.tabs, side='bottom', fill='x', pady=(2, 0))
         self.toolbar = toolbar = tk.Frame(sessions, bg=BG)
@@ -343,6 +346,8 @@ class Desktop(WorkspaceUI):
         parent.configure(bg=self.palette['bg'])
         parent.grid_rowconfigure(0, weight=1)
         parent.grid_columnconfigure(1, weight=1)
+        from sk_settings import window as prefs
+        self.preferences_view = None
         sidebar = tk.Frame(parent, bg=self.palette['surface'], width=round(176*self.ui_scale), padx=10, pady=12)
         sidebar.grid(row=0, column=0, sticky='nsew', padx=(0, 1))
         sidebar.grid_propagate(False)
@@ -353,6 +358,11 @@ class Desktop(WorkspaceUI):
         tk.Label(sidebar, text='Configurações', bg=self.palette['surface'], fg=self.palette['text'],
                  font=('Segoe UI', 14, 'bold'), anchor='w').pack(fill='x', padx=6, pady=(0, 12))
 
+        if prefs.ENABLED:
+            sidebar.destroy()
+            self.preferences_view = prefs.Preferences(self, parent, content)
+            _, _, aw, ah = theme.work_area(self.root)
+            self.settings_window.minsize(min(round(760*self.ui_scale), aw-40), min(round(560*self.ui_scale), ah-60))
         style = ttk.Style(self.root)
         style.layout('Settings.TNotebook.Tab', [])
         style.configure('Settings.TNotebook', background=self.palette['bg'], borderwidth=0,
@@ -410,36 +420,38 @@ class Desktop(WorkspaceUI):
         self.general_page,self.appearance_page,self.advanced_page=general,appearance,advanced
         self.build_ui_sections(general, general, appearance, advanced)
         self.build_discord_settings(advanced)
-        title_row = tk.Frame(content, bg=self.palette['bg'])
-        title_row.pack(fill='x', pady=(0, 8))
-        heading = tk.Frame(title_row, bg=self.palette['bg'])
-        heading.pack(side='left', fill='x', expand=True)
-        self.label(heading, 'Preferências do aplicativo', size=15, bold=True).pack(anchor='w')
-        self.label(heading, 'Ajuste a aparência e o comportamento.', size=8, color=self.palette['muted']).pack(anchor='w', pady=(1, 0))
-        search_bar = tk.Frame(title_row, bg=self.palette['surface'], padx=8, pady=4,
-                              highlightthickness=1, highlightbackground=self.palette['border'])
-        search_bar.pack(side='right', padx=(10, 0))
-        tk.Label(search_bar, text='⌕', bg=self.palette['surface'], fg=self.palette['muted'], font=('Segoe UI', 11)).pack(side='left', padx=(0, 4))
-        search = tk.StringVar()
-        search_entry = self.entry(search_bar)
-        search_entry.config(textvariable=search)
-        search_entry.configure(width=22, relief='flat', bd=0, highlightthickness=0, bg=self.palette['surface'])
-        search_entry.pack(side='left')
-        search.trace_add('write', lambda *args: self.find_setting(search.get()))
+        if not self.preferences_view:
+            title_row = tk.Frame(content, bg=self.palette['bg'])
+            title_row.pack(fill='x', pady=(0, 8))
+            heading = tk.Frame(title_row, bg=self.palette['bg'])
+            heading.pack(side='left', fill='x', expand=True)
+            self.label(heading, 'Preferências do aplicativo', size=15, bold=True).pack(anchor='w')
+            self.label(heading, 'Ajuste a aparência e o comportamento.', size=8, color=self.palette['muted']).pack(anchor='w', pady=(1, 0))
+            search_bar = tk.Frame(title_row, bg=self.palette['surface'], padx=8, pady=4,
+                                  highlightthickness=1, highlightbackground=self.palette['border'])
+            search_bar.pack(side='right', padx=(10, 0))
+            tk.Label(search_bar, text='⌕', bg=self.palette['surface'], fg=self.palette['muted'], font=('Segoe UI', 11)).pack(side='left', padx=(0, 4))
+            search = tk.StringVar()
+            search_entry = self.entry(search_bar)
+            search_entry.config(textvariable=search)
+            search_entry.configure(width=22, relief='flat', bd=0, highlightthickness=0, bg=self.palette['surface'])
+            search_entry.pack(side='left')
+            search.trace_add('write', lambda *args: self.find_setting(search.get()))
         options.pack(fill='both', expand=True)
-        section_specs = [
-            ('⌂', tr('ui_b6748d4ef8da'), general),
-            ('♧', 'Roblox', roblox),
-            ('◐', tr('ui_8ecb9f1828bd'), appearance),
-            ('⋯', tr('ui_e0e8ba9a498d'), advanced),
-        ]
-        self.config_nav_buttons = []
-        for index, (icon, label, _page) in enumerate(section_specs):
-            button = self.settings_button(sidebar, f'{icon}  {display(label)}',
-                                           lambda i=index: self.select_config_section(i), nav=True)
-            button.pack(fill='x', pady=3)
-            if _page is roblox:button.sk_symbol='roblox'
-            self.config_nav_buttons.append(button)
+        if not self.preferences_view:
+            section_specs = [
+                ('⌂', tr('ui_b6748d4ef8da'), general),
+                ('♧', 'Roblox', roblox),
+                ('◐', tr('ui_8ecb9f1828bd'), appearance),
+                ('⋯', tr('ui_e0e8ba9a498d'), advanced),
+            ]
+            self.config_nav_buttons = []
+            for index, (icon, label, _page) in enumerate(section_specs):
+                button = self.settings_button(sidebar, f'{icon}  {display(label)}',
+                                               lambda i=index: self.select_config_section(i), nav=True)
+                button.pack(fill='x', pady=3)
+                if _page is roblox:button.sk_symbol='roblox'
+                self.config_nav_buttons.append(button)
         options.bind('<<NotebookTabChanged>>', lambda _event: (self.refresh_config_nav(), self.reset_config_scroll()), add='+')
         # Keep the existing utility available outside the settings notebook.
         performance = self.optimization_window = tk.Toplevel(self.root)
@@ -468,13 +480,15 @@ class Desktop(WorkspaceUI):
         self.settings_button(line, tr('ui_e65c9e38cd7f'), lambda: self.optimize('restore')).pack(side='left')
         self.opt_status = self.label(panel, tr('ui_506d9453649e'), wrap=650)
         self.opt_status.pack(anchor='w')
+        if self.preferences_view:
+            roblox = prefs.section(self, roblox, 'Múltiplas instâncias', 'roblox')
         self.fps_host=tk.Frame(roblox,bg=PANEL,padx=20,pady=14)
         self.fps_host.pack(fill='x',padx=18,pady=(0,12))
         block = tk.Frame(roblox, bg=PANEL, padx=20, pady=16)
         block.pack(fill='x', padx=18, pady=(0, 12))
         self.label(block, tr('ui_ead8eeb4740e'), size=15, bold=True).pack(anchor='w')
         self.block_acc = tk.BooleanVar(value=settings.get('blockACC') is True)
-        tk.Checkbutton(block, text=tr('ui_4ecd11d82066'), variable=self.block_acc, command=self.save_block_acc, bg=PANEL, fg=TEXT, selectcolor=BG, activebackground=PANEL, activeforeground=TEXT).pack(anchor='w', pady=8)
+        prefs.switch(self, block, text=tr('ui_4ecd11d82066'), variable=self.block_acc, command=self.save_block_acc, bg=PANEL, fg=TEXT, selectcolor=BG, activebackground=PANEL, activeforeground=TEXT).pack(fill='x', anchor='w', pady=8)
         self.label(block, tr('ui_d24e94249bee'), color=MUTED, wrap=650).pack(anchor='w')
         box = tk.Frame(roblox, bg=PANEL, padx=20, pady=18)
         box.pack(fill='x', padx=22, pady=15)
@@ -506,6 +520,9 @@ class Desktop(WorkspaceUI):
         if not hasattr(self, 'config_nav_buttons') or not hasattr(self, 'config_sections'):
             return
         current = self.config_sections.index('current')
+        if self.preferences_view:
+            self.preferences_view.refresh(current)
+            return
         for index, button in enumerate(self.config_nav_buttons):
             button.set_palette(self.palette, active=index == current)
 
@@ -745,6 +762,10 @@ class Desktop(WorkspaceUI):
 
     def build_discord_settings(self, parent):
         import discord_control
+        from sk_settings.window import section, switch
+        if self.preferences_view:
+            parent = section(self, parent, 'Discord', 'discord')
+            parent.master.pack_configure(before=self.advanced_page.pack_slaves()[0])
         panel = tk.Frame(parent, bg=PANEL, padx=16, pady=12)
         children = parent.winfo_children()
         panel.pack(fill='x', padx=14, pady=10, before=children[0] if children else None)
@@ -756,9 +777,9 @@ class Desktop(WorkspaceUI):
         except (ValueError, OSError):
             config = {'enabled': False, 'guild_id': '', 'user_id': '', 'channel_id': ''}
         self.discord_enabled = tk.BooleanVar(value=config.get('enabled', False))
-        tk.Checkbutton(panel, text='Ativar bot do Discord', variable=self.discord_enabled,
+        switch(self, panel, text='Ativar bot do Discord', variable=self.discord_enabled,
                        bg=PANEL, fg=TEXT, selectcolor=BG, activebackground=PANEL,
-                       activeforeground=TEXT).pack(anchor='w', pady=(0, 5))
+                       activeforeground=TEXT).pack(fill='x', anchor='w', pady=(0, 5))
         fields = (
             ('Token do bot (vazio mantém o salvo)', 'token', True),
             ('ID do servidor Discord', 'guild_id', False),
@@ -783,9 +804,9 @@ class Desktop(WorkspaceUI):
         self.discord_status_label = self.label(panel, 'Desconectado', color=MUTED, wrap=600)
         self.discord_status_label.pack(anchor='w', pady=(8, 4))
         self.discord_clear_webhook = tk.BooleanVar(value=False)
-        tk.Checkbutton(panel, text='Remover webhook salvo', variable=self.discord_clear_webhook,
+        switch(self, panel, text='Remover webhook salvo', variable=self.discord_clear_webhook,
                        bg=PANEL, fg=TEXT, selectcolor=BG, activebackground=PANEL,
-                       activeforeground=TEXT).pack(anchor='w', pady=(0, 4))
+                       activeforeground=TEXT).pack(fill='x', anchor='w', pady=(0, 4))
         self.button(panel, 'Salvar e conectar', self.save_discord_settings, True).pack(anchor='w', pady=(2, 0))
 
     def save_discord_settings(self):

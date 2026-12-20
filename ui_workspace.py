@@ -536,6 +536,12 @@ class WorkspaceUI(RefinedUI):
         self.tip_after = self.root.after(650, show)
 
     def build_ui_sections(self, general, reconnection, appearance, advanced):
+        from sk_settings.window import section, switch, ThemeTile
+        general = section(self, general, 'Janela e notificações', 'window')
+        reconnection = section(self, reconnection, 'Reconexão', 'refresh')
+        appearance_page = appearance
+        appearance = section(self, appearance, 'Temas', 'palette')
+        advanced = section(self, advanced, 'Ferramentas', 'sliders')
         self.theme_choice = tk.StringVar(value='dark_premium')
         self.label(general, tr('ui_915433de0f6c'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         self.label(general, tr('ui_b5522d69bdcb'), wrap=630).pack(anchor='w', padx=16, pady=4)
@@ -544,14 +550,14 @@ class WorkspaceUI(RefinedUI):
         def minimize():
             self.ui_prefs['minimizeToTray'] = self.minimize_option.get()
             self.persist_ui()
-        tk.Checkbutton(general, text=tr('ui_120f4fd08e81'), variable=self.minimize_option, command=minimize).pack(anchor='w', padx=16, pady=8)
+        switch(self, general, text=tr('ui_120f4fd08e81'), variable=self.minimize_option, command=minimize).pack(fill='x', anchor='w', padx=16, pady=8)
         self.settings_button(general, tr('ui_e4aab1a357fe'), self.first_run).pack(anchor='w', padx=16, pady=8)
         self.notify_option = tk.BooleanVar(value=False)
 
         def notify():
             self.ui_prefs['notifications'] = self.notify_option.get()
             self.persist_ui()
-        tk.Checkbutton(general, text=tr('ui_edf8010ccd34'), variable=self.notify_option, command=notify).pack(anchor='w', padx=16, pady=6)
+        switch(self, general, text=tr('ui_edf8010ccd34'), variable=self.notify_option, command=notify).pack(fill='x', anchor='w', padx=16, pady=6)
         self.label(reconnection, tr('ui_c0e8b360a6b3'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         self.label(reconnection, tr('ui_8cc542df4c1a'), wrap=630).pack(anchor='w', padx=16, pady=8)
         self.settings_button(reconnection, tr('ui_ffb6856e5ba3'), self.toggle_controls, True).pack(anchor='w', padx=16, pady=8)
@@ -574,6 +580,12 @@ class WorkspaceUI(RefinedUI):
             ('black', 'Preto e branco', 'Tema monocromático de alto contraste.'),
             ('white', 'Branco e preto', 'Tema claro com superfícies limpas.'),
         ):
+            if self.preferences_view:
+                v = self.preferences_view
+                tile = ThemeTile(tiles, v.t, v.m, 'Verde menta' if mode=='mint' else title,
+                                 False, lambda _, key=mode: self.choose_theme(key))
+                self.theme_cards[mode] = tile
+                continue
             card = tk.Frame(tiles, padx=5, pady=5, highlightthickness=1)
             i = len(self.theme_cards)
             card.grid(row=i//4,column=i%4,padx=4,pady=4,sticky='ew')
@@ -587,9 +599,20 @@ class WorkspaceUI(RefinedUI):
             select = self.settings_button(card,'Aplicar',lambda m=mode:self.choose_theme(m))
             select.pack(fill='x')
             self.theme_cards[mode] = (card, preview, title_label, desc_label, select)
+        if self.preferences_view:
+            def arrange(event):
+                count = 4 if event.width >= self.preferences_view.m.p(470) else 2
+                for col in range(4):
+                    tiles.columnconfigure(col, weight=int(col<count), uniform='palette' if col<count else '')
+                for i, tile in enumerate(self.theme_cards.values()):
+                    tile.grid(row=i//count, column=i%count, sticky='ew', padx=3, pady=3)
+            tiles.bind('<Configure>', arrange)
+            for i, tile in enumerate(self.theme_cards.values()):
+                tile.grid(row=i//4, column=i%4, sticky='ew', padx=3, pady=3)
+            self.label(appearance, 'Cor personalizada  •  #RRGGBB', color=self.palette['muted']).pack(anchor='w', padx=16)
         custom_row = tk.Frame(appearance)
         custom_row.pack(fill='x', padx=16, pady=(10, 4))
-        self.label(custom_row, 'Cor personalizada  •  #RRGGBB', color=self.palette['muted']).pack(side='left')
+        if not self.preferences_view: self.label(custom_row, 'Cor personalizada  •  #RRGGBB', color=self.palette['muted']).pack(side='left')
         self.custom_accent = tk.Entry(custom_row, width=10)
         self.custom_accent.insert(0, self.ui_prefs.get('customAccent', '#8B5CF6'))
         self.custom_accent.pack(side='left', padx=(10, 6), ipady=4)
@@ -613,9 +636,10 @@ class WorkspaceUI(RefinedUI):
         self.custom_accent.bind('<KeyRelease>',preview_hex)
         sample.bind('<Map>',preview_hex)
         self.settings_button(custom_row,'Cancelar',lambda:draft(self.ui_prefs.get('customAccent','#8B5CF6'))).pack(side='left')
+        appearance = section(self, appearance_page, 'Efeitos e cartões', 'sliders')
         self.effects_option = tk.BooleanVar(value=self.ui_prefs.get('effectsEnabled', True))
-        tk.Checkbutton(appearance, text='Ativar efeitos visuais e feedback hover', variable=self.effects_option,
-                       command=self.save_visual_options).pack(anchor='w', padx=16, pady=(10, 2))
+        switch(self, appearance, text='Ativar efeitos visuais e feedback hover', variable=self.effects_option,
+                       command=self.save_visual_options).pack(fill='x', anchor='w', padx=16, pady=(10, 2))
         self.label(appearance, 'Intensidade do feedback', color=self.palette['muted']).pack(anchor='w', padx=16, pady=(5, 0))
         self.animation_choice = tk.StringVar(value=self.ui_prefs.get('animationIntensity', 'suave'))
         intensity = ttk.Combobox(appearance, textvariable=self.animation_choice, state='readonly', width=18, values=('Reduzida', 'Suave'))
@@ -656,6 +680,10 @@ class WorkspaceUI(RefinedUI):
     def refresh_appearance_cards(self):
         if hasattr(self,'sample_color'): self.draw_sample()
         for mode, card_data in getattr(self, 'theme_cards', {}).items():
+            if getattr(self, 'preferences_view', None):
+                card_data.selected = self.theme_choice.get() == mode
+                card_data.draw()
+                continue
             card, preview, title, description, button = card_data
             palette = theme.PALETTES[mode]
             selected = self.theme_choice.get() == mode
@@ -711,6 +739,9 @@ class WorkspaceUI(RefinedUI):
         self.persist_ui()
 
     def find_setting(self, query):
+        if getattr(self, 'preferences_view', None):
+            self.preferences_view.query.set(query)
+            return
         query = query.strip().casefold()
         if not query:
             return
