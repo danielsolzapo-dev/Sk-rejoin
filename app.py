@@ -810,6 +810,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get("Host") == f"127.0.0.1:{PORT}" and self.headers.get("Origin") in (None, f"http://127.0.0.1:{PORT}")
 
     def do_GET(self):
+        if self.path.startswith("/bloxtracker/"):
+            import tracker_read, sys
+            return tracker_read.serve(self, sys.modules[__name__])
         self.reply(404, {"error": "Rota indisponível."})
 
     def do_POST(self):

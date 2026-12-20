@@ -26,6 +26,9 @@ def attach(hub):
         hub.work(lambda:ui.hb.configure({'new':wanted}),lambda _:hub.notice('Heartbeat atualizado'),failed=failed)
     control=switch(ui,frame,'Modo Novo',new,change,'Desativado, mantém o modo Clássico.',classic=ttk.Checkbutton)
     control.pack(fill='x') if modern else control.pack(side='left')
+    import tracker_read
+    ui.heartbeat_preferences = frame if modern else ui.advanced_page
+    tracker_read.attach(hub)
     hub.button(frame,'Configurar e testar',ui.heartbeat).pack(side='right')
 
 def show(ui):
