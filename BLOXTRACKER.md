@@ -1,0 +1,2 @@
+Em Configurações > Avançado > Heartbeat, ative Compartilhar com o BloxTracker e copie a chave para o campo do painel local em Computadores. Desative o compartilhamento para interromper as consultas. O bloqueio e o Modo Privacidade ocultam nomes. Evite sincronização e histórico da área de transferência.
+GET /bloxtracker/v1/accounts em 127.0.0.1 na porta atual do Heartbeat. Cabeçalho X-Heartbeat-Key. Até 30 consultas por minuto. Sem sinal de ping disponível, ping é nulo. A perda depende do modo Novo. Nunca envie a chave para outro PC.

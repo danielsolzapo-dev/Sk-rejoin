@@ -49,6 +49,29 @@ def attach(owner):
            'Somente leitura neste PC. A privacidade oculta os nomes.').pack(fill='x', pady=4)
 
 
+    def copy_key():
+        if not enabled or owner.locked or owner.hidden_data:
+            owner.notice('Ative o compartilhamento e desative a privacidade para copiar.')
+            return
+        root = ui.root
+        key = ui.hb.a.KEY
+        def expire():
+            try:
+                if root.clipboard_get() == key:
+                    root.clipboard_clear()
+            except tk.TclError:
+                pass
+        try:
+            root.clipboard_clear()
+            root.clipboard_append(key)
+            root.after(30000, expire)
+            owner.notice('Cole a chave no BloxTracker em até 30 segundos.')
+        except tk.TclError:
+            owner.notice('Área de transferência indisponível.')
+    from tkinter import ttk
+    ttk.Button(parent, text='Copiar chave do Heartbeat', command=copy_key).pack(anchor='w')
+
+
 def snapshot(app, private, now):
     rows = []
     with app.LOCK:
