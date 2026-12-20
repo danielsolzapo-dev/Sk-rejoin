@@ -80,6 +80,35 @@ def enable_dpi():
         except (AttributeError, OSError): pass
 
 
+def application_palette(mode, custom, light=False):
+    """Resolve all window, card and control colors together."""
+    import re
+    from sk_settings.themes import blend, contrast
+    base = PALETTES.get(mode, VIOLET)
+    if mode in ('black', 'white', 'classic'):
+        return dict(base)
+    accent = custom if mode == 'custom' and re.fullmatch('#[0-9a-fA-F]{6}', custom) else base['primary']
+    p = dict(WHITE if light else base)
+    neutral = '#FFFFFF' if light else '#080808'
+    levels = dict(bg=.055, surface=.012, alternate=.045, field=.065,
+                  button=.105, elevated=.027, hover=.16, border=.23, selection=.18)
+    if not light:
+        levels = dict(bg=.04, surface=.085, alternate=.105, field=.055,
+                      button=.15, elevated=.12, hover=.21, border=.27, selection=.24)
+    for role, strength in levels.items():
+        # Neutral underlay keeps very dark or very light HEX choices usable.
+        underlay = neutral if light else blend(neutral, '#777777', strength*.68)
+        p[role] = blend(underlay, accent, strength)
+    detail = accent
+    for step in range(1, 11):
+        if min(contrast(detail, p[k]) for k in ('surface','selection','button','field')) >= 4.5:
+            break
+        detail = blend(accent, p['text'], step/10)
+    p.update(primary=accent, primary_text=readable_ink(accent), accent=detail,
+             secondary=detail, info=detail)
+    return p
+
+
 def resolve(color, palette):
     key = ALIASES.get(str(color).lower())
     if key: return palette[key]
@@ -117,12 +146,20 @@ def apply(root, palette, scale=1.0, effects_enabled=True, animation_intensity='s
     style.configure('TProgressbar', background=palette['accent'], troughcolor=palette['field'])
     for direction in ('Vertical','Horizontal'):
         style.configure(direction+'.TScrollbar', background=palette['button'], troughcolor=palette['bg'], borderwidth=0)
+    previous = getattr(root, '_last_sk_palette', {})
+    root._last_sk_palette = dict(palette)
+    previous_roles = {str(value).lower():role for role,value in previous.items()
+                      if role in ('bg','surface','alternate','field','button','elevated','hover','border','selection')}
     def walk(widget):
         for option in ('background','foreground','activebackground','activeforeground',
                        'insertbackground','highlightbackground','highlightcolor','selectcolor','selectbackground','selectforeground'):
             try:
                 current = widget.cget(option)
-                mapped = palette['text'] if option=='selectforeground' else resolve(current, palette)
+                role = previous_roles.get(str(current).lower())
+                if role and option in ('background','activebackground','highlightbackground','selectbackground'):
+                    mapped = palette[role]
+                else:
+                    mapped = palette['text'] if option=='selectforeground' else resolve(current, palette)
                 if str(current).lower() in ('systembuttonface','systemwindow','systemwindowtext','systembuttontext','white','black'):
                     mapped=palette['field'] if option=='background' and widget.winfo_class() in ('Entry','Text','Listbox') else palette['surface'] if option.endswith('background') or option in ('background','selectcolor') else palette['text']
                 if mapped != current: widget.configure(**{option:mapped})

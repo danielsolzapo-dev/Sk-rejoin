@@ -182,8 +182,7 @@ class WorkspaceUI(RefinedUI):
             if getattr(self,'dashboard',None):self.dashboard.schedule()
         if mode not in ('classic', 'violet', 'blue', 'mint', 'pink', 'red', 'orange', 'black', 'white', 'custom'):
             mode = 'violet'
-        if mode in ('black', 'white'):
-            self.ui_prefs['novaDark'] = mode == 'black'
+        self.ui_prefs['novaDark'] = mode != 'white'
         self.ui_prefs['theme'] = mode
         self.theme_choice.set(mode)
         self.apply_theme(mode)
@@ -206,15 +205,10 @@ class WorkspaceUI(RefinedUI):
                 'light':'classic'}.get(mode, mode)
         if mode in ('classic','violet','blue','mint','pink','red','orange','black','white','custom') and hasattr(self, 'theme_choice'):
             self.theme_choice.set(mode)
-        self.palette = dict(theme.PALETTES.get(mode, theme.VIOLET))
-        if mode == 'custom':
-            accent = str(self.ui_prefs.get('customAccent', '#8B5CF6'))
-            if re.fullmatch(r'#[0-9a-fA-F]{6}', accent):
-                from ui_deck import mix
-                tint=mix(accent,'#FFFFFF',.48)
-                self.palette.update(accent=tint,primary=accent,secondary=tint,
-                                    primary_text=theme.readable_ink(accent),
-                                    selection=mix(self.palette['surface'],accent,.23))
+        personal = getattr(getattr(self, 'features', None), 'personal', None)
+        automatic = personal and personal.auto.active
+        light = not automatic and self.ui_prefs.get('novaDark') is False
+        self.palette = theme.application_palette(mode, str(self.ui_prefs.get('customAccent', '')), light)
         theme.apply(self.root, self.palette, getattr(self, 'ui_scale', 1.0),
                     bool(self.ui_prefs.get('effectsEnabled', True)), self.ui_prefs.get('animationIntensity', 'suave'),
                     getattr(self, 'compact_layout', False))

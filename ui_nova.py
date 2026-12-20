@@ -117,6 +117,12 @@ class Dashboard:
             self.h.personal.save(mode='Manual')
             self.h.personal.auto.check()
         self.ui.ui_prefs[key]=value
+        if key=='novaDark':
+            mode=self.ui.theme_choice.get()
+            if mode in ('black','white','classic'):
+                self.ui.choose_theme('black' if value else 'white')
+                return
+            self.ui.apply_theme(mode)
         self.ui.persist_ui()
         self.schedule()
 
@@ -366,29 +372,14 @@ class Dashboard:
         h=self.h
         if h and h.locked:return
         prefs=ui.ui_prefs
-        self.dark=prefs.get('novaDark',False)
-        auto=getattr(getattr(getattr(h,'personal',None),'auto',None),'active',None)
-        if auto:self.dark=auto!='white'
-        self.p=p=DARK if self.dark else LIGHT
-        if not auto:
-            # Light/dark controls the neutral surfaces. Use the actual selected
-            # color for fills, with a separate readable tint for text and lines.
-            from sk_settings.themes import contrast
-            accent=ui.palette['primary']
-            if prefs.get('theme') in ('black','white'):
-                accent='#FFFFFF' if self.dark else '#000000'
-            soft=mix(p['surface'],accent,.17 if self.dark else .11)
-            detail=accent
-            for step in range(1,11):
-                if min(contrast(detail,soft),contrast(detail,p['surface'])) >= 4.5:
-                    break
-                detail=mix(accent,p['ink'],step/10)
-            self.p=p=dict(p,accent=accent,detail=detail,on=readable_ink(accent),soft=soft)
-        if auto:
-            colors=ui.palette
-            self.p=p=dict(p,bg=colors['bg'],sidebar=colors['surface'],surface=colors['surface'],ink=colors['text'],
-                          accent=colors['primary'],on=colors['primary_text'],soft=colors['selection'],
-                          muted=colors['muted'],control=colors['button'],line=colors['border'])
+        colors=ui.palette
+        self.dark=readable_ink(colors['bg'])=='#FFFFFF'
+        self.p=p=dict(DARK if self.dark else LIGHT,
+                      bg=colors['bg'],sidebar=mix(colors['bg'],colors['surface'],.52),
+                      surface=colors['surface'],ink=colors['text'],muted=colors['muted'],
+                      line=colors['border'],control=colors['button'],soft=colors['selection'],
+                      accent=colors['primary'],detail=colors['accent'],on=colors['primary_text'],
+                      online=colors['success'],loading=colors['warning'],error=colors['error'])
         c=self.c
         c.delete('all')
         c.config(bg=p['bg'])
