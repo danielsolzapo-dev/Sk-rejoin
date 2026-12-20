@@ -102,13 +102,16 @@ def run(tmp):
             light=d.p.copy()
             click('theme')
             assert [d.p[k] for k in ('bg','surface','sidebar','line','ink','accent')]==[
-                '#080808','#141414','#101010','#292929','#FFFFFF','#B499FF']
+                '#080808','#141414','#101010','#292929','#FFFFFF','#EC4899']
             original=ui.ui_prefs['theme'],ui.ui_prefs['customAccent']
-            ui.ui_prefs['customAccent']='#FFAA33'
-            ui.choose_theme('custom')
-            d.schedule()
+            ui.custom_accent.delete(0,'end')
+            ui.custom_accent.insert(0,'ffaa33')
+            ui.apply_hex_button.invoke()
             wait()
             assert d.p['accent']=='#FFAA33' and d.p['bg']=='#080808'
+            click('theme')
+            assert not d.dark and d.p['accent']=='#FFAA33'
+            click('theme')
             ui.ui_prefs['customAccent']=original[1]
             ui.choose_theme(original[0])
             click('theme')
@@ -166,6 +169,10 @@ def run(tmp):
                 assert d.keys[-1] in d.visible
             for theme in ('violet','blue','mint','pink','red','orange','black','white'):
                 ui.choose_theme(theme)
+                wait()
+                assert d.p['accent']==ui.palette['primary'],theme
+                if theme in ('black','white'):
+                    assert d.dark==(theme=='black')
                 for effects in (True,False):
                     ui.ui_prefs['effectsEnabled']=effects
                     for mode in ('Grade','Compacto','Lista'):
