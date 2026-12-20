@@ -99,24 +99,37 @@ def run(tmp):
             click('row:10001')
             click('graph')
             assert ui.ui_prefs['novaCollapsed']
-            light=d.p.copy()
-            click('theme')
-            assert [d.p[k] for k in ('bg','surface','sidebar','line','ink','accent')]==[
-                '#080808','#141414','#101010','#292929','#FFFFFF','#EC4899']
+            def synchronized():
+                for dashboard,role in [('bg','bg'),('surface','surface'),('ink','text'),
+                                       ('line','border'),('soft','selection'),('control','button'),
+                                       ('muted','muted'),('accent','primary')]:
+                    assert d.p[dashboard]==ui.palette[role],(dashboard,d.p,ui.palette)
+                assert d.c['bg']==ui.palette['bg']
+                assert ui.preferences_view.t.surface==d.p['surface']
+            backgrounds=set()
+            for name in ('white','violet','blue','pink'):
+                tile=ui.theme_cards[name]
+                tile.command(tile.name)
+                wait()
+                synchronized()
+                assert d.dark==(name!='white')
+                backgrounds.add((d.p['bg'],d.p['surface'],d.p['sidebar']))
+            assert len(backgrounds)==4
+            dark=d.p.copy()
             original=ui.ui_prefs['theme'],ui.ui_prefs['customAccent']
             ui.custom_accent.delete(0,'end')
             ui.custom_accent.insert(0,'ffaa33')
             ui.apply_hex_button.invoke()
             wait()
-            assert d.p['accent']=='#FFAA33' and d.p['bg']=='#080808'
+            synchronized()
+            assert d.p['accent']=='#FFAA33' and d.dark
             click('theme')
             assert not d.dark and d.p['accent']=='#FFAA33'
             click('theme')
             ui.ui_prefs['customAccent']=original[1]
             ui.choose_theme(original[0])
-            click('theme')
-            assert d.p==light
-            click('theme')
+            wait()
+            assert d.p==dark
             for mode in ('Compacto','Grade','Lista'):
                 click(mode)
                 assert d.mode==mode
@@ -170,7 +183,7 @@ def run(tmp):
             for theme in ('violet','blue','mint','pink','red','orange','black','white'):
                 ui.choose_theme(theme)
                 wait()
-                assert d.p['accent']==ui.palette['primary'],theme
+                synchronized()
                 if theme in ('black','white'):
                     assert d.dark==(theme=='black')
                 for effects in (True,False):
