@@ -89,6 +89,8 @@ class Security:
 
     def hide(self):
         self.hidden_data=not self.hidden_data if self.on('privacy') else False
+        if getattr(self.ui, 'preferences_view', None):
+            self.ui.preferences_view.privacy(self.hidden_data)
         self.options['hidden']=self.hidden_data
         self.account_tools.close_hint()
         if self.hidden_data:self.ui.search.set('')

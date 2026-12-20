@@ -538,12 +538,13 @@ class WorkspaceUI(RefinedUI):
     def build_ui_sections(self, general, reconnection, appearance, advanced):
         from sk_settings.window import section, switch, ThemeTile
         general = section(self, general, 'Janela e notificações', 'window')
-        reconnection = section(self, reconnection, 'Reconexão', 'refresh')
+        reconnection = section(self, reconnection, 'Reconexão por conta', 'refresh')
         appearance_page = appearance
         appearance = section(self, appearance, 'Temas', 'palette')
-        advanced = section(self, advanced, 'Ferramentas', 'sliders')
+        advanced = section(self, advanced, 'Ferramentas e diagnóstico', 'sliders')
         self.theme_choice = tk.StringVar(value='dark_premium')
-        self.label(general, tr('ui_915433de0f6c'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
+        if not self.preferences_view:
+            self.label(general, tr('ui_915433de0f6c'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         self.label(general, tr('ui_b5522d69bdcb'), wrap=630).pack(anchor='w', padx=16, pady=4)
         self.minimize_option = tk.BooleanVar(value=True)
 
@@ -558,10 +559,12 @@ class WorkspaceUI(RefinedUI):
             self.ui_prefs['notifications'] = self.notify_option.get()
             self.persist_ui()
         switch(self, general, text=tr('ui_edf8010ccd34'), variable=self.notify_option, command=notify).pack(fill='x', anchor='w', padx=16, pady=6)
-        self.label(reconnection, tr('ui_c0e8b360a6b3'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
+        if not self.preferences_view:
+            self.label(reconnection, tr('ui_c0e8b360a6b3'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         self.label(reconnection, tr('ui_8cc542df4c1a'), wrap=630).pack(anchor='w', padx=16, pady=8)
         self.settings_button(reconnection, tr('ui_ffb6856e5ba3'), self.toggle_controls, True).pack(anchor='w', padx=16, pady=8)
-        self.label(appearance, 'Aparência', size=14, bold=True).pack(anchor='w', padx=16, pady=(12, 4))
+        if not self.preferences_view:
+            self.label(appearance, 'Aparência', size=14, bold=True).pack(anchor='w', padx=16, pady=(12, 4))
         self.label(appearance, 'Selecione um tema para aplicar e salvar imediatamente.', color=self.palette['muted'], wrap=630).pack(anchor='w', padx=16, pady=(0, 8))
         self.preview_strip = tk.Canvas(appearance, height=64, highlightthickness=0)
         self.preview_strip.pack(fill='x',padx=16,pady=4)
@@ -654,7 +657,8 @@ class WorkspaceUI(RefinedUI):
         self.settings_button(appearance, 'Restaurar aparência padrão', confirm_reset).pack(anchor='w', padx=16, pady=8)
         self.settings_button(appearance, tr('ui_faa03560c030'), self.column_dialog).pack(anchor='w', padx=16, pady=8)
         self.refresh_appearance_cards()
-        self.label(advanced, tr('ui_d73dd1539db1'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
+        if not self.preferences_view:
+            self.label(advanced, tr('ui_d73dd1539db1'), size=14, bold=True).pack(anchor='w', padx=16, pady=12)
         for title, action in [(tr('ui_41c95b03ecdf'), self.diagnostic), (tr('ui_7e96f97a3fbf'), self.auth_check), (tr('ui_fef9495ee515'), self.history), (tr('ui_cfeb11c07f77'), self.updates), (tr('ui_eb4d4196e7cc'), self.heartbeat)]:
             self.settings_button(advanced, title, action).pack(anchor='w', padx=16, pady=5)
 

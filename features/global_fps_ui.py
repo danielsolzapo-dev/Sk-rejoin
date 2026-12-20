@@ -18,7 +18,13 @@ class Section:
         self.text=tk.StringVar(ui.root,str(limiter.data.get('value') or ''))
         box=ui.fps_host
         self.box=box
-        ui.label(box,'Limite de FPS global',size=15,bold=True).pack(anchor='w')
+        if getattr(ui, 'preferences_view', None):
+            card = box.master.master
+            card.pack(fill='x', padx=ui.preferences_view.m.p(4), pady=ui.preferences_view.m.p(6),
+                      before=card.master.pack_slaves()[0])
+            box.pack(fill='x')
+        else:
+            ui.label(box,'Limite de FPS global',size=15,bold=True).pack(anchor='w')
         from sk_settings.window import switch
         self.switch=switch(ui,box,classic=ttk.Checkbutton,text='Ativar limite de FPS',variable=self.enabled,command=self.toggle)
         self.switch.pack(fill='x',anchor='w',pady=(8,6))
@@ -46,6 +52,9 @@ class Section:
         box.bind('<Map>',lambda _:self.run('read'),add='+')
         theme.apply(box,ui.palette,ui.ui_scale,ui.ui_prefs.get('effectsEnabled',True),
                     ui.ui_prefs.get('animationIntensity','suave'))
+
+        if getattr(ui, 'preferences_view', None):
+            box.configure(bg=ui.palette['surface'])
 
     def resize(self,event):
         for label in (self.feedback,self.help,self.info):

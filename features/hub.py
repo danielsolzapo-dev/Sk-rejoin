@@ -44,6 +44,8 @@ class Hub(Security, Organizer, Monitor):
         self.locked=False
         self.last_input=time.monotonic()
         self.hidden_data=self.on('privacy') and self.options.get('hidden',False)
+        if getattr(self.ui, 'preferences_view', None):
+            self.ui.preferences_view.privacy(self.hidden_data)
         self.active_group='*'
         self.group_ids=[]
         self.alert_times={}

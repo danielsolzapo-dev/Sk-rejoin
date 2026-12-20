@@ -481,12 +481,17 @@ class Desktop(WorkspaceUI):
         self.opt_status = self.label(panel, tr('ui_506d9453649e'), wrap=650)
         self.opt_status.pack(anchor='w')
         if self.preferences_view:
-            fps_parent = prefs.section(self, roblox, 'Desempenho do cliente', 'sliders')
+            fps_parent = prefs.section(self, roblox, 'Limite de FPS global', 'sliders')
             roblox = prefs.section(self, roblox, 'Múltiplas instâncias', 'roblox')
         else:
             fps_parent = roblox
         self.fps_host=tk.Frame(fps_parent,bg=PANEL,padx=20,pady=14)
-        self.fps_host.pack(fill='x',padx=18,pady=(0,12))
+        if self.preferences_view:
+            self.fps_host.configure(padx=0, pady=0)
+        else:
+            self.fps_host.pack(fill='x',padx=18,pady=(0,12))
+        if self.preferences_view:
+            fps_parent.master.pack_forget()
         block = tk.Frame(roblox, bg=PANEL, padx=20, pady=16)
         block.pack(fill='x', padx=18, pady=(0, 12))
         self.label(block, tr('ui_ead8eeb4740e'), size=15, bold=True).pack(anchor='w')
@@ -589,7 +594,13 @@ class Desktop(WorkspaceUI):
             self.bootstrap_action('select', path)
 
     def label(self, parent, text, size=10, color=TEXT, bold=False, wrap=0):
-        return tk.Label(parent, text=text, bg=parent.cget('bg'), fg=color, anchor='w', justify='left', wraplength=wrap, font=('Segoe UI', min(size, 14), 'bold' if bold else 'normal'))
+        label = tk.Label(parent, text=text, bg=parent.cget('bg'), fg=color, anchor='w', justify='left', wraplength=wrap, font=('Segoe UI', min(size, 14), 'bold' if bold else 'normal'))
+        if wrap and getattr(self, 'preferences_view', None) and parent.winfo_toplevel() is self.settings_window:
+            def fit(event):
+                available = max(120, event.width - 2*int(parent.cget('padx')) - 38)
+                label.configure(wraplength=min(available, wrap))
+            parent.bind('<Configure>', fit, add='+')
+        return label
 
     def button(self, parent, text, action, primary=False):
         is_primary = (primary and text == tr('ui_535bc78c9148')) or text == tr('ui_b96eb457a37b')
@@ -767,12 +778,16 @@ class Desktop(WorkspaceUI):
         import discord_control
         from sk_settings.window import section, switch
         if self.preferences_view:
-            parent = section(self, parent, 'Discord', 'discord')
+            parent = section(self, parent, 'Painel do Discord', 'discord')
             parent.master.pack_configure(before=self.advanced_page.pack_slaves()[0])
         panel = tk.Frame(parent, bg=PANEL, padx=16, pady=12)
-        children = parent.winfo_children()
-        panel.pack(fill='x', padx=14, pady=10, before=children[0] if children else None)
-        self.label(panel, 'Painel do Discord', size=14, bold=True).pack(anchor='w')
+        if self.preferences_view:
+            panel.pack(fill='x')
+            panel.configure(padx=2, pady=0)
+        else:
+            children = parent.winfo_children()
+            panel.pack(fill='x', padx=14, pady=10, before=children[0] if children else None)
+            self.label(panel, 'Painel do Discord', size=14, bold=True).pack(anchor='w')
         self.label(panel, 'Controle este PC pelo Discord. O app precisa estar aberto ou minimizado na bandeja. Informe um canal para publicar um painel com botões persistentes.',
                    color=MUTED, wrap=600).pack(anchor='w', pady=(3, 8))
         try:
@@ -802,7 +817,7 @@ class Desktop(WorkspaceUI):
                 field.insert(0, config.get('user_id', ''))
             elif key == 'channel_id':
                 field.insert(0, config.get('channel_id', ''))
-            field.pack(fill='x')
+            field.pack(fill='x', ipady=5 if self.preferences_view else 0)
             self.discord_fields[key] = field
         self.discord_status_label = self.label(panel, 'Desconectado', color=MUTED, wrap=600)
         self.discord_status_label.pack(anchor='w', pady=(8, 4))

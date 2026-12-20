@@ -96,6 +96,10 @@ class Preferences:
             width=min(m.p(260), max(m.p(162), int(e.width*.40)))))
         self.make_menu()
 
+    def privacy(self, hidden):
+        for key in ('guild_id', 'user_id', 'channel_id'):
+            self.ui.discord_fields[key].configure(show='•' if hidden else '')
+
     def duration(self):
         prefs = self.ui.ui_prefs
         return (90 if prefs.get('animationIntensity') == 'reduzida' else 165) if prefs.get('effectsEnabled', True) else 0
@@ -175,7 +179,11 @@ class Preferences:
         # Only static captions. Never read an Entry, path, token or account value.
         if term:
             for i, (shell, canvas, _) in enumerate(self.ui.config_page_scroll):
+                if term == folded(display(SideMenu.ITEMS[i][0])):
+                    matches.insert(0, (i, canvas, canvas))
                 for w in descendants(shell):
+                    if w is self.ui.discord_status_label or w is self.ui.config_multi:
+                        continue
                     if isinstance(w, (tk.Label, tk.Button, tk.LabelFrame)) or getattr(w, '_rounded_button', False):
                         caption = w.cget('text')
                     elif isinstance(w, ThemeTile):
@@ -195,7 +203,7 @@ class Preferences:
         self.ui.select_config_section(i)
         def reveal():
             self.pending = None
-            if self.active != i:
+            if self.active != i or w is canvas:
                 return
             target = w
             while target is not canvas and not isinstance(target, Switch):
