@@ -1,0 +1,42 @@
+name: Republish SK Rejoin 0.16.1
+on:
+  push:
+    branches: [republish-v0161-490040761]
+permissions:
+  contents: write
+concurrency: republish-v0161
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: danielsolzapo-dev/Sk-rejoin
+    steps:
+      - shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.16.1
+          api=repos/$GH_REPO/releases
+          gh api "$api/tags/$tag" > old.json
+          jq -e '.id==490040761 and (.assets|length)==3 and (.immutable==false)' old.json
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "0b02767928674b7b869bb477c7bf146020d59a1c"
+          gh release download "$tag"
+          sha256sum -c <<'HASHES'
+          3c3db02dbf38352bc231c7c4287b5770824b823591ddfc71f6a144d49ffff655  rejoin-manifest.json
+          1c71c5ad9c7a7175ba33e3c7f900e58166161690c198775ee93e5079b6be7b53  rejoin-manifest.sig
+          93e42ef1e662a2fbce61b6be9a6c76587f790685363c354739ffc684329c74de  RejoinDesk.exe
+          HASHES
+          jq -j .body old.json > notes
+          jq -r '.assets[]|[.name,.digest]|@tsv' old.json | sort > expected
+          test "$(gh api "$api/latest" --jq .id)" = 490040761
+          gh api -X DELETE "$api/490040761"
+          for attempt in 1 2 3; do
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              gh release create "$tag" --verify-tag --draft --title "$(jq -r .name old.json)" --notes-file notes || continue
+            fi
+            gh release upload "$tag" RejoinDesk.exe rejoin-manifest.json rejoin-manifest.sig --clobber || continue
+            gh api "$api" --jq '.[] | select(.tag_name=="v0.16.1")' | jq -r '.assets[]|[.name,.digest]|@tsv' | sort > actual
+            diff expected actual || continue
+            gh release edit "$tag" --draft=false --latest && exit 0
+          done
+          exit 1
